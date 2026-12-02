@@ -1,0 +1,91 @@
+# A desktop landing page (1440 wide) on a 12-column grid, with tokens a
+# developer can copy straight into CSS custom properties.
+#
+#   kaku check landing-page.kaku -e landing.png --strict
+#   kaku landing-page.kaku -n Hero -e hero.png -s 2   # one section at 2x
+#
+# Grid: 1200 container (x 120..1320), 12 columns of 78 with 24 gutters.
+# Column n starts at 120 + (n-1)*102. Sections are boards, so each can be
+# exported on its own, stacked top to bottom on one page.
+file "Northwind site"
+
+# One set and no themes: every set is active.
+tokens Site
+  color color brand=#4F46E5 brandInk=#FFFFFF ink=#0F172A muted=#475569 line=#E2E8F0 page=#FFFFFF soft=#F5F7FB tint=#EEF0FF tintStrong=#D5DAFF chrome=#CBD5E1
+  font-family font sans="DM Sans"
+  radius radius sm=8 md=12 lg=20 pill=999
+  typography type.h1 font={font.sans} size=56 weight=700 lh=1.1 ls=-1
+  typography type.h2 font={font.sans} size=36 weight=700 lh=1.2 ls=-0.5
+  typography type.h3 font={font.sans} size=20 weight=600 lh=1.3
+  typography type.lead font={font.sans} size=20 weight=400 lh=1.5
+  typography type.body font={font.sans} size=16 weight=400 lh=1.5
+  typography type.ui font={font.sans} size=16 weight=600 lh=1.25
+  typography type.small font={font.sans} size=14 weight=500 lh=1.3
+
+style h1 typo={type.h1} {color.ink}
+style h2 typo={type.h2} {color.ink}
+style h3 typo={type.h3} {color.ink}
+style lead typo={type.lead} {color.muted}
+style body typo={type.body} {color.muted}
+style nav typo={type.ui} {color.ink}
+style small typo={type.small} {color.muted}
+
+page Desktop
+board Nav 1440x80 0,0 {color.page}
+  text Logo 120,27 "Northwind" typo={type.h3} {color.ink} weight=700
+  text Product 950,30 "Product" style=nav
+  text Pricing 1042,30 "Pricing" style=nav
+  text Docs 1126,30 "Docs" style=nav
+  use Button/Small 1216,20 name=SignIn
+  rect Divider 0,79 1440x1 {color.line}
+
+# Text in columns 1-6 (120..696), the product shot in columns 7-12 (720..1320).
+# Eyebrow, 24, headline (2 x 61.6), 24, lead (2 x 30), 40, buttons, 16, fine
+# print: a block 389 high, centred on the shot (64..576).
+board Hero 1440x640 0,80 {color.page}
+  rect Eyebrow 120,126 196x32 {color.tint} r={radius.pill}
+  text EyebrowLabel 120,126 196x32 "New · Realtime sync" typo={type.small} {color.brand} align=center valign=center
+  text Headline 120,182 w=576 "Updates people\nactually read" style=h1
+  text Lead 120,329 w=520 "Turn one draft into in-app announcements, emails and a changelog." style=lead
+  use Button/Primary 120,429 Label="Start free" name=Start
+  use Button/Secondary 296,429 Label="Book a demo" name=Demo
+  text Fineprint 120,497 "Free for 3 seats · No card needed" style=small
+
+  group Shot
+    rect Window 720,64 600x512 {color.soft} r={radius.lg} stroke={color.line}/1
+    rect Sidebar 744,112 144x440 {color.page} r={radius.md}
+    rect Nav1 760,128 112x12 {color.line} r=6 repeat=5,0,28
+    rect Main 904,112 392x440 {color.page} r={radius.md}
+    rect Title 928,136 200x20 {color.ink} r=6
+    rect Line 928,172 344x10 {color.line} r=5 repeat=3,0,22
+    rect Panel 928,256 344x176 {color.tintStrong} r={radius.sm}
+    rect Cta 928,456 120x36 {color.brand} r={radius.sm}
+    circle Dot1 744,88 6 {color.chrome} repeat=3,20,0
+
+board Features 1440x506 0,720 {color.soft}
+  text Heading 120,96 1200x44 "Everything in one place" style=h2 align=center
+  # Three cards of 4 columns each: 384 wide, 24 apart; P = 32 inside
+  use Feature 120,192 name=Write
+  use Feature 528,192 name=Publish Glyph="P" Title="Publish everywhere" Body="One click sends the update in-app, by email and to your changelog."
+  use Feature 936,192 name=Measure Glyph="M" Title="See who read it" Body="Reads, clicks and replies per update, per segment."
+
+board Footer 1440x96 0,1226 {color.page}
+  rect Divider 0,0 1440x1 {color.line}
+  text Copyright 120,38 "© 2026 Northwind Labs" style=small
+  text Links 920,38 400x20 "Privacy · Terms · Status" style=small align=right
+
+page Components
+component Button/Primary 160x52 0,0 {color.brand} r={radius.sm}
+  text Label 0,0 160x52 "Start free" typo={type.ui} {color.brandInk} align=center valign=center
+
+component Button/Secondary 160x52 0,100 {color.page} r={radius.sm} stroke={color.line}/1
+  text Label 0,0 160x52 "Learn more" typo={type.ui} {color.ink} align=center valign=center
+
+component Button/Small 104x40 0,200 {color.page} r={radius.sm} stroke={color.line}/1
+  text Label 0,0 104x40 "Sign in" typo={type.ui} {color.ink} align=center valign=center
+
+component Feature 384x218 0,300 {color.page} r={radius.md} stroke={color.line}/1
+  rect Tile 32,32 48x48 {color.tint} r={radius.sm}
+  text Glyph 32,32 48x48 "W" typo={type.h3} {color.brand} align=center valign=center
+  text Title 32,104 w=320 "Write once" style=h3
+  text Body 32,138 w=320 "Draft the update in one editor, with your product's screenshots." style=body

@@ -1,0 +1,301 @@
+# The .kaku drawing format
+
+This is the guide: it teaches the format by example. The precise rules are
+in the specification, [spec.md](spec.md).
+
+`.kaku` is a compact text format for drawings that `kaku` compiles
+into a real `.penpot` file. Write one line per shape; the compiler works out
+everything Penpot stores redundantly (ids, selection boxes, corner points,
+transform matrices, group bounds, text box sizes, image entries).
+
+```sh
+kaku lint drawing.kaku           # find mistakes (fast, text only)
+kaku check drawing.kaku -e d.png # lint; if no errors, an 800px preview
+kaku drawing.kaku -e drawing.png # render it at full size
+kaku build drawing.kaku -o drawing.penpot
+```
+
+## Example
+
+```
+# A flat cooking pot with steam.
+palette cream=#FFF3E2 pot=#E4572E dark=#C2411D lid=#EE6B43 metal=#3B3B45 steam=#C9BFB3
+
+board "Cooking pot" 400x400 cream
+  ellipse Shadow 92,318 216x22 black@0.1
+  group Pot
+    rect Handle 52,196 50x20 metal r=10 mirror=center
+    rect Body 90,172 220x152 pot r=0,0,44,44
+    rect Band 90,258 220x14 dark@0.35
+    rect Highlight 110,194 14x50 white@0.28 r=7
+    rect Rim 76,158 248x24 dark r=12
+  group Lid
+    path Dome "M96,160 C96,98 304,98 304,160 Z" lid
+    path Shine "M134,146 C140,132 152,124 168,121" stroke=white@0.45/6 cap=round
+    rect Knob 184,100 32x18 metal r=9,9,4,4
+  path Steam "M156,84 C142,72 170,60 156,48 C142,36 170,28 156,18" stroke=steam/6 cap=round repeat=3,44,0
+```
+
+## Lines
+
+`keyword Name arguments... options...`
+
+- **Name** is required: a bare word, or `"quoted"` if it has spaces. Lint
+  findings use names, so keep them unique among siblings.
+- **Indentation** (spaces) nests shapes under a `board` or `group`. Later
+  lines paint on top of earlier ones.
+- **Comments**: a line starting with `#`, or ` # ...` / `// ...` at the end.
+- **Coordinates** are pixels relative to the enclosing board's top-left
+  corner (groups don't change the origin). `X,Y` is a point, `WxH` a size.
+
+| Shape | Arguments |
+|---|---|
+| `board NAME WxH [X,Y] [fill]` | An artboard. Default fill white. Boards without a position are placed left to right. |
+| `group NAME` | Groups the indented shapes under it. |
+| `rect NAME X,Y WxH [fill]` | Rectangle. `r=` rounds corners. |
+| `ellipse NAME X,Y WxH [fill]` | Ellipse in that box. |
+| `circle NAME CX,CY R [fill]` | Circle by centre and radius. |
+| `poly NAME X,Y X,Y X,Y ... [fill]` | Closed polygon. |
+| `line NAME X1,Y1 X2,Y2` | Straight line; default stroke black 1px. |
+| `path NAME "d" [fill]` | SVG path data (M L H V C S Q T A Z, absolute or relative). No fill unless given. |
+| `text NAME X,Y [WxH] "content" [colour]` | Text. `\n` breaks lines. Without a size the box fits the text; with `w=` it wraps and grows down; with `WxH` it is fixed. |
+| `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. Embedded in the .penpot. |
+| `component NAME WxH [X,Y] [fill]` | A reusable component (top level only; see below). |
+| `use COMPONENT X,Y [overrides]` | A copy of a component. |
+
+Rectangles, ellipses, circles and polygons with neither fill nor stroke get
+Penpot's default grey.
+
+In text content, `**bold**` makes that part bold (`"💡 **Tipp:** text"`).
+
+Small shapes to copy (change only the first `M x,y`, the top-left corner
+of the shape's box; the rest is relative):
+
+```
+path Star "M40,100 m8,0 l2,5.2 5.6,0.3 -4.4,3.5 1.5,5.4 -4.7,-3.1 -4.7,3.1 1.5,-5.4 -4.4,-3.5 5.6,-0.3 z" #F5A623 repeat=5,20,0
+path Heart "M50,56 m10,16 c-6,-4 -10,-7 -10,-11 c0,-3 2.3,-5 5,-5 c2,0 4,1.2 5,3 c1,-1.8 3,-3 5,-3 c2.7,0 5,2 5,5 c0,4 -4,7 -10,11 z" #E11D48
+path Check "M40,55 m0,5 l4,4 l8,-9" stroke=#16A34A/2 cap=round
+group Placeholder # an image placeholder icon, 48×36
+  rect Frame 126,102 48x36 none stroke=#A8A29E/2 r=6
+  circle Sun 140,114 4 #A8A29E
+  path Hills "M126,102 m4,32 l12,-12 8,8 6,-6 14,10 z" #A8A29E
+```
+
+The star is 16×15, the heart 20×16 and the check 12×9, each with its box's
+top-left corner at `M`, so `M` can use the same x as the text it lines up
+with. The placeholder is 48×36 at 126,102: centre it in the image area by
+moving all three of its shapes by the same amount. `repeat=5,20,0` makes five stars in a row (draw a fifth in a paler
+colour for 4 of 5).
+
+## Components
+
+```
+palette red=#D02425 line=#E2E2E2 ink=#222222
+style button size=15 weight=700 white align=center valign=center
+style title size=18 weight=700 ink
+
+component Button/Primary 152x40 red r=20
+  text Label 0,0 152x40 "Zum Casino" style=button
+
+component Card 400x120 white r=12 stroke=line
+  text Title 16,16 "Name" style=title
+  use Button/Primary 232,64 name=Cta
+
+board Home 600x380
+  use Card 40,40 Title="SlotLords" Cta/Label="Zum Bonus"
+  use Card 40,180 Title="VegaDream" hide=Cta
+  use Button/Primary 40,320 Label="Alle Tests" repeat=3,170,0
+```
+
+- A `component` is defined at the top level, like a board, and becomes a
+  Penpot main component on the page where it is written. `Path/Name`
+  groups it in the assets panel. Components can contain copies of other
+  components (nested copies).
+- `use` places a copy. Override a shape inside it by name:
+  `Child="text"` for a text, `Child="image.png"` for an image,
+  `Child=colour` for a shape's fill, `Child.color=C` for a text's colour.
+  `A/B` reaches B inside A (e.g. a nested copy renamed with `name=`).
+  `hide=A,B` hides shapes, `name="Layer"` renames the copy, `repeat=` works.
+- Copies have the component's size; texts with auto width/height re-measure.
+  Overrides are recorded as Penpot overrides, so the copy stays linked.
+- Palette colours become the file's library colours and text styles with
+  font options (`size= font= weight= lh= ls=`) become typographies; shapes
+  and texts that use them stay linked to them.
+
+## Design tokens
+
+```
+tokens Base                 # a token set; its tokens are indented
+  color color red=#D02425 ink=#222222          # TYPE [GROUP] name=value ...
+  radius radius sm=4 md=12
+  font-size font.size base=16 h2="{font.size.base} * 2.25"
+  font-family font.family heading=Montserrat body=Figtree
+  typography typography.h2 font={font.family.heading} size={font.size.h2} weight=bold lh=1.2
+tokens Light
+  color color bg=#FFFFFF text={color.ink}
+tokens Dark
+  color color bg=#0B1921 text=#F4F6F9
+theme Light sets=Base,Light # the first theme is active
+theme Dark sets=Base,Dark   # unless one says 'active'
+
+style h2 typo={typography.h2} {color.text}
+board Home 1440x900 {color.bg}
+  rect Card 40,40 400x200 {color.red} r={radius.md} stroke={color.ink}/1
+  text Title 64,64 "Hello" style=h2
+```
+
+- A line in a `tokens` block is `TYPE [GROUP] name=value ...`; the group is
+  put in front of each name (`color color red=` makes `color.red`).
+  `typography NAME font= size= weight= lh= ls= case= decoration=` defines
+  one composite token per line.
+- Types: `color` (#hex, #RRGGBBAA for alpha), `border-radius` (or
+  `radius`), `dimension`, `sizing`, `spacing`, `stroke-width`, `opacity`,
+  `rotation`, `number`, `font-size`, `letter-spacing`, `font-family`,
+  `font-weight`, `text-case`, `text-decoration`, `typography`.
+- Values can refer to other tokens, `{font.size.base}`, and numbers can use
+  maths: `+ - * /`, parentheses, `px` and `%` (quote values with spaces).
+- `{name}` uses a token wherever a value goes: a fill or text colour, stroke
+  colour and width (`stroke={color.ink}/{border.thin}`), `r=` (each corner
+  too), `opacity=`, `rotate=`, and the text options `size= font= weight=
+  lh= ls=`. `typo={typography.h2}` applies a typography token (the text's
+  own options win over its parts). Overrides in `use` take tokens too.
+- The shape gets the token's value and stays linked to the token in Penpot
+  (switching theme or editing the token updates it). Penpot links a colour
+  token only to a single fill or stroke, and applies its own opacity, so
+  `{color.red}@0.5` or a second fill gets the colour without the link
+  (lint explains it).
+- Sets are active through themes: the first theme (or those marked
+  `active`, one per `Group/` of themes) decides which sets apply; later
+  sets override earlier ones. Without themes every set is active.
+  `--theme Dark` builds, renders or lints with another theme (it is then
+  the active one in the .penpot). Give the full `Group/Name` or just the
+  name: `--theme Dark` finds `Mode/Dark`, and replaces the active theme of
+  its group. Every theme is checked, not just the
+  active one.
+- Put a colour in a theme set (Light, Dark) only if it should change with
+  the theme: backgrounds, surfaces, text. Colours that must look the same
+  in every theme (brand colours, product colours and swatches, a white
+  label on a photo) belong in the shared set. Such a colour must still
+  stand out against the backgrounds of both themes: a dark product on a
+  dark panel disappears (lint warns: "nearly invisible"). If it can't,
+  give it a light and a dark value in the theme sets instead.
+- Spacing and sizing tokens are written to the file, but Penpot applies
+  them only to flex/grid layouts, which .kaku doesn't make.
+
+## Colours
+
+- `#RGB`, `#RRGGBB`, `#RRGGBBAA`, a palette name, a `{token}`, `white`,
+  `black`, or `none`.
+- Add opacity with `@`: `black@0.1`, `pot@50%`.
+- `palette name=#hex ...` defines names (any number of `palette` lines).
+- Gradients: `linear(c1,c2,...[,angle])` with a CSS angle (default 180 = top
+  to bottom, 90 = left to right), `radial(c1,c2,...)`. Stops are evenly spaced.
+  Unlike CSS, the angle is applied to the shape's box as if it were square,
+  then stretched with it: on a wide box `45` runs flatter than 45°, and the
+  corners take the end colours only near 0/90/180/270 (see
+  [spec.md, gradient geometry](spec.md#53-gradients)).
+- A bare colour after the arguments is the fill; `fill=` does the same.
+  Repeat `fill=` to layer fills (later ones on top).
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `stroke=COLOUR[/WIDTH[/inner\|outer\|center]]` | Repeatable. Default width 1; alignment inner for closed shapes, center for open paths. |
+| `cap=` / `start=` / `end=` | Line ends: `round square butt arrow triangle circle diamond box`. |
+| `dash=` | `solid dashed dotted mixed`. |
+| `r=N` or `r=TL,TR,BR,BL` | Corner radii (rect, image, board). |
+| `opacity=0..1` | Layer opacity. |
+| `blend=` | `multiply screen overlay darken lighten ...` |
+| `shadow=X,Y,BLUR[,SPREAD][,COLOUR]` | Drop shadow, repeatable. Default colour `#000@0.2`. |
+| `inner-shadow=...` | Same, inside. |
+| `blur=N` | Layer blur. |
+| `rotate=DEG` | Clockwise, about the shape's (or group's) centre. |
+| `repeat=N,DX,DY` | N shapes in total (the original plus N−1 copies), each offset by DX,DY from the previous one. Copies are named `Name 2`, `Name 3`... |
+| `mirror=X` / `mirror-y=Y` | Adds a mirrored copy across x=X (or y=Y); `center` uses the board's centre. Copy is named `Name (mirrored)`. |
+| `hidden` | Flag: hide the layer. |
+| `style=NAME[,NAME]` | Apply saved options. |
+| `clip=no` | Board only: let content show outside the board. |
+| `fit=cover\|stretch` | Image only (default cover). |
+
+Text options: `size=` (default 14), `font=` (Google Fonts family, default
+Source Sans Pro), `weight=` (100–900 or `bold`, `semibold`...), `lh=` line
+height (default 1.2), `ls=` letter spacing, `typo=` a typography token, `align=left|center|right|justify`,
+`valign=top|center|bottom` (fixed boxes), `w=` wrap width, `color=` and the
+flags `italic underline strike upper lower capitalize`.
+
+## Styles, pages, file
+
+```
+style label size=12 weight=600 #A8381A align=center valign=center
+text Vegan 40,302 76x26 "Vegan" style=label # own options win over the style
+page "Icons" bg=#E8E9EA                     # starts a new page
+file "Recipe card"                          # file name (default: the .kaku name)
+```
+
+A style can hold any shape or text option: a colour (also a `{token}`),
+`typo=`, flags such as `strike` or `upper`, strokes, shadows. A shape's own
+options win over its styles, and later styles over earlier ones.
+
+## What lint checks
+
+`kaku lint` prints one line per finding,
+`file:line: level: layer/path: message`, and exits 1 on errors (or on
+warnings with `--strict`). Hints can be hidden with `--no-hints`.
+
+- syntax and option errors (with the expected arguments, e.g. `w=312` for
+  a text's wrap width), unknown colours (with the palette's names)
+- design tokens: unknown names, a token of the wrong type for the option
+  (a colour as a radius), loops, maths that doesn't work out, a theme
+  whose sets leave a reference undefined; hints when a token colour can't
+  stay linked, or a literal colour equals a token's value in every theme
+- a shape sticking out of the shape it sits on (e.g. a band past a rounded corner)
+- shapes clipped by their board, or completely outside it
+- shapes completely hidden behind an opaque rectangle
+- text overflowing a fixed box, or a word wider than its box
+- text contrast below WCAG (4.5:1, or 3:1 for large text)
+- a shape drawn across text, or a shape's edge running behind the letters
+  (e.g. a wave line through a title, a horizon splitting a word)
+- text running into other text (e.g. a title that wraps onto the line
+  below), reported on the text that starts higher up
+- shapes with no fill and no stroke, and filled shapes nearly the colour
+  of what they sit on (under 1.15:1, e.g. a dark product on a dark panel in
+  one theme)
+- a text with no font (it falls back to Source Sans Pro) in a drawing where
+  other texts set one
+- two texts side by side on one line with almost no space between them
+  (less than 0.3 × the larger font size)
+- hints: uneven spacing in a card or panel (one gap between rows much
+  bigger than the others; space below the last row that doesn't match the
+  top or side margin); edges or centres 0.5–1px off alignment; duplicate
+  names
+
+For example, after lengthening the title of a recipe card so it
+wraps onto the line below:
+
+```
+$ kaku lint recipe-card.kaku
+recipe-card.kaku:10: warning: Card/Title: its letters run into the text of 'Meta' (line 11)
+0 errors, 1 warning, 0 hints
+```
+
+Looking at an image is the costlier check; run lint first and look at an
+image only when the text checks are clean. `kaku check drawing.kaku`
+does both in one step: it prints the lint findings and, only if there are no
+errors (`--strict`: no warnings either), writes a preview that fits in 800px
+(`--preview=PX` for another size, `--full-size` for none) and prints
+`wrote drawing.png (WxH px)`. Exit status 1 means nothing was rendered.
+`--preview` works on plain renders too.
+
+Two ways to look at less:
+
+- `--diff` compares the new image with the previous one (the output file, or
+  `--diff=old.png`) and prints each changed area as `--crop` values with the
+  layers there and their lines, e.g.
+  `133,228,14x22  Lighthouse/Tower/Door (line 35)`, or `diff: no change`. It
+  writes the changed areas, before | after, to `<output>.diff.png`: look at
+  that instead of the whole image. Both images must be of the same view and
+  scale.
+- `--crop X,Y,WxH` renders one area (canvas coordinates, as in the drawing),
+  and `--around Board/Group/Layer` the area around a layer (`--pad N`,
+  default 24). Add `-s 3` or so to zoom in on details.

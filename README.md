@@ -149,6 +149,20 @@ precisely in [docs/spec.md](docs/spec.md).
 For VS Code, the extension in [vscode/](vscode/) adds highlighting, a live
 preview that follows unsaved edits, and lint findings as problems.
 
+For [Claude Code](https://claude.com/claude-code), the `kaku` skill in
+[plugin/](plugin/skills/kaku/SKILL.md) teaches Claude to design with kaku:
+brand identities, design token systems, web and app screens, icons and
+graphics, checked with `lint` in every theme and reviewed from the renders.
+Install it from this repository:
+
+```
+/plugin marketplace add loalf/kaku
+/plugin install kaku@kaku
+```
+
+or copy `plugin/skills/kaku` into `~/.claude/skills/`. The skill carries its
+own copy of the format docs; `cargo test` checks that it matches `docs/`.
+
 Built files follow the structure of a Penpot 2.18 export and import into
 Penpot.
 

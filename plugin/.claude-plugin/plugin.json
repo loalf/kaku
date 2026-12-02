@@ -1,0 +1,12 @@
+{
+  "name": "kaku",
+  "version": "0.1.1",
+  "description": "Design with kaku: brand identities, design token systems, web and app screens, icons and graphics, written as .kaku drawings and rendered to PNG, SVG, PDF or Penpot files.",
+  "author": {
+    "name": "Javier Lopez"
+  },
+  "homepage": "https://github.com/loalf/kaku",
+  "repository": "https://github.com/loalf/kaku",
+  "license": "MIT",
+  "keywords": ["design", "penpot", "design-tokens", "ui", "branding", "icons"]
+}

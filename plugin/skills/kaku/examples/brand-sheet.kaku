@@ -1,0 +1,86 @@
+# A one-page brand sheet: logo built as components (so every placement stays
+# linked), the palette with roles, the type pairing and two applications.
+#
+#   kaku check brand-sheet.kaku -e brand.png --strict
+#   kaku brand-sheet.kaku -n Logo -b none -e logo.svg      # the lockup alone
+#   kaku brand-sheet.kaku -n Mark -b none -s 4 -e mark.png # the mark, 384 px
+#
+# Export by name works because no other layer is called Logo or Mark: the
+# copies inside other shapes are renamed with name=.
+#
+# No themes here: a palette is enough, and its names become the file's
+# library colours; the text styles become its typographies.
+file "Fernhill brand"
+palette forest=#1F4D3A cream=#F6EFE3 clay=#C2603D ink=#1B1B18 stone=#66625A paper=#FFFCF7 line=#E4DCCD
+
+style h1 font=Fraunces size=48 weight=700 lh=1.2 ink
+style h2 font=Fraunces size=40 weight=700 lh=1.2 cream
+style specimen font=Fraunces size=72 weight=700 lh=1.2 ink
+style overline font=Figtree size=13 weight=600 lh=1.2 ls=1.2 stone upper
+style body font=Figtree size=18 weight=400 lh=1.5 stone
+style label font=Figtree size=18 weight=600 lh=1.3 ink
+style code font="DM Mono" size=14 weight=400 lh=1.4 ink
+
+page Brand
+board "Brand sheet" 1200x1512 0,0 paper
+  text Title 80,80 "Fernhill brand essentials" style=h1
+  text Intro 80,150 w=640 "Small-batch coffee from the hill. Warm, plain-spoken, a little crafted." style=body
+
+  # Two panels, 512 wide, 16 apart (2*512 + 16 = 1040 = 1200 - 2*80)
+  group Lockups
+    text Heading 80,240 "Logo" style=overline
+    rect Light 80,272 512x240 cream r=16
+    use Logo 182,344 name=OnLight
+    rect Dark 608,272 512x240 forest r=16
+    use Logo 710,344 name=OnDark Symbol/Disc=cream Symbol/Leaf=forest Symbol/Vein=cream Wordmark.color=cream
+
+  group Colour
+    text Heading 80,560 "Colour" style=overline
+    rect Forest 80,592 248x120 forest r=12
+    rect Cream 344,592 248x120 cream r=12 stroke=line/1
+    rect Clay 608,592 248x120 clay r=12
+    rect Ink 872,592 248x120 ink r=12
+    text Name1 80,724 "Forest · primary" style=label
+    text Name2 344,724 "Cream · ground" style=label
+    text Name3 608,724 "Clay · accent" style=label
+    text Name4 872,724 "Ink · text" style=label
+    text Hex1 80,750 "#1F4D3A" style=code color=stone
+    text Hex2 344,750 "#F6EFE3" style=code color=stone
+    text Hex3 608,750 "#C2603D" style=code color=stone
+    text Hex4 872,750 "#1B1B18" style=code color=stone
+
+  group Type
+    text Heading 80,818 "Type" style=overline
+    text Display 80,850 "Aa" style=specimen
+    text DisplayName 80,944 "Fraunces Bold · headlines" style=label
+    text DisplaySample 80,976 w=480 "Roasted on Tuesdays, in your cup by Friday." style=body
+    text Text 608,850 "Aa" style=specimen font=Figtree weight=600
+    text TextName 608,944 "Figtree · text and interface" style=label
+    text TextSample 608,976 w=480 "Clear at every size, from labels to long reads." style=body
+
+  group InUse
+    text Heading 80,1080 "In use" style=overline
+    # Social post: P = 40, logo top left, headline and button at the bottom
+    rect Post 80,1112 512x320 forest r=16
+    use Mark 120,1152 Disc=cream Leaf=forest Vein=cream name=PostMark
+    text Headline 120,1288 "Autumn roast is here" style=h2
+    rect Button 120,1352 128x40 cream r=20
+    text ButtonLabel 120,1352 128x40 "Shop now" style=label size=16 align=center valign=center color=forest
+    # Coffee bag label: lockup, 40 gap, two lines 8 apart; the block centred
+    rect Label 608,1112 512x320 cream r=16
+    use Logo 710,1176 name=LabelLogo
+    text Origin 648,1312 w=432 "Single origin · Huila, Colombia" style=label size=16 align=center
+    text Notes 648,1343 w=432 "Caramel, red apple, cocoa · 250 g" style=body size=16 align=center
+
+page Components
+# The mark: a leaf on a disc. Every part is a fill, so copies can recolour it.
+component Mark 96x96 0,0 none
+  circle Disc 48,48 48 forest
+  path Leaf "M48,18 C72,30 74,60 48,80 C22,60 24,30 48,18 Z" cream
+  rect Vein 46.5,32 3x42 forest r=1.5
+
+# The lockup: mark, 20 px gap, wordmark centred on the mark. The component
+# is exactly as wide as what it shows, so centring a copy centres the logo.
+component Logo 308x96 0,140 none
+  use Mark 0,0 name=Symbol
+  text Wordmark 116,19 "Fernhill" font=Fraunces size=48 weight=700 lh=1.2 ink

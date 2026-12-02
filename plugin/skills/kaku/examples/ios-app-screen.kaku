@@ -1,0 +1,109 @@
+# An iPhone screen (390x844 pt, iPhone 15/16) in Light and Dark, with a
+# reusable list row and the iOS chrome: status bar, large title, tab bar and
+# home indicator (the Dynamic Island is left out: it is hardware, and black
+# on Dark's black background). SF Pro is not on Google Fonts, so Inter stands in for it.
+#
+#   kaku check ios-app-screen.kaku -e today.png -s 3 --full-size --strict
+#   kaku check ios-app-screen.kaku --theme Dark -e today-dark.png -s 3 --full-size --strict
+#
+# Grid: 16 pt side margins (content 16..374), 8 pt rhythm, rows 88 pt high
+# with 12 pt between them, touch targets at least 44 pt.
+file "Today app"
+
+tokens Core
+  font-family font.family ui=Inter
+  radius radius control=10 row=16 tile=12
+  typography type.largeTitle font={font.family.ui} size=34 weight=700 lh=1.2 ls=-0.4
+  typography type.title font={font.family.ui} size=20 weight=600 lh=1.2
+  typography type.headline font={font.family.ui} size=17 weight=600 lh=1.3
+  typography type.body font={font.family.ui} size=17 weight=400 lh=1.3
+  typography type.subhead font={font.family.ui} size=15 weight=400 lh=1.33
+  typography type.caption font={font.family.ui} size=12 weight=600 lh=1.33 ls=0.4
+  typography type.tab font={font.family.ui} size=10 weight=500 lh=1.2
+  typography type.stat font={font.family.ui} size=28 weight=700 lh=1.2
+tokens Light
+  color color bg=#F2F2F7 surface=#FFFFFF fill=#E3E3E8 separator=#C6C6C8
+  color color.fg default=#000000 muted=#62626A
+  color color.accent base=#0062D1 tint=#E1ECFA
+tokens Dark
+  color color bg=#000000 surface=#1C1C1E fill=#2C2C2E separator=#38383A
+  color color.fg default=#FFFFFF muted=#98989F
+  color color.accent base=#3D9BFF tint=#102B4C
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style largeTitle typo={type.largeTitle} {color.fg.default}
+style title typo={type.title} {color.fg.default}
+style headline typo={type.headline} {color.fg.default}
+style subhead typo={type.subhead} {color.fg.muted}
+style overline typo={type.caption} {color.fg.muted} upper
+style stat typo={type.stat} {color.fg.default}
+style tab typo={type.tab} {color.fg.muted} align=center
+style icon stroke={color.fg.muted}/2 cap=round
+
+page Screens
+board Today 390x844 {color.bg}
+  group StatusBar
+    text Time 51,16 "9:41" typo={type.headline} {color.fg.default}
+    rect Signal 296,26 3x6 {color.fg.default} r=1
+    rect Signal2 301,24 3x8 {color.fg.default} r=1
+    rect Signal3 306,22 3x10 {color.fg.default} r=1
+    rect Signal4 311,20 3x12 {color.fg.default} r=1
+    rect Battery 330,20 25x12 none stroke={color.fg.default}/1 r=4
+    rect Charge 332,22 19x8 {color.fg.default} r=2
+    rect Cap 356,24 2x4 {color.fg.default} r=1
+
+  # Lint's three spacing hints here are deliberate: the space above the
+  # header and above the tab bar is iOS's own (nav bar area, scrolling
+  # content), and the tab bar sits flush with the bottom of the screen.
+  group Header
+    text Date 16,96 "Tuesday 2 December" style=overline
+    text Title 16,114 "Today" style=largeTitle
+    circle Avatar 356,134 18 {color.accent.tint}
+    text Initials 338,116 36x36 "JL" typo={type.subhead} {color.accent.base} weight=600 align=center valign=center
+
+  group Search
+    rect Field 16,171 358x36 {color.fill} r={radius.control}
+    circle Lens 37,188 6 none style=icon
+    line Handle 41,193 46,198 style=icon
+    text Placeholder 54,171 300x36 "Search" typo={type.body} {color.fg.muted} valign=center
+
+  text UpNext 16,231 "Up next" style=title
+  use Row 16,267 name=Row1
+  use Row 16,367 name=Row2 Initial="W" Title="Write release notes" Meta="11:30 · 30 min"
+  use Row 16,467 name=Row3 Initial="L" Title="Lunch with Sam" Meta="13:00 · Café Nero"
+
+  text ThisWeek 16,579 "This week" style=title
+  use Stat 16,615 name=Focus
+  use Stat 203,615 name=Tasks Label="Tasks" Value="7 of 12"
+
+  group TabBar
+    rect Bar 0,761 390x83 {color.surface}
+    rect Separator 0,761 390x1 {color.separator}
+    # Four tabs, 97.5 pt each; icons 24 pt, centred over 10 pt labels
+    rect TodayIcon 37,772 24x21 none stroke={color.accent.base}/2 r=4
+    rect TodayHeader 37,772 24x7 {color.accent.base} r=4,4,0,0
+    rect TodayDot 42,783 5x5 {color.accent.base} r=1
+    text TodayLabel 0,797 97x12 "Today" style=tab color={color.accent.base}
+    circle SearchIcon 145,780 8 none style=icon
+    line SearchHandle 151,786 157,792 style=icon
+    text SearchLabel 97,797 98x12 "Search" style=tab
+    path InboxIcon "M232,772 h24 v20 h-24 z M232,784 h7 l2,3 h6 l2,-3 h7" none style=icon
+    text InboxLabel 195,797 98x12 "Inbox" style=tab
+    circle Head 341,777 5 none style=icon
+    path Shoulders "M331,793 c0,-6 4,-9 10,-9 c6,0 10,3 10,9" none style=icon
+    text ProfileLabel 292,797 98x12 "Profile" style=tab
+    rect HomeIndicator 128,830 134x5 {color.fg.default} r=2.5
+
+page Components
+# A list row: 16 pt padding, 56 pt tile, two lines of text centred on it.
+component Row 358x88 0,0 {color.surface} r={radius.row}
+  rect Tile 16,16 56x56 {color.accent.tint} r={radius.tile}
+  text Initial 16,16 56x56 "D" style=title color={color.accent.base} align=center valign=center
+  text Title 88,21 w=232 "Design review" style=headline
+  text Meta 88,47 w=232 "10:00 · Studio B" style=subhead
+  path Chevron "M336,36 l6,8 l-6,8" none stroke={color.fg.muted}/2 cap=round
+
+component Stat 171x92 0,120 {color.surface} r={radius.row}
+  text Label 16,16 "Focus" style=overline
+  text Value 16,42 "3 h 20 m" style=stat

@@ -1,0 +1,216 @@
+---
+name: kaku
+description: Visual design with the kaku CLI, which turns .kaku text drawings into PNG, SVG, PDF and Penpot files. Use whenever someone wants something designed, drawn or mocked up as an image or a design file - brand identities, logos and style guides; design token systems with light and dark themes; UI for websites, landing pages, dashboards, iPhone, iPad and Android apps; component libraries; icons, illustrations, social posts, banners and other graphics - or asks to work with .kaku or .penpot files.
+---
+
+# Designing with kaku
+
+`kaku` compiles `.kaku` drawings (one line per shape, indentation for nesting,
+design tokens, components) into real Penpot files and renders them to PNG,
+JPEG, WebP, SVG or PDF, offline. Its `lint` catches the mistakes that are hard
+to see in an image: low contrast, clipped or overflowing text, shapes that
+disappear in one theme, uneven spacing, near-miss alignment.
+
+You write the drawing as text, lint it, render it, look at it, and fix it until
+it is right. The `.kaku` file is the source of truth and doubles as the design
+spec: keep the grid, spacing and decisions in its comments.
+
+## Setup
+
+Run `kaku --version`. If it is missing, install it (ask first, it changes
+the user's machine): `brew install loalf/tap/kaku` (macOS, Linux) or, with
+Rust, `cargo install --git https://github.com/loalf/kaku`. Fonts are fetched
+from Google Fonts on first use and cached, so the first render needs the
+network.
+
+## Read before you draw
+
+1. `references/kaku.md`, the format guide, every time before writing a
+   drawing. When a rule is unclear (nesting, how styles merge, gradient
+   geometry, override targets, token types) look it up in
+   `references/spec.md`.
+2. The playbook for the job, for its domain knowledge and recipes:
+
+   | The job | Playbook |
+   |---|---|
+   | Brand identity, logo, palette, type pairing, brand sheet | `references/brand.md` |
+   | Design tokens, themes, foundations, component library | `references/tokens.md` |
+   | Screens: website, landing page, dashboard, iOS, Android | `references/screens.md` |
+   | Icons, illustration, social posts, banners, any other graphic | `references/graphics.md` |
+
+   Many jobs span two (an app needs tokens and screens; a brand needs a
+   social post). Read each one that applies.
+3. `examples/`: complete drawings that pass `kaku check --strict` in every
+   theme. Start from the closest one rather than from nothing:
+   `design-system.kaku` (token layers, Light/Dark, foundations sheet,
+   components), `ios-app-screen.kaku` (iPhone screen, iOS chrome, list rows),
+   `landing-page.kaku` (12-column desktop page in sections),
+   `brand-sheet.kaku` (logo components, palette, type, applications).
+
+## Workflow
+
+### 1. Brief
+
+Work out what is being made, for whom, on which platform and at which sizes,
+what files should come out, and what is fixed already (brand colours, fonts,
+an existing token set or codebase). If the user is in a codebase, look there
+first: existing CSS variables, Tailwind config, Swift asset catalogs or theme
+files are the brand. When the brief is thin, choose sensible defaults, say
+which you chose, and go; don't interrogate. For open-ended creative work
+(a new logo, a new look), offer two or three distinct directions side by side
+on one page before refining one.
+
+### 2. Plan before coordinates
+
+Decide the frame sizes, the grid (columns, margins, gutters), the spacing
+scale, the type scale and the colour roles before writing a single
+coordinate, and write them as comments at the top of the file. Do the
+arithmetic in the comments (`6*160 + 5*16 = 1040 = 1168 - 2*64`): `.kaku`
+has no auto layout, so every position is computed, and a plan written down
+is what keeps rows aligned and gaps equal.
+
+### 3. Build in layers
+
+Decide foundations first (tokens or palette, text styles), then components,
+then the compositions that use them. In the file, put the tokens and styles
+at the top, the boards to render next, and the component definitions last
+on their own `page Components`: a component may be used before it is
+defined, and a plain render shows the first page with content, so the
+screens come out rather than the library. Anything that appears twice is
+a component; anything that varies by theme is a token in a theme set.
+This keeps later changes to one line, and the Penpot file stays linked like
+a real design system.
+
+### 4. Write, check, look, fix
+
+```sh
+kaku check F.kaku -e F.png --strict                     # lint; render only if clean
+kaku check F.kaku --theme Dark -e F-dark.png --strict   # every theme
+kaku check F.kaku -e F.png --strict --diff              # after a fix: only what changed
+kaku check F.kaku -e F.png --strict --full-size -s 2    # phone frames: judge details at 2x
+kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one part
+```
+
+- Fix every error and warning. Read every hint: fix spacing and alignment
+  hints unless the difference is deliberate, and then say why in a comment
+  next to the shape (the examples do this).
+- `check` previews fit 800 px. Use `--full-size` (with `-s 2` or `-s 3` for
+  small frames such as phone screens) when you need to judge details.
+- Lint is cheap; looking is costly. Lint until clean, then look at the image
+  with your image-reading tool, and after small fixes look at the
+  `.diff.png` that `--diff` writes instead of the whole image again.
+- Edit the file with targeted edits rather than rewriting it, and avoid
+  `sed -i` (it differs between macOS and Linux).
+
+### 5. Review honestly
+
+Go through the checklist below on the rendered images, every theme. Earlier
+runs called flawed work "polished": be strict, and name what is still wrong
+rather than hoping no one notices.
+
+- **Hierarchy**: one clear focal point per frame; the eye lands on the most
+  important thing first; no more than three or four text sizes in one view.
+- **Spacing**: gaps follow the scale; tight within a group (label above
+  value), larger between groups; padding equal on all sides of a container
+  unless deliberately not.
+- **Alignment**: everything sits on the grid; rows start at the same x;
+  centred things are really centred (render and check, don't assume).
+- **Text**: nothing touches or crowds; headlines break in sensible places
+  (no single orphan word; use `\n` for display type); every text uses its
+  intended font, none falls back to Source Sans Pro.
+- **Colour**: text contrast 4.5:1 (3:1 at 24px+, or 18.66px+ bold); every
+  shape visible against what it sits on, in every theme; accents used
+  sparingly.
+- **Completeness**: every icon drawn, no empty placeholders left by
+  accident, no leftover default grey shapes; the frame is sized to the
+  content with no stray empty space.
+
+### 6. Deliver
+
+| Deliverable | Command |
+|---|---|
+| Image of a page | `kaku F.kaku -e out.png -s 2` |
+| One board or component | `kaku F.kaku -n "Board name" -e out.png` (`-b none` for transparency) |
+| A theme | add `--theme Dark` |
+| Vector, for print or handoff | `-e out.pdf` (fonts embedded) |
+| SVG | `-e out.svg`; text stays live `<text>` naming the font, so it only renders right where the font is installed: draw logo wordmarks as paths, or hand off PDF |
+| Exact pixel sizes | `-s` = target px / frame size (a 1024 px icon from a 240 board: `-s 4.2667`) |
+| Editable design file | `kaku build F.kaku -o F.penpot` (imports into Penpot with components, library colours, typographies and tokens) |
+
+Export by name needs a unique name across the file: give copies inside
+other shapes their own `name=` (see `examples/brand-sheet.kaku`), or use the
+id from `kaku F.penpot --list`.
+
+When the design will be built in code, translate the tokens one to one, same
+names, into the target: CSS custom properties, a Tailwind theme, Swift
+`Color`/asset catalog entries, Android/Compose colours and type. Keep the
+`.kaku` file as the source and say so.
+
+## Rules learned the hard way
+
+**Syntax**
+- A text's wrap width is `w=312`, not a bare `312`; a fixed box is `WxH`.
+- Tokens are always written in braces: `{color.brand}`, never `brand`.
+- `repeat=N,DX,DY` makes N shapes in total, not N extra copies.
+- `align=right` or `center` on an auto-width text does nothing useful: X is
+  its left edge. Give it a box (`w=` or `WxH`) to align within.
+- A token name can't also be a group: `color.text` and `color.text.muted`
+  can't both exist. Use `color.fg.default` and `color.fg.muted`.
+
+**Type**
+- Every text needs a font: give every typography token `font=`, `size=`,
+  `weight=` and `lh=`, and give every text a style with `typo=` (or `font=`).
+  A style that only sets size and weight leaves the font unset.
+- Only Google Fonts download. SF Pro, Segoe and brand fonts don't: use the
+  user's font files with `--fonts-dir DIR` if they have them, otherwise the
+  closest Google font (Inter for SF Pro, Roboto for Android), and say so.
+- Wrapping depends on real glyph widths. Never trust an estimate for a
+  headline: render it, then place what comes below it.
+
+**Colour and themes**
+- Token sets: `Core` holds what every theme shares (brand colours, fonts,
+  sizes, radii, typography); `Light` and `Dark` hold what changes
+  (backgrounds, surfaces, text, lines, muted text). A shared colour must
+  stand out against every theme's background; if it can't, give it a value
+  per theme.
+- Muted greys pass on white and fail on a tinted canvas: lint checks the
+  real background, so trust it over your intuition.
+- White on mid orange, red or green usually fails 4.5:1; use a deeper shade
+  for the fill, or dark text.
+- `{token}@0.5` and second fills drop the token link: define a token for the
+  tint instead.
+- Hardware and chrome that is black on black in Dark (a Dynamic Island) is
+  "nearly invisible" to lint: leave it out of the mockup.
+
+**Layout**
+- Size a component exactly to what it shows, so centring a copy centres the
+  content.
+- Rows inside a rounded card: inset them by the card's padding instead of
+  running them edge to edge, or a transparent row's corner pokes out past
+  the card's rounded corner ("sticks out of 'Card'"). Lint reports this once
+  per parent, so after fixing one copy, fix its siblings too.
+- `circle` is placed by centre and radius, while lint compares box edges:
+  to line a circle up with its neighbours, set its centre to the
+  neighbour's top + r.
+- A right-aligned amount in a row is a fixed box:
+  `text Amount 260,0 88x64 "-$54.20" align=right valign=center`.
+- Use overrides to vary component copies (`Title="..."`, `Icon=colour`);
+  overrides set fills, not strokes, so build parts that must recolour from
+  fills.
+- The small shapes in the guide (star, heart, check, placeholder) put their
+  box's top-left at `M`: use the text's x so they line up.
+
+## Limits to know
+
+No auto layout (flex/grid): compute positions. No gradient text or strokes;
+gradient stops are evenly spaced. No interactions or prototyping. Spacing
+and sizing tokens are stored but not applied. kaku makes static design
+artefacts; it doesn't write app or site code, though its tokens and specs
+feed straight into that work.
+
+## Report
+
+Tell the user what you made (files, frames, themes), show or link the
+rendered images, list the decisions you made for them (grid, type scale,
+palette roles, font substitutions), and give an honest review: any hint you
+kept and why, and any flaw you know remains.

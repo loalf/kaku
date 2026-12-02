@@ -1,0 +1,144 @@
+# A design token system with Light and Dark themes, a foundations sheet that
+# documents it, and a few components built only from tokens.
+#
+#   kaku check design-system.kaku -e ds.png --strict
+#   kaku check design-system.kaku --theme Dark -e ds-dark.png --strict
+#
+# Token layers: primitives (raw scales, in Core) -> semantic roles (in Light
+# and Dark, pointing at primitives) -> components (use semantic roles only).
+file "Acme design system"
+
+tokens Core
+  color color.blue 100=#DCE6FE 500=#3B6FF6 600=#2556E0 700=#1C43B5
+  color color.gray 0=#FFFFFF 50=#F6F7F9 100=#ECEEF2 200=#D9DDE4 400=#9AA3B2 500=#626B7A 700=#3A4150 800=#232834 900=#161A23 950=#0D1017
+  color color.green 600=#16A34A
+  color color.red 600=#DC2626
+  font-family font.family sans=Inter mono="DM Mono"
+  font-size font.size xs=12 sm=14 md=16 lg=20 xl=32 xxl=40
+  radius radius sm=6 md=10 lg=16
+  spacing space 1=4 2=8 3=12 4=16 6=24 8=32 12=48 16=64
+  typography type.display font={font.family.sans} size={font.size.xxl} weight=700 lh=1.2 ls=-0.5
+  typography type.title font={font.family.sans} size={font.size.xl} weight=700 lh=1.25
+  typography type.heading font={font.family.sans} size={font.size.lg} weight=600 lh=1.4
+  typography type.body font={font.family.sans} size={font.size.md} weight=400 lh=1.5
+  typography type.label font={font.family.sans} size={font.size.sm} weight=600 lh=1.43
+  typography type.caption font={font.family.sans} size={font.size.xs} weight=500 lh=1.33 ls=0.6
+  typography type.code font={font.family.mono} size={font.size.xs} weight=400 lh=1.33
+  # Shared roles: the same in both themes, and readable on both backgrounds.
+  color color.action bg={color.blue.600} fg={color.gray.0}
+tokens Light
+  color color.bg canvas={color.gray.50} surface={color.gray.0}
+  color color.fg default={color.gray.900} muted={color.gray.500}
+  color color.border default={color.gray.200}
+tokens Dark
+  color color.bg canvas={color.gray.950} surface={color.gray.900}
+  color color.fg default={color.gray.50} muted={color.gray.400}
+  color color.border default={color.gray.700}
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style display typo={type.display} {color.fg.default}
+style title typo={type.title} {color.fg.default}
+style heading typo={type.heading} {color.fg.default}
+style body typo={type.body} {color.fg.default}
+style muted typo={type.body} {color.fg.muted}
+style label typo={type.label} {color.fg.default}
+style overline typo={type.caption} {color.fg.muted} upper
+style code typo={type.code} {color.fg.muted}
+style swatch r={radius.md} stroke={color.border.default}/1
+
+page Foundations
+board Foundations 1168x1448 {color.bg.canvas}
+  text Title 64,64 "Foundations" style=display
+  text Intro 64,120 "Colour, type and shape tokens. Components use only the semantic roles." style=muted
+
+  # Swatches: 6 x 160 wide, 16 apart (6*160 + 5*16 = 1040 = 1168 - 2*64)
+  group Primitives
+    text Heading 64,192 "Colour · primitives" style=overline
+    rect Blue500 64,224 160x88 {color.blue.500} style=swatch
+    rect Blue600 240,224 160x88 {color.blue.600} style=swatch
+    rect Blue700 416,224 160x88 {color.blue.700} style=swatch
+    rect Gray900 592,224 160x88 {color.gray.900} style=swatch
+    rect Green600 768,224 160x88 {color.green.600} style=swatch
+    rect Red600 944,224 160x88 {color.red.600} style=swatch
+    text Name1 64,324 "Blue 500" style=label
+    text Name2 240,324 "Blue 600" style=label
+    text Name3 416,324 "Blue 700" style=label
+    text Name4 592,324 "Gray 900" style=label
+    text Name5 768,324 "Green 600" style=label
+    text Name6 944,324 "Red 600" style=label
+    text Token1 64,348 "color.blue.500" style=code
+    text Token2 240,348 "color.blue.600" style=code
+    text Token3 416,348 "color.blue.700" style=code
+    text Token4 592,348 "color.gray.900" style=code
+    text Token5 768,348 "color.green.600" style=code
+    text Token6 944,348 "color.red.600" style=code
+
+  group Semantic
+    text Heading 64,412 "Colour · semantic (changes with the theme)" style=overline
+    rect Canvas 64,444 160x88 {color.bg.canvas} style=swatch
+    rect Surface 240,444 160x88 {color.bg.surface} style=swatch
+    rect Text 416,444 160x88 {color.fg.default} style=swatch
+    rect Muted 592,444 160x88 {color.fg.muted} style=swatch
+    rect Border 768,444 160x88 {color.border.default} style=swatch
+    rect Action 944,444 160x88 {color.action.bg} style=swatch
+    text Name1 64,544 "Canvas" style=label
+    text Name2 240,544 "Surface" style=label
+    text Name3 416,544 "Text" style=label
+    text Name4 592,544 "Muted text" style=label
+    text Name5 768,544 "Border" style=label
+    text Name6 944,544 "Action" style=label
+    text Token1 64,568 "color.bg.canvas" style=code
+    text Token2 240,568 "color.bg.surface" style=code
+    text Token3 416,568 "color.fg.default" style=code
+    text Token4 592,568 "color.fg.muted" style=code
+    text Token5 768,568 "color.border.default" style=code
+    text Token6 944,568 "color.action.bg" style=code
+
+  # Type: sample on the left, spec in the right column at x=640
+  group Type
+    text Heading 64,632 "Type" style=overline
+    text Display 64,664 "Display" style=display
+    text Title 64,728 "Title" style=title
+    text Heading2 64,784 "Heading" style=heading
+    text Body 64,828 "Body text for paragraphs and descriptions" style=body
+    text Label 64,868 "Label" style=label
+    text Caption 64,904 "Caption" style=overline
+    text Spec1 640,680 "type.display · Inter 40/48 Bold" style=code
+    text Spec2 640,740 "type.title · Inter 32/40 Bold" style=code
+    text Spec3 640,790 "type.heading · Inter 20/28 Semibold" style=code
+    text Spec4 640,832 "type.body · Inter 16/24 Regular" style=code
+    text Spec5 640,870 "type.label · Inter 14/20 Semibold" style=code
+    text Spec6 640,904 "type.caption · Inter 12/16 Medium, caps" style=code
+
+  group Shape
+    text Heading 64,968 "Radius" style=overline
+    rect Small 64,1000 160x88 {color.bg.surface} r={radius.sm} stroke={color.border.default}/1
+    rect Medium 240,1000 160x88 {color.bg.surface} r={radius.md} stroke={color.border.default}/1
+    rect Large 416,1000 160x88 {color.bg.surface} r={radius.lg} stroke={color.border.default}/1
+    text Name1 64,1100 "radius.sm · 6" style=code
+    text Name2 240,1100 "radius.md · 10" style=code
+    text Name3 416,1100 "radius.lg · 16" style=code
+
+  group Components
+    text Heading 64,1156 "Components" style=overline
+    use Button/Primary 64,1188
+    use Button/Secondary 240,1188
+    use Input 64,1248
+    use Card 432,1188
+
+page Components
+component Button/Primary 160x44 0,0 {color.action.bg} r={radius.md}
+  text Label 0,0 160x44 "Get started" typo={type.label} {color.action.fg} align=center valign=center
+
+component Button/Secondary 160x44 0,100 {color.bg.surface} r={radius.md} stroke={color.border.default}/1
+  text Label 0,0 160x44 "Learn more" typo={type.label} {color.fg.default} align=center valign=center
+
+component Input 336x44 0,200 {color.bg.surface} r={radius.md} stroke={color.border.default}/1
+  text Value 16,0 304x44 "you@example.com" typo={type.body} {color.fg.muted} valign=center
+
+# P = 24 on all sides: title, 8 gap, body, 20 gap, button, 24 below
+component Card 352x196 0,300 {color.bg.surface} r={radius.lg} stroke={color.border.default}/1
+  text Title 24,24 "Ship faster" style=heading
+  text Body 24,60 w=304 "Tokens keep every screen in step, in light and dark." style=muted
+  use Button/Primary 24,128 name=Cta
