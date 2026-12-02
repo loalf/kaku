@@ -39,6 +39,12 @@ impl Diag {
         }
     }
 
+    /// The layer path as findings print it (one line, long names shortened);
+    /// `None` for syntax errors.
+    pub fn layer(&self) -> Option<String> {
+        (!self.path.is_empty()).then(|| clean_path(&self.path))
+    }
+
     /// `file:line: level: path: message`, the usual compiler format.
     pub fn format(&self, file: &str) -> String {
         let loc = match self.line {

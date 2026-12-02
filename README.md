@@ -51,8 +51,9 @@ kaku design.penpot --page "Cover" -e cover.jpg
 
 | Option | Description |
 | --- | --- |
-| `INPUT`, `-i, --in <PATH>` | Input `.penpot` file |
-| `-e, --export <PATH>` | Output file (alias `-o, --out`). Default: `<input name>.<ext>` in the current directory |
+| `INPUT`, `-i, --in <PATH>` | Input `.penpot` file or `.kaku` drawing; `-` reads standard input |
+| `--stdin-filename <PATH>` | With input `-`: the file it stands for. Images are found next to it, findings are labelled with it, and its extension says whether it is a `.kaku` drawing (without it, the content decides) |
+| `-e, --export <PATH>` | Output file (alias `-o, --out`), or `-` for standard output (pass `-t` then, PNG otherwise). Default: `<input name>.<ext>` in the current directory |
 | `-t, --export-type <TYPE>` | `png`, `jpeg`, `webp`, `pdf` or `svg`. Default: from the output extension, else `png` |
 | `-s, --export-scale <N>` | Scale factor, default `1` |
 | `-n, --export-node <ID\|NAME>` | Shape (usually a board) or page to export. Default: first page with content |
@@ -87,7 +88,21 @@ kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no er
 kaku drawing.kaku -e drawing.png          # render directly
 kaku build drawing.kaku -o drawing.penpot # create a .penpot file
 kaku lint design.penpot                   # lint works on .penpot files too
+kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 ```
+
+Every command also reads standard input and writes standard output, for
+editors that render a drawing before it is saved:
+
+```sh
+kaku - --stdin-filename art/drawing.kaku -e - < draft.kaku > draft.png
+kaku lint - --stdin-filename art/drawing.kaku --format json < draft.kaku
+```
+
+`--format json` prints one object: `file`, `compiled` (false when compile
+errors stopped the lint), the `findings` (each with `line`, `level`, `layer`
+and `message`; `line` and `layer` may be null) and the `errors`, `warnings`
+and `hints` counts.
 
 A `.kaku` file has one line per shape, indentation for nesting and palette
 names for colours:
@@ -130,6 +145,9 @@ wrote lighthouse.diff.png (before | after, one row per area, 70x73 px)
 
 The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
 precisely in [docs/spec.md](docs/spec.md).
+
+For VS Code, the extension in [vscode/](vscode/) adds highlighting, a live
+preview that follows unsaved edits, and lint findings as problems.
 
 Built files follow the structure of a Penpot 2.18 export and import into
 Penpot.

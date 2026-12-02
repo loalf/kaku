@@ -60,7 +60,8 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
 
-    /// Input .penpot file (or a .kaku drawing, compiled on the fly).
+    /// Input .penpot file (or a .kaku drawing, compiled on the fly); `-`
+    /// reads it from standard input.
     #[arg(
         value_name = "INPUT",
         required_unless_present = "input_flag",
@@ -80,14 +81,37 @@ struct Cli {
     list: bool,
 
     #[command(flatten)]
+    stdin: StdinArgs,
+
+    #[command(flatten)]
     fonts: FontArgs,
+}
+
+/// How to read an input given as `-` (standard input).
+#[derive(Args, Debug, Clone)]
+struct StdinArgs {
+    /// With input `-`: the file the text on standard input stands for. Its
+    /// directory is where images are looked up, its name labels findings and
+    /// names the drawing, and its extension says whether it is a .kaku
+    /// drawing (without it, the content decides).
+    #[arg(long = "stdin-filename", value_name = "PATH")]
+    stdin_filename: Option<PathBuf>,
+}
+
+/// How `lint` prints its findings.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+enum LintFormat {
+    /// `file:line: level: layer: message` lines and a summary.
+    Text,
+    /// One JSON object with the findings and the counts.
+    Json,
 }
 
 /// Which part of the file to render, and how to write it.
 #[derive(Args, Debug, Clone)]
 struct OutputArgs {
-    /// Output file. Defaults to the input name with the format's extension,
-    /// in the current directory.
+    /// Output file, or `-` for standard output. Defaults to the input name
+    /// with the format's extension, in the current directory.
     #[arg(
         short = 'e',
         long = "export",
@@ -229,17 +253,20 @@ impl FontArgs {
 enum Command {
     /// Compile a .kaku drawing into a .penpot file (see docs/kaku.md).
     Build {
-        /// The .kaku drawing.
+        /// The .kaku drawing, or `-` for standard input.
         input: PathBuf,
-        /// Output .penpot file. Defaults to the input name, in the current directory.
+        /// Output .penpot file, or `-` for standard output. Defaults to the
+        /// input name, in the current directory.
         #[arg(short = 'o', long = "out", value_name = "PATH")]
         output: Option<PathBuf>,
+        #[command(flatten)]
+        stdin: StdinArgs,
         #[command(flatten)]
         fonts: FontArgs,
     },
     /// Check a .kaku drawing (or a .penpot file) for likely mistakes.
     Lint {
-        /// The .kaku drawing or .penpot file.
+        /// The .kaku drawing or .penpot file, or `-` for standard input.
         input: PathBuf,
         /// Exit with status 1 on warnings too, not only on errors.
         #[arg(long)]
@@ -247,13 +274,18 @@ enum Command {
         /// Leave out hints (near-miss alignment, duplicate names).
         #[arg(long = "no-hints")]
         no_hints: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = LintFormat::Text)]
+        format: LintFormat,
+        #[command(flatten)]
+        stdin: StdinArgs,
         #[command(flatten)]
         fonts: FontArgs,
     },
     /// Lint a drawing and, only if it has no errors, render a preview of it
     /// (800 px on the longest side): the review loop in one step.
     Check {
-        /// The .kaku drawing or .penpot file.
+        /// The .kaku drawing or .penpot file, or `-` for standard input.
         input: PathBuf,
         /// Treat warnings as failures too: exit with status 1 and don't render.
         #[arg(long)]
@@ -266,6 +298,8 @@ enum Command {
         full_size: bool,
         #[command(flatten)]
         out: OutputArgs,
+        #[command(flatten)]
+        stdin: StdinArgs,
         #[command(flatten)]
         fonts: FontArgs,
     },
@@ -487,17 +521,124 @@ fn background_for(cli: &OutputArgs, page: &Page, is_page: bool) -> Option<String
     }
 }
 
-fn default_output(input: &Path, format: Format) -> PathBuf {
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "output".into());
-    PathBuf::from(format!("{stem}.{}", format.extension()))
+fn default_output(input: &Input, format: Format) -> PathBuf {
+    PathBuf::from(format!("{}.{}", input.stem(), format.extension()))
 }
 
 fn is_kaku(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("kaku"))
+}
+
+/// The path that stands for standard input or output.
+fn is_dash(path: &Path) -> bool {
+    path.as_os_str() == "-"
+}
+
+/// Write `bytes` to `path`, or to standard output when it is `-`.
+fn write_output(path: &Path, bytes: &[u8]) -> Result<()> {
+    if is_dash(path) {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        out.write_all(bytes)
+            .and_then(|_| out.flush())
+            .context("cannot write to standard output")
+    } else {
+        std::fs::write(path, bytes).with_context(|| format!("cannot write {}", path.display()))
+    }
+}
+
+/// The file to read: a path, or standard input (`-`) read up front.
+struct Input {
+    /// The file; for standard input, the --stdin-filename, if any.
+    path: Option<PathBuf>,
+    /// The bytes read from standard input.
+    stdin: Option<Vec<u8>>,
+    kaku: bool,
+}
+
+impl Input {
+    fn new(arg: &Path, stdin: &StdinArgs) -> Result<Input> {
+        if !is_dash(arg) {
+            if stdin.stdin_filename.is_some() {
+                bail!("--stdin-filename only applies when the input is `-`");
+            }
+            return Ok(Input {
+                path: Some(arg.to_path_buf()),
+                stdin: None,
+                kaku: is_kaku(arg),
+            });
+        }
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::io::stdin()
+            .read_to_end(&mut bytes)
+            .context("cannot read standard input")?;
+        let kaku = match &stdin.stdin_filename {
+            Some(name) => is_kaku(name),
+            // Penpot files are ZIP archives; anything else is taken as text.
+            None => !bytes.starts_with(b"PK\x03\x04"),
+        };
+        Ok(Input {
+            path: stdin.stdin_filename.clone(),
+            stdin: Some(bytes),
+            kaku,
+        })
+    }
+
+    fn is_kaku(&self) -> bool {
+        self.kaku
+    }
+
+    /// The name findings are reported under.
+    fn label(&self) -> String {
+        match &self.path {
+            Some(p) => p.display().to_string(),
+            None => "<stdin>".into(),
+        }
+    }
+
+    /// The file name without its extension.
+    fn stem(&self) -> String {
+        let fallback = if self.stdin.is_some() {
+            "drawing"
+        } else {
+            "output"
+        };
+        self.path
+            .as_deref()
+            .and_then(Path::file_stem)
+            .map_or_else(|| fallback.into(), |s| s.to_string_lossy().to_string())
+    }
+
+    /// Where paths in the drawing (images) are relative to.
+    fn base_dir(&self) -> &Path {
+        self.path
+            .as_deref()
+            .and_then(Path::parent)
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+    }
+
+    fn read_text(&self) -> Result<String> {
+        match (&self.stdin, &self.path) {
+            (Some(bytes), _) => {
+                String::from_utf8(bytes.clone()).context("standard input is not UTF-8 text")
+            }
+            (None, Some(path)) => std::fs::read_to_string(path)
+                .with_context(|| format!("cannot read {}", path.display())),
+            (None, None) => unreachable!("an input is a file or standard input"),
+        }
+    }
+
+    fn open_archive(&self) -> Result<Archive> {
+        match (&self.stdin, &self.path) {
+            (Some(bytes), _) => Archive::from_bytes(bytes.clone())
+                .context("standard input is not a .penpot file (expected a ZIP archive)"),
+            (None, Some(path)) => Archive::open(path),
+            (None, None) => unreachable!("an input is a file or standard input"),
+        }
+    }
 }
 
 fn print_diags(diags: &[Diag], file: &str) {
@@ -513,9 +654,8 @@ type Compiled = std::result::Result<Built, Vec<Diag>>;
 
 /// Compile a .kaku file into .penpot bytes. Syntax and compile errors come
 /// back as diagnostics (`Ok(Err(..))`).
-fn build_kaku(input: &Path, fonts: &FontArgs, show_font_warnings: bool) -> Result<Compiled> {
-    let src = std::fs::read_to_string(input)
-        .with_context(|| format!("cannot read {}", input.display()))?;
+fn build_kaku(input: &Input, fonts: &FontArgs, show_font_warnings: bool) -> Result<Compiled> {
+    let src = input.read_text()?;
     let doc = match kaku::parse(&src) {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -539,16 +679,9 @@ fn build_kaku(input: &Path, fonts: &FontArgs, show_font_warnings: bool) -> Resul
         archive: None,
         fonts: &loaded,
     };
-    let base_dir = input
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let name = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Drawing".into());
+    let name = input.stem();
     let ctx = kaku::Ctx {
-        base_dir,
+        base_dir: input.base_dir(),
         name: &name,
         res: &res,
         themes: &fonts.theme,
@@ -562,17 +695,17 @@ fn build_kaku(input: &Path, fonts: &FontArgs, show_font_warnings: bool) -> Resul
 }
 
 /// `build_kaku`, with diagnostics printed and turned into an error.
-fn build_kaku_or_fail(input: &Path, fonts: &FontArgs, show_font_warnings: bool) -> Result<Built> {
+fn build_kaku_or_fail(input: &Input, fonts: &FontArgs, show_font_warnings: bool) -> Result<Built> {
     match build_kaku(input, fonts, show_font_warnings)? {
         Ok(v) => Ok(v),
         Err(mut diags) => {
             diag::sort(&mut diags);
-            print_diags(&diags, &input.display().to_string());
+            let label = input.label();
+            print_diags(&diags, &label);
             bail!(
-                "{} error{} in {}",
+                "{} error{} in {label}",
                 diags.len(),
                 if diags.len() == 1 { "" } else { "s" },
-                input.display()
             )
         }
     }
@@ -587,8 +720,8 @@ struct Opened {
 }
 
 /// Open a .penpot file, or compile a .kaku drawing.
-fn open_input(input: &Path, fonts: &FontArgs) -> Result<Opened> {
-    if is_kaku(input) {
+fn open_input(input: &Input, fonts: &FontArgs) -> Result<Opened> {
+    if input.is_kaku() {
         let (bytes, origins, loaded, _) = build_kaku_or_fail(input, fonts, false)?;
         Ok(Opened {
             archive: Archive::from_bytes(bytes)?,
@@ -597,7 +730,7 @@ fn open_input(input: &Path, fonts: &FontArgs) -> Result<Opened> {
         })
     } else {
         Ok(Opened {
-            archive: Archive::open(input)?,
+            archive: input.open_archive()?,
             fonts: None,
             origins: HashMap::new(),
         })
@@ -619,18 +752,14 @@ fn fonts_for(
     }
 }
 
-fn build_cmd(input: &Path, output: Option<PathBuf>, fonts: &FontArgs) -> Result<()> {
+fn build_cmd(input: &Input, output: Option<PathBuf>, fonts: &FontArgs) -> Result<()> {
     fonts.check()?;
+    if !input.is_kaku() {
+        bail!("build takes a .kaku drawing, not {}", input.label());
+    }
     let (bytes, _, _, _) = build_kaku_or_fail(input, fonts, true)?;
-    let output = output.unwrap_or_else(|| {
-        let stem = input
-            .file_stem()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_else(|| "drawing".into());
-        PathBuf::from(format!("{stem}.penpot"))
-    });
-    std::fs::write(&output, &bytes)
-        .with_context(|| format!("cannot write {}", output.display()))?;
+    let output = output.unwrap_or_else(|| PathBuf::from(format!("{}.penpot", input.stem())));
+    write_output(&output, &bytes)?;
     if fonts.verbose {
         eprintln!("wrote {} ({} bytes)", output.display(), bytes.len());
     }
@@ -641,33 +770,27 @@ fn build_cmd(input: &Path, output: Option<PathBuf>, fonts: &FontArgs) -> Result<
 /// passed (no errors; no warnings either with `strict`) and, when it
 /// compiled, the file and its fonts, ready to render.
 fn lint_report(
-    input: &Path,
+    input: &Input,
     strict: bool,
     no_hints: bool,
+    format: LintFormat,
     fonts: &FontArgs,
 ) -> Result<(bool, Option<Opened>)> {
     fonts.check()?;
-    let label = input.display().to_string();
-    let (archive, origins, compiled_fonts, notes) = if is_kaku(input) {
+    let label = input.label();
+    let (archive, origins, compiled_fonts, notes) = if input.is_kaku() {
         match build_kaku(input, fonts, true)? {
             Ok((bytes, origins, loaded, notes)) => {
                 (Archive::from_bytes(bytes)?, origins, Some(loaded), notes)
             }
             Err(mut diags) => {
                 diag::sort(&mut diags);
-                for d in &diags {
-                    println!("{}", d.format(&label));
-                }
-                println!(
-                    "{} error{}",
-                    diags.len(),
-                    if diags.len() == 1 { "" } else { "s" }
-                );
+                print_lint(&diags, &label, format, false, false);
                 return Ok((false, None));
             }
         }
     } else {
-        (Archive::open(input)?, HashMap::new(), None, Vec::new())
+        (input.open_archive()?, HashMap::new(), None, Vec::new())
     };
 
     let mut used = Vec::new();
@@ -685,7 +808,7 @@ fn lint_report(
     used.sort();
     used.dedup();
     let (loaded, fresh) = fonts_for(compiled_fonts, &used, &fallbacks, fonts);
-    if fresh && !is_kaku(input) {
+    if fresh && !input.is_kaku() {
         for w in &loaded.warnings {
             eprintln!("warning: {w}");
         }
@@ -700,26 +823,9 @@ fn lint_report(
     if no_hints {
         diags.retain(|d| d.level != Level::Hint);
     }
-    for d in &diags {
-        println!("{}", d.format(&label));
-    }
+    print_lint(&diags, &label, format, true, !no_hints);
     let count = |l: Level| diags.iter().filter(|d| d.level == l).count();
-    let (errors, warnings, hints) = (
-        count(Level::Error),
-        count(Level::Warning),
-        count(Level::Hint),
-    );
-    if diags.is_empty() {
-        println!("no issues found");
-    } else {
-        let plural = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
-        let mut parts = vec![plural(errors, "error"), plural(warnings, "warning")];
-        if !no_hints {
-            parts.push(plural(hints, "hint"));
-        }
-        println!("{}", parts.join(", "));
-    }
-    let passed = errors == 0 && !(strict && warnings > 0);
+    let passed = count(Level::Error) == 0 && !(strict && count(Level::Warning) > 0);
     Ok((
         passed,
         Some(Opened {
@@ -730,8 +836,67 @@ fn lint_report(
     ))
 }
 
-fn lint_cmd(input: &Path, strict: bool, no_hints: bool, fonts: &FontArgs) -> Result<ExitCode> {
-    let (passed, _) = lint_report(input, strict, no_hints, fonts)?;
+/// Print lint findings and their summary as `format` says. `compiled` is
+/// false when the findings are the compile errors that stopped the lint;
+/// `with_hints` whether the summary counts hints.
+fn print_lint(diags: &[Diag], label: &str, format: LintFormat, compiled: bool, with_hints: bool) {
+    let count = |l: Level| diags.iter().filter(|d| d.level == l).count();
+    let (errors, warnings, hints) = (
+        count(Level::Error),
+        count(Level::Warning),
+        count(Level::Hint),
+    );
+    match format {
+        LintFormat::Json => {
+            let findings: Vec<serde_json::Value> = diags
+                .iter()
+                .map(|d| {
+                    serde_json::json!({
+                        "line": d.line,
+                        "level": d.level.to_string(),
+                        "layer": d.layer(),
+                        "message": d.msg,
+                    })
+                })
+                .collect();
+            let report = serde_json::json!({
+                "file": label,
+                "compiled": compiled,
+                "findings": findings,
+                "errors": errors,
+                "warnings": warnings,
+                "hints": hints,
+            });
+            println!("{report}");
+        }
+        LintFormat::Text => {
+            for d in diags {
+                println!("{}", d.format(label));
+            }
+            let plural = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
+            if diags.is_empty() {
+                println!("no issues found");
+            } else if !compiled {
+                println!("{}", plural(errors, "error"));
+            } else {
+                let mut parts = vec![plural(errors, "error"), plural(warnings, "warning")];
+                if with_hints {
+                    parts.push(plural(hints, "hint"));
+                }
+                println!("{}", parts.join(", "));
+            }
+        }
+    }
+}
+
+fn lint_cmd(
+    input: &Input,
+    strict: bool,
+    no_hints: bool,
+    format: LintFormat,
+    fonts: &FontArgs,
+) -> Result<ExitCode> {
+    let (passed, _) = lint_report(input, strict, no_hints, format, fonts)?;
     Ok(if passed {
         ExitCode::SUCCESS
     } else {
@@ -742,7 +907,7 @@ fn lint_cmd(input: &Path, strict: bool, no_hints: bool, fonts: &FontArgs) -> Res
 /// Lint, then render a preview only if the lint passed: one process, one
 /// compilation and one font load.
 fn check_cmd(
-    input: &Path,
+    input: &Input,
     strict: bool,
     no_hints: bool,
     full_size: bool,
@@ -750,7 +915,10 @@ fn check_cmd(
     fonts: &FontArgs,
 ) -> Result<ExitCode> {
     out.check()?;
-    let (passed, opened) = lint_report(input, strict, no_hints, fonts)?;
+    if out.export.as_deref().is_some_and(is_dash) {
+        bail!("check prints its report on standard output; export to a file, or use `kaku -e -`");
+    }
+    let (passed, opened) = lint_report(input, strict, no_hints, LintFormat::Text, fonts)?;
     let Some(opened) = opened.filter(|_| passed) else {
         println!(
             "not rendered: fix the errors{} first",
@@ -782,13 +950,12 @@ struct Written {
 
 impl std::fmt::Display for Written {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{} ({}x{} px)",
-            self.path.display(),
-            self.width,
-            self.height
-        )
+        let path = if is_dash(&self.path) {
+            "standard output".to_string()
+        } else {
+            self.path.display().to_string()
+        };
+        write!(f, "{path} ({}x{} px)", self.width, self.height)
     }
 }
 
@@ -808,7 +975,7 @@ fn preview_scale(width: f64, height: f64, scale: f64, max_px: u32) -> f64 {
 /// fonts are reused when they cover what the target needs; their warnings
 /// are printed unless `font_warnings_shown`.
 fn render(
-    input: &Path,
+    input: &Input,
     opened: Opened,
     font_warnings_shown: bool,
     out: &OutputArgs,
@@ -826,6 +993,9 @@ fn render(
     let raster = matches!(format, Format::Png | Format::Jpeg | Format::Webp);
     if out.diff.is_some() && !raster {
         bail!("--diff compares images: export PNG, JPEG or WebP");
+    }
+    if out.diff.is_some() && is_dash(&output) {
+        bail!("--diff needs an output file to write next to; it cannot export to `-`");
     }
     let Opened {
         archive,
@@ -900,8 +1070,7 @@ fn render(
         }
         None => None,
     };
-    std::fs::write(&output, &bytes)
-        .with_context(|| format!("cannot write {}", output.display()))?;
+    write_output(&output, &bytes)?;
     let report = match old {
         Some((old_bytes, old_path)) => diff_report(
             old_bytes.as_deref(),
@@ -1010,6 +1179,7 @@ fn run(cli: Cli) -> Result<()> {
         .ok_or_else(|| anyhow!("no input file"))?;
     cli.out.check()?;
     cli.fonts.check()?;
+    let input = Input::new(&input, &cli.stdin)?;
     let opened = open_input(&input, &cli.fonts)?;
 
     if cli.list {
@@ -1032,22 +1202,30 @@ fn main() -> ExitCode {
         Some(Command::Build {
             input,
             output,
+            stdin,
             fonts,
-        }) => build_cmd(&input, output, &fonts).map(|_| ExitCode::SUCCESS),
+        }) => Input::new(&input, &stdin)
+            .and_then(|input| build_cmd(&input, output, &fonts))
+            .map(|_| ExitCode::SUCCESS),
         Some(Command::Lint {
             input,
             strict,
             no_hints,
+            format,
+            stdin,
             fonts,
-        }) => lint_cmd(&input, strict, no_hints, &fonts),
+        }) => Input::new(&input, &stdin)
+            .and_then(|input| lint_cmd(&input, strict, no_hints, format, &fonts)),
         Some(Command::Check {
             input,
             strict,
             no_hints,
             full_size,
             out,
+            stdin,
             fonts,
-        }) => check_cmd(&input, strict, no_hints, full_size, &out, &fonts),
+        }) => Input::new(&input, &stdin)
+            .and_then(|input| check_cmd(&input, strict, no_hints, full_size, &out, &fonts)),
         None => run(cli).map(|_| ExitCode::SUCCESS),
     };
     match result {
@@ -1062,6 +1240,56 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stdin_and_stdout_options() {
+        let cli = Cli::try_parse_from([
+            "kaku",
+            "lint",
+            "-",
+            "--stdin-filename",
+            "d/a.kaku",
+            "--format",
+            "json",
+        ])
+        .unwrap();
+        let Some(Command::Lint {
+            input,
+            stdin,
+            format,
+            ..
+        }) = cli.command
+        else {
+            panic!("not a lint command");
+        };
+        assert!(is_dash(&input));
+        assert_eq!(stdin.stdin_filename.as_deref(), Some(Path::new("d/a.kaku")));
+        assert_eq!(format, LintFormat::Json);
+        // `-` is taken as the input and as the output, not as a flag.
+        let cli = Cli::try_parse_from(["kaku", "-", "-e", "-", "-t", "svg"]).unwrap();
+        assert!(cli.input.as_deref().is_some_and(is_dash));
+        assert!(cli.out.export.as_deref().is_some_and(is_dash));
+    }
+
+    #[test]
+    fn stdin_filename_gives_the_kind_label_and_base_dir() {
+        let input = Input {
+            path: Some(PathBuf::from("art/pot.kaku")),
+            stdin: Some(Vec::new()),
+            kaku: true,
+        };
+        assert_eq!(input.label(), "art/pot.kaku");
+        assert_eq!(input.stem(), "pot");
+        assert_eq!(input.base_dir(), Path::new("art"));
+        let input = Input {
+            path: None,
+            stdin: Some(Vec::new()),
+            kaku: true,
+        };
+        assert_eq!(input.label(), "<stdin>");
+        assert_eq!(input.stem(), "drawing");
+        assert_eq!(input.base_dir(), Path::new("."));
+    }
 
     #[test]
     fn preview_scale_only_shrinks_to_the_limit() {
