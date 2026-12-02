@@ -198,6 +198,12 @@ struct OutputArgs {
         require_equals = true
     )]
     diff: Option<Option<PathBuf>>,
+
+    /// Also write where each visible layer is in the image, and the .kaku
+    /// line it came from, as JSON (`-` for standard output). For editors
+    /// that map a click on the image to the source.
+    #[arg(long = "layers", value_name = "PATH")]
+    layers: Option<PathBuf>,
 }
 
 impl OutputArgs {
@@ -1045,6 +1051,9 @@ fn render(
     if out.diff.is_some() && is_dash(&output) {
         bail!("--diff needs an output file to write next to; it cannot export to `-`");
     }
+    if is_dash(&output) && out.layers.as_deref().is_some_and(is_dash) {
+        bail!("the image and --layers cannot both go to standard output");
+    }
     let Opened {
         archive,
         fonts: loaded,
@@ -1119,6 +1128,11 @@ fn render(
         None => None,
     };
     write_output(&output, &bytes)?;
+    if let Some(path) = &out.layers {
+        let root = node.filter(|n| !n.is_root()).map(|n| n.id.as_str());
+        let map = layer_map(page, root, &origins, &rendered, scale);
+        write_output(path, format!("{map}\n").as_bytes())?;
+    }
     let report = match old {
         Some((old_bytes, old_path)) => diff_report(
             old_bytes.as_deref(),
@@ -1136,6 +1150,42 @@ fn render(
         width: (rendered.width * scale).ceil(),
         height: (rendered.height * scale).ceil(),
         report,
+    })
+}
+
+/// `--layers`: the rendered view and its visible layers, topmost last, with
+/// their boxes in canvas coordinates. A canvas point (cx, cy) is at image
+/// pixel ((cx - x) * scale, (cy - y) * scale).
+fn layer_map(
+    page: &Page,
+    root: Option<&str>,
+    origins: &HashMap<String, kaku::Origin>,
+    rendered: &render::RenderedSvg,
+    scale: f64,
+) -> serde_json::Value {
+    let layers: Vec<serde_json::Value> = view::paint_order(page, root)
+        .iter()
+        .map(|l| {
+            let b = l.shape.points_rect();
+            serde_json::json!({
+                "id": l.shape.id,
+                "path": l.path,
+                "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
+                "line": origins.get(&l.shape.id).map(|o| o.line),
+                "x": b.x,
+                "y": b.y,
+                "width": b.width,
+                "height": b.height,
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "x": rendered.x,
+        "y": rendered.y,
+        "width": rendered.width,
+        "height": rendered.height,
+        "scale": scale,
+        "layers": layers,
     })
 }
 

@@ -78,6 +78,47 @@ pub fn layers(page: &Page) -> Vec<Layer<'_>> {
     out
 }
 
+/// The visible layers in paint order: each layer before its children, and
+/// later siblings after earlier ones, so the last layer under a point is the
+/// one on top. With `root`, only that layer and its descendants (their paths
+/// still start at the top of the page).
+pub fn paint_order<'a>(page: &'a Page, root: Option<&str>) -> Vec<Layer<'a>> {
+    fn walk<'a>(
+        page: &'a Page,
+        s: &'a Shape,
+        prefix: &str,
+        depth: usize,
+        root: Option<&str>,
+        out: &mut Vec<Layer<'a>>,
+    ) {
+        if s.hidden {
+            return;
+        }
+        let path = if prefix.is_empty() {
+            s.name.clone()
+        } else {
+            format!("{prefix}/{}", s.name)
+        };
+        // Inside the root (or with none), every layer counts.
+        let root = root.filter(|id| *id != s.id);
+        if root.is_none() {
+            out.push(Layer {
+                shape: s,
+                path: path.clone(),
+                depth,
+            });
+        }
+        for c in page.children(&s.id) {
+            walk(page, c, &path, depth + 1, root, out);
+        }
+    }
+    let mut out = Vec::new();
+    for s in page.root_shapes() {
+        walk(page, s, "", 0, root, &mut out);
+    }
+    out
+}
+
 /// The layer `sel` names: an id, a path (`Board/Group/Layer`) or a name
 /// used by only one layer.
 pub fn find_layer<'a, 'p>(layers: &'a [Layer<'p>], sel: &str) -> Result<&'a Layer<'p>> {
@@ -310,6 +351,31 @@ pub fn layers_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::archive::Archive;
+    use crate::kaku::tests_support::build;
+
+    #[test]
+    fn paint_order_puts_what_is_on_top_last() {
+        let built = build(
+            "board A 100x100\n  group G\n    rect R1 0,0 10x10\n    rect R2 5,5 10x10 hidden\n  rect R3 0,0 20x20\nboard B 50x50\n  rect R4 0,0 5x5\n",
+        )
+        .unwrap();
+        let archive = Archive::from_bytes(crate::kaku::to_zip(&built).unwrap()).unwrap();
+        let page = archive.load_page(archive.pages().next().unwrap()).unwrap();
+        let paths = |root: Option<&str>| -> Vec<String> {
+            paint_order(&page, root)
+                .into_iter()
+                .map(|l| l.path)
+                .collect()
+        };
+        assert_eq!(paths(None), ["A", "A/G", "A/G/R1", "A/R3", "B", "B/R4"]);
+        let b = page
+            .root_shapes()
+            .into_iter()
+            .find(|s| s.name == "B")
+            .unwrap();
+        assert_eq!(paths(Some(&b.id)), ["B", "B/R4"]);
+    }
 
     #[test]
     fn parses_crops() {
