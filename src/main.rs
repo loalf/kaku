@@ -4,6 +4,7 @@
 mod archive;
 mod diag;
 mod export;
+mod figma;
 mod fonts;
 mod geom;
 mod lint;
@@ -50,6 +51,7 @@ const DEFAULT_PREVIEW: u32 = 800;
         kaku drawing.kaku -e drawing.png        (render a .kaku drawing directly)\n  \
         kaku build drawing.kaku -o drawing.penpot\n  \
         kaku lint drawing.kaku\n  \
+        kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
         kaku drawing.kaku --around Board/Logo -s 4 -e logo.png  (zoom in on a layer)",
@@ -257,6 +259,20 @@ enum Command {
         input: PathBuf,
         /// Output .penpot file, or `-` for standard output. Defaults to the
         /// input name, in the current directory.
+        #[arg(short = 'o', long = "out", value_name = "PATH")]
+        output: Option<PathBuf>,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// Write a .kaku drawing (or a .penpot file) as JSON for the kaku Figma
+    /// plugin, which turns it into Figma layers (see figma/README.md).
+    Figma {
+        /// The .kaku drawing or .penpot file, or `-` for standard input.
+        input: PathBuf,
+        /// Output file, or `-` for standard output. Defaults to
+        /// <input name>.figma.json, in the current directory.
         #[arg(short = 'o', long = "out", value_name = "PATH")]
         output: Option<PathBuf>,
         #[command(flatten)]
@@ -766,6 +782,38 @@ fn build_cmd(input: &Input, output: Option<PathBuf>, fonts: &FontArgs) -> Result
     Ok(())
 }
 
+fn figma_cmd(input: &Input, output: Option<PathBuf>, font_args: &FontArgs) -> Result<()> {
+    font_args.check()?;
+    let opened = open_input(input, font_args)?;
+    // Fonts only matter for layers drawn as SVG (imported SVG content).
+    let fonts = match opened.fonts {
+        Some(f) => f,
+        None => Fonts::load(&[], &[], &font_args.options()),
+    };
+    let res = Res {
+        archive: Some(&opened.archive),
+        fonts: &fonts,
+    };
+    let name = opened
+        .archive
+        .files
+        .first()
+        .map(|f| f.name.clone())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| input.stem());
+    let converted = figma::convert(&opened.archive, &name, &res)?;
+    for w in &converted.warnings {
+        eprintln!("warning: {w}");
+    }
+    let output = output.unwrap_or_else(|| PathBuf::from(format!("{}.figma.json", input.stem())));
+    let bytes = serde_json::to_vec(&converted.json)?;
+    write_output(&output, &bytes)?;
+    if font_args.verbose {
+        eprintln!("wrote {} ({} bytes)", output.display(), bytes.len());
+    }
+    Ok(())
+}
+
 /// Lint `input` and print the findings and a summary. Returns whether it
 /// passed (no errors; no warnings either with `strict`) and, when it
 /// compiled, the file and its fonts, ready to render.
@@ -1206,6 +1254,14 @@ fn main() -> ExitCode {
             fonts,
         }) => Input::new(&input, &stdin)
             .and_then(|input| build_cmd(&input, output, &fonts))
+            .map(|_| ExitCode::SUCCESS),
+        Some(Command::Figma {
+            input,
+            output,
+            stdin,
+            fonts,
+        }) => Input::new(&input, &stdin)
+            .and_then(|input| figma_cmd(&input, output, &fonts))
             .map(|_| ExitCode::SUCCESS),
         Some(Command::Lint {
             input,

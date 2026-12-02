@@ -1,0 +1,32 @@
+# Exercises what the Figma importer handles: every shape kind, paints,
+# effects, line ends, text runs, and components with overrides.
+file Features
+palette ink=#1B1B1F paper=#FFFFFF brand=#3B6FF6
+
+page Shapes bg=#EEEEEE
+board Shapes 480x360 paper r=12 shadow=0,8,24,0,#000@0.15
+  rect Gradient 24,24 160x80 linear(#FF7A59,#7A5CFF,90) r=8,8,0,0
+  ellipse Glow 208,24 80x80 radial(white,brand)
+  rect Turned 320,32 100x60 brand rotate=30 stroke=ink/2/outer
+  rect Dashed 24,128 160x60 none stroke=ink/2 dash=dashed
+  rect Soft 208,128 80x60 brand blur=4 inner-shadow=0,2,4,0,#000@0.3
+  line Arrow 320,140 440,190 stroke=ink/3 start=round end=arrow
+  image Dot 24,212 64x64 "dot.png" r=32
+  group Pair rotate=15
+    rect Left 120,220 40x40 brand
+    circle Right 200,240 20 ink opacity=0.5
+  rect Secret 300,220 40x40 ink hidden
+  text Copy 24,296 w=300 "Plain and **bold** text\nSecond paragraph" size=16 ink underline
+
+page Library
+component Badge 120x40 0,0 brand r=20
+  text Label 0,0 120x40 "Badge" color=white align=center valign=center weight=600
+component Card 240x120 0,80 paper r=8 stroke=ink/1
+  text Title 16,16 "Card title" size=18 weight=700 ink
+  use Badge 16,64 name=Tag
+
+page Uses
+board Uses 600x200 #F6F6F6
+  use Card 20,20 name=Plain
+  use Card 300,20 name=Custom Title="Another title" Tag/Label="New" Tag=#E4572E
+  use Badge 20,160 name=Hidden hide=Label

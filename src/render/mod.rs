@@ -21,7 +21,7 @@ use crate::geom::{Rect, fmt_num};
 use crate::model::{Page, Shape};
 use crate::xml::{El, Node};
 
-pub use text::{text_strings, used_fonts as text_fonts};
+pub use text::{primary_family, text_strings, used_fonts as text_fonts};
 
 /// Resolves things the renderer needs from outside the page.
 pub trait Resources {

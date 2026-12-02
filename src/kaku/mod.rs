@@ -7,8 +7,8 @@
 mod compile;
 mod lex;
 mod parse;
-mod pathd;
-mod tokens;
+pub mod pathd;
+pub mod tokens;
 mod write;
 
 pub use compile::{Ctx, Origin, compile, text_fonts};

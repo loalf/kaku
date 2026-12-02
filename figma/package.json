@@ -1,0 +1,19 @@
+{
+  "name": "kaku-figma",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Figma plugin that imports drawings written by `kaku figma`",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/code.ts --bundle --target=es2017 --outfile=dist/code.js",
+    "watch": "npm run build -- --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "esbuild test/importer.test.ts --bundle --platform=node --outfile=out/importer.test.js && node --test out/importer.test.js"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

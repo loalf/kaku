@@ -1,0 +1,144 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        font: 12px/1.45 Inter, system-ui, sans-serif;
+        color: var(--figma-color-text, #222);
+        background: var(--figma-color-bg, #fff);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 12px;
+        color: var(--figma-color-text-secondary, #666);
+      }
+      code {
+        font: 11px/1 ui-monospace, monospace;
+      }
+      #drop {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 110px;
+        border: 1px dashed var(--figma-color-border-strong, #bbb);
+        border-radius: 6px;
+        text-align: center;
+        cursor: pointer;
+      }
+      #drop.over {
+        border-color: var(--figma-color-border-brand-strong, #0d99ff);
+        background: var(--figma-color-bg-brand-tertiary, #e5f4ff);
+      }
+      #status {
+        margin-top: 12px;
+        min-height: 18px;
+      }
+      #status.error {
+        color: var(--figma-color-text-danger, #d22);
+      }
+      ul {
+        margin: 6px 0 0;
+        padding-left: 16px;
+        max-height: 120px;
+        overflow: auto;
+        color: var(--figma-color-text-secondary, #666);
+      }
+      button {
+        margin-top: 12px;
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 6px;
+        font: inherit;
+        color: var(--figma-color-text-onbrand, #fff);
+        background: var(--figma-color-bg-brand, #0d99ff);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Import a kaku drawing</h1>
+    <p>
+      Make the file with <code>kaku figma drawing.kaku</code>, then drop the
+      <code>.figma.json</code> here.
+    </p>
+    <label id="drop">
+      <span>Drop a <code>.figma.json</code> file, or click to choose one</span>
+      <input id="file" type="file" accept=".json,application/json" hidden />
+    </label>
+    <div id="status"></div>
+    <button id="close" type="button">Close</button>
+    <script>
+      const drop = document.getElementById('drop')
+      const input = document.getElementById('file')
+      const status = document.getElementById('status')
+
+      function show(text, error) {
+        status.className = error ? 'error' : ''
+        status.textContent = text
+      }
+
+      async function read(file) {
+        if (!file) return
+        show('Importing ' + file.name + '…')
+        let doc
+        try {
+          doc = JSON.parse(await file.text())
+        } catch (e) {
+          show(file.name + ' is not JSON: ' + e.message, true)
+          return
+        }
+        parent.postMessage({ pluginMessage: { type: 'import', doc } }, '*')
+      }
+
+      input.addEventListener('change', () => read(input.files[0]))
+      drop.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        drop.classList.add('over')
+      })
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'))
+      drop.addEventListener('drop', (e) => {
+        e.preventDefault()
+        drop.classList.remove('over')
+        read(e.dataTransfer.files[0])
+      })
+      document.getElementById('close').addEventListener('click', () => {
+        parent.postMessage({ pluginMessage: { type: 'close' } }, '*')
+      })
+
+      onmessage = (event) => {
+        const msg = event.data.pluginMessage
+        if (!msg) return
+        input.value = ''
+        if (msg.type === 'error') {
+          show(msg.message, true)
+          return
+        }
+        const r = msg.result
+        const parts = [r.layers + ' layers']
+        if (r.components) parts.push(r.components + ' components')
+        if (r.instances) parts.push(r.instances + ' copies')
+        if (r.variables) parts.push(r.variables + ' variables')
+        if (r.textStyles) parts.push(r.textStyles + ' text styles')
+        show('Imported ' + parts.join(', ') + '.')
+        if (r.warnings.length) {
+          const list = document.createElement('ul')
+          for (const w of r.warnings) {
+            const li = document.createElement('li')
+            li.textContent = w
+            list.appendChild(li)
+          }
+          status.appendChild(list)
+        }
+      }
+    </script>
+  </body>
+</html>

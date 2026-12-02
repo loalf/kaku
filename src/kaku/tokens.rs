@@ -871,6 +871,145 @@ pub fn to_json(
     Some(Value::Object(root))
 }
 
+/// Sets and themes read back from a `tokens.json` (one Penpot wrote, or
+/// `to_json`). Tokens of types kaku doesn't know are left out, and listed in
+/// the third value.
+pub fn from_json(root: &Value) -> (Vec<TokenSet>, Vec<ThemeDef>, Vec<String>) {
+    let mut skipped = Vec::new();
+    let Some(obj) = root.as_object() else {
+        return (Vec::new(), Vec::new(), skipped);
+    };
+    let meta = root.get("$metadata");
+    let strings = |v: Option<&Value>| -> Vec<String> {
+        v.and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|s| s.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut order = strings(meta.and_then(|m| m.get("tokenSetOrder")));
+    order.retain(|n| obj.get(n).is_some_and(Value::is_object));
+    for k in obj.keys() {
+        if !k.starts_with('$') && !order.contains(k) && obj[k].is_object() {
+            order.push(k.clone());
+        }
+    }
+    let text = |v: &Value| -> Option<String> {
+        match v {
+            Value::String(s) => Some(s.clone()),
+            Value::Number(n) => Some(n.to_string()),
+            Value::Array(a) => Some(
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+            _ => None,
+        }
+    };
+    let mut line = 0;
+    let mut sets = Vec::new();
+    for name in &order {
+        let mut tokens = Vec::new();
+        let mut stack: Vec<(String, &Value)> = vec![(String::new(), &obj[name])];
+        while let Some((prefix, node)) = stack.pop() {
+            let Some(map) = node.as_object() else {
+                continue;
+            };
+            if let Some(value) = map.get("$value") {
+                let dtcg = map.get("$type").and_then(|t| t.as_str()).unwrap_or("");
+                let Some(ty) = TYPES.iter().map(|(_, t)| *t).find(|t| t.dtcg == dtcg) else {
+                    skipped.push(format!("{prefix} ({dtcg})"));
+                    continue;
+                };
+                let value = if ty.class == Class::Typography {
+                    let parts = value
+                        .as_object()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|(k, v)| {
+                            let (key, _, _) = TYPO_PARTS.iter().find(|(_, _, j)| j == k)?;
+                            Some(((*key).to_string(), text(v)?))
+                        })
+                        .collect();
+                    TValue::Typo(parts)
+                } else {
+                    match text(value) {
+                        Some(v) => TValue::Str(v),
+                        None => continue,
+                    }
+                };
+                line += 1;
+                tokens.push(TokenDef {
+                    name: prefix,
+                    ty,
+                    value,
+                    line,
+                });
+                continue;
+            }
+            // A group: its members, in reverse so they pop in order.
+            for (k, v) in map.iter().rev() {
+                if k.starts_with('$') {
+                    continue;
+                }
+                let full = if prefix.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{prefix}.{k}")
+                };
+                stack.push((full, v));
+            }
+        }
+        line += 1;
+        sets.push(TokenSet {
+            name: name.clone(),
+            line,
+            tokens,
+        });
+    }
+    let active = strings(meta.and_then(|m| m.get("activeThemes")));
+    let themes = root
+        .get("$themes")
+        .and_then(|t| t.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            let name = t.get("name")?.as_str()?.to_string();
+            // Penpot's stand-in for "no theme".
+            if name.starts_with("__PENPOT__HIDDEN") {
+                return None;
+            }
+            let group = t
+                .get("group")
+                .and_then(|g| g.as_str())
+                .unwrap_or("")
+                .to_string();
+            let selected = t.get("selectedTokenSets").and_then(|s| s.as_object());
+            let theme_sets = order
+                .iter()
+                .filter(|s| {
+                    selected
+                        .and_then(|m| m.get(*s))
+                        .is_some_and(|v| v == "enabled")
+                })
+                .cloned()
+                .collect();
+            line += 1;
+            Some(ThemeDef {
+                active: active.contains(&format!("{group}/{name}")),
+                group,
+                name,
+                sets: theme_sets,
+                line,
+            })
+        })
+        .collect();
+    (sets, themes, skipped)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -992,5 +1131,58 @@ mod tests {
             msgs.iter().any(|m| m.contains("can't also be a group")),
             "{msgs:?}"
         );
+    }
+
+    #[test]
+    fn tokens_json_reads_back() {
+        let sets = vec![
+            TokenSet {
+                name: "Core".into(),
+                line: 1,
+                tokens: vec![
+                    def("color.blue", "color", "#3B6FF6", 2),
+                    def("size.md", "font-size", "16", 3),
+                    TokenDef {
+                        name: "type.body".into(),
+                        ty: type_for("typography").unwrap(),
+                        value: TValue::Typo(vec![
+                            ("font".into(), "Inter".into()),
+                            ("size".into(), "{size.md}".into()),
+                        ]),
+                        line: 4,
+                    },
+                ],
+            },
+            TokenSet {
+                name: "Dark".into(),
+                line: 5,
+                tokens: vec![def("bg", "color", "{color.blue}", 6)],
+            },
+        ];
+        let themes = vec![ThemeDef {
+            group: "Mode".into(),
+            name: "Dark".into(),
+            sets: vec!["Core".into(), "Dark".into()],
+            active: true,
+            line: 7,
+        }];
+        let (tokens, _) = resolve(&sets, &themes, &[]);
+        let json = to_json("f", &sets, &themes, &tokens).unwrap();
+        let (back, back_themes, skipped) = from_json(&json);
+        assert!(skipped.is_empty());
+        let names: Vec<Vec<&str>> = back
+            .iter()
+            .map(|s| s.tokens.iter().map(|t| t.name.as_str()).collect())
+            .collect();
+        assert_eq!(
+            names,
+            [vec!["color.blue", "size.md", "type.body"], vec!["bg"]]
+        );
+        let (again, errors) = resolve(&back, &back_themes, &[]);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(again.map, tokens.map);
+        assert_eq!(back_themes[0].path(), "Mode/Dark");
+        assert!(back_themes[0].active);
+        assert_eq!(back_themes[0].sets, ["Core", "Dark"]);
     }
 }

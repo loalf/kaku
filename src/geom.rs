@@ -229,6 +229,23 @@ impl Matrix {
         )
     }
 
+    /// The inverse, or `None` when the matrix is singular.
+    pub fn inverse(&self) -> Option<Matrix> {
+        let det = self.a * self.d - self.b * self.c;
+        if det.abs() < 1e-12 || !det.is_finite() {
+            return None;
+        }
+        let (a, b, c, d) = (self.d / det, -self.b / det, -self.c / det, self.a / det);
+        Some(Matrix {
+            a,
+            b,
+            c,
+            d,
+            e: -(a * self.e + c * self.f),
+            f: -(b * self.e + d * self.f),
+        })
+    }
+
     pub fn is_identity(&self) -> bool {
         const EPS: f64 = 1e-9;
         (self.a - 1.0).abs() < EPS

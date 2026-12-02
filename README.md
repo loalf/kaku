@@ -149,6 +149,18 @@ precisely in [docs/spec.md](docs/spec.md).
 For VS Code, the extension in [vscode/](vscode/) adds highlighting, a live
 preview that follows unsaved edits, and lint findings as problems.
 
+## Opening drawings in Figma
+
+```sh
+kaku figma drawing.kaku    # writes drawing.figma.json (.penpot files work too)
+```
+
+The Figma plugin in [figma/](figma/) turns that file into editable Figma
+layers: frames, shapes, vectors, styled text, images, effects, components
+with their instances and overrides, and design tokens as variables (a mode
+per theme) and text styles. See its README for how to install it and
+what carries over.
+
 For [Claude Code](https://claude.com/claude-code), the `kaku` skill in
 [plugin/](plugin/skills/kaku/SKILL.md) teaches Claude to design with kaku:
 brand identities, design token systems, web and app screens, icons and

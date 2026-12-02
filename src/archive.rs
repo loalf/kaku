@@ -243,6 +243,16 @@ impl Archive {
         })
     }
 
+    /// The design tokens of the first file (`tokens.json`), if it has any.
+    pub fn tokens(&self) -> Option<Value> {
+        let file = self.files.first()?;
+        let name = format!("files/{}/tokens.json", file.id);
+        if !self.names.contains(&name) {
+            return None;
+        }
+        self.read_json(&name).ok()
+    }
+
     /// Resolve a file media id (as referenced by shapes) to its bytes and mime type.
     pub fn media_bytes(&self, media_id: &str) -> Option<(Vec<u8>, String)> {
         let (storage_id, mtype) = match self.media.get(media_id) {

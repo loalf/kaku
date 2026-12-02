@@ -347,6 +347,15 @@ pub struct Shape {
     /// Set on component heads (mains and copies).
     #[serde(deserialize_with = "de::opt_string")]
     pub component_id: Option<String>,
+    /// Set on the main of a component (the shape copies follow).
+    #[serde(deserialize_with = "de::bool")]
+    pub main_instance: bool,
+    /// Design tokens linked to the shape: attribute -> token name.
+    #[serde(deserialize_with = "de::map")]
+    pub applied_tokens: Map<String, Value>,
+    /// In a component copy: the shape of the main this one stands for.
+    #[serde(deserialize_with = "de::opt_string")]
+    pub shape_ref: Option<String>,
     #[serde(deserialize_with = "de::opt_f64")]
     pub opacity: Option<f64>,
     #[serde(deserialize_with = "de::opt_string")]
