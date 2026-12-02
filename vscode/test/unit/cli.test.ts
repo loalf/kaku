@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { errorText, lintArgs, parseLint, parseList, parseThemes, renderArgs } from '../../src/cli';
+import { errorText, LayerMap, lintArgs, parseLayers, parseLint, parseList, parseThemes, renderArgs } from '../../src/cli';
+const { layerAt, layersOnLine } = require('../../../media/layers.js');
 
 test('render reads stdin and writes a capped PNG to stdout', () => {
   const args = renderArgs({
@@ -15,6 +16,50 @@ test('render reads stdin and writes a capped PNG to stdout', () => {
     '-', '--stdin-filename', '/d/pot.kaku', '--theme', 'Dark', '--no-font-download',
     '-e', '-', '-t', 'png', '-s', '2', '--preview=4000', '-n', 'abc',
   ]);
+});
+
+test('render asks for the layer map when given a file for it', () => {
+  const args = renderArgs({ fileName: 'a.kaku', themes: [], fontDownload: true, scale: 1, maxSize: 800, layersFile: '/tmp/m.json' });
+  assert.deepEqual(args.slice(-2), ['--layers', '/tmp/m.json']);
+});
+
+const map: LayerMap = {
+  x: 0,
+  y: 0,
+  width: 400,
+  height: 200,
+  scale: 2,
+  layers: [
+    { id: 'b', path: 'B', kind: 'board', line: 1, x: 0, y: 0, width: 400, height: 200 },
+    { id: 'g', path: 'B/G', kind: 'group', line: 2, x: 10, y: 10, width: 100, height: 100 },
+    { id: 'r1', path: 'B/G/R', kind: 'rect', line: 3, x: 10, y: 10, width: 50, height: 50 },
+    { id: 'r2', path: 'B/G/R 2', kind: 'rect', line: 3, x: 60, y: 10, width: 50, height: 50 },
+    { id: 'l', path: 'B/L', kind: 'path', line: 4, x: 200, y: 50, width: 100, height: 0 },
+    { id: 'x', path: 'B/X', kind: 'rect', line: null, x: 300, y: 100, width: 50, height: 50 },
+  ],
+};
+
+test('layerAt finds the topmost layer with a line', () => {
+  assert.equal(layerAt(map, 20, 20)?.id, 'r1');
+  assert.equal(layerAt(map, 80, 80)?.id, 'g');
+  assert.equal(layerAt(map, 150, 150)?.id, 'b');
+  assert.equal(layerAt(map, 320, 120)?.id, 'b', 'layers without a line are skipped');
+  assert.equal(layerAt(map, 500, 20), undefined);
+});
+
+test('layerAt lets thin lines be hit with some slop', () => {
+  assert.equal(layerAt(map, 250, 51)?.id, 'b');
+  assert.equal(layerAt(map, 250, 51, 2)?.id, 'l');
+});
+
+test('layersOnLine finds every copy a line made', () => {
+  assert.deepEqual(layersOnLine(map, 3).map((l: { id: string }) => l.id), ['r1', 'r2']);
+});
+
+test('parseLayers accepts a map and nothing else', () => {
+  assert.equal(parseLayers(JSON.stringify(map))?.layers.length, 6);
+  assert.equal(parseLayers(''), undefined);
+  assert.equal(parseLayers('{"layers":[]}'), undefined);
 });
 
 test('lint asks for JSON, without hints when told', () => {

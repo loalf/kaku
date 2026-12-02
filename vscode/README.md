@@ -13,6 +13,10 @@ drawings in VS Code. You get:
   wheel), and show a checkerboard behind transparent areas. When the
   drawing has an error, the last good image stays on screen, dimmed, with
   the error below it.
+- **Click to source.** Hover over the preview to see which layer is under
+  the pointer. Click to select its line in the editor, or double-click to
+  jump there and start typing. The other way round, the layers of the line
+  the cursor is on are outlined in the preview.
 - **Lint as you type.** Compile errors and `kaku lint` findings (clipped
   or hidden shapes, overflowing text, low contrast, uneven spacing and so
   on) appear as problems on their lines.
@@ -26,7 +30,8 @@ brew install loalf/tap/kaku
 ```
 
 It needs a kaku newer than 0.1.1, which reads drawings from standard input
-(`--stdin-filename`) and prints lint findings as JSON (`lint --format json`).
+(`--stdin-filename`), prints lint findings as JSON (`lint --format json`)
+and maps layers to source lines (`--layers`).
 
 ## Settings
 

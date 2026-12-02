@@ -113,3 +113,27 @@ body.stale .stage img {
   font-size: var(--vscode-editor-font-size);
   white-space: pre-wrap;
 }
+
+.frame {
+  position: relative;
+}
+
+.frame.pointing {
+  cursor: pointer;
+}
+
+/* A layer's box over the image: under the pointer, or of the cursor line. */
+.outline {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.outline.hover {
+  border: 1px solid var(--vscode-focusBorder, #0078d4);
+  background: color-mix(in srgb, var(--vscode-focusBorder, #0078d4) 10%, transparent);
+}
+
+.outline.selected {
+  border: 1px dashed var(--vscode-editorCursor-foreground, #e8a33d);
+}

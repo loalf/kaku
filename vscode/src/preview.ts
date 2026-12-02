@@ -1,5 +1,8 @@
+import { readFile, unlink } from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { errorText, listArgs, parseList, parseThemes, renderArgs, Target } from './cli';
+import { errorText, LayerMap, listArgs, parseLayers, parseList, parseThemes, renderArgs, Target } from './cli';
 import { showMissing } from './lint';
 import { Cancelled, KakuNotFound, fontDownload, runKaku, stdinFileName, workingDir } from './runner';
 
@@ -17,7 +20,8 @@ type FromView =
   | { type: 'ready' }
   | { type: 'target'; id: string }
   | { type: 'theme'; name: string }
-  | { type: 'openSource' };
+  | { type: 'openSource' }
+  | { type: 'reveal'; line: number; focus: boolean };
 
 /** The outcome of a render, as tests and the API see it. */
 export interface RenderResult {
@@ -26,6 +30,15 @@ export interface RenderResult {
   /** PNG size in bytes when it rendered; the error otherwise. */
   bytes?: number;
   error?: string;
+  /** The layer map that came with the image. */
+  layers?: LayerMap;
+}
+
+let renderCount = 0;
+
+/** A fresh temporary file for one render's layer map. */
+function layersFile(): string {
+  return path.join(os.tmpdir(), `kaku-layers-${process.pid}-${++renderCount}.json`);
 }
 
 /** One preview panel, showing one drawing. */
@@ -76,6 +89,9 @@ class Preview implements vscode.Disposable {
         this.manager.themeChanged(this.uri);
         await this.render();
         break;
+      case 'reveal':
+        await this.reveal(m.line, m.focus);
+        break;
       case 'openSource':
         await vscode.window.showTextDocument(this.uri, {
           viewColumn: vscode.ViewColumn.One,
@@ -83,6 +99,28 @@ class Preview implements vscode.Disposable {
         });
         break;
     }
+  }
+
+  /** Select line `line` (1-based) in the drawing's editor and scroll to it. */
+  async reveal(line: number, focus: boolean): Promise<void> {
+    const doc = await this.document();
+    const text = doc.lineAt(Math.min(Math.max(line - 1, 0), doc.lineCount - 1));
+    const at = new vscode.Position(text.lineNumber, text.firstNonWhitespaceCharacterIndex);
+    const visible = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === this.uri.toString());
+    const column =
+      visible?.viewColumn ??
+      (this.panel.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Beside : vscode.ViewColumn.One);
+    const editor = await vscode.window.showTextDocument(doc, {
+      viewColumn: column,
+      preserveFocus: !focus,
+      selection: new vscode.Range(at, at),
+    });
+    editor.revealRange(text.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  /** Outline the layers that came from line `line` (1-based), or none. */
+  highlight(line: number | undefined): void {
+    this.post({ type: 'highlight', line });
   }
 
   private state(): SavedState {
@@ -153,7 +191,9 @@ class Preview implements vscode.Disposable {
     const doc = await this.document();
     const config = vscode.workspace.getConfiguration('kaku');
     const scale = config.get<number>('preview.scale', 2);
+    const mapFile = layersFile();
     const args = renderArgs({
+      layersFile: mapFile,
       fileName: stdinFileName(doc),
       themes: this.themes(),
       fontDownload: fontDownload(),
@@ -170,13 +210,18 @@ class Preview implements vscode.Disposable {
         this.manager.log.appendLine(warnings);
       }
       if (result.code === 0 && result.stdout.length > 0) {
+        const layers = parseLayers(await readFile(mapFile, 'utf8').catch(() => ''));
+        if (abort.signal.aborted) {
+          return;
+        }
         this.post({
           type: 'image',
           data: result.stdout.toString('base64'),
           scale,
+          layers,
           ms: Date.now() - started,
         });
-        this.manager.rendered({ uri: this.uri, ok: true, bytes: result.stdout.length });
+        this.manager.rendered({ uri: this.uri, ok: true, bytes: result.stdout.length, layers });
       } else {
         const text = errorText(result.stderr) || 'kaku could not render this drawing';
         this.post({ type: 'error', text });
@@ -198,6 +243,7 @@ class Preview implements vscode.Disposable {
       if (this.rendering === abort) {
         this.rendering = undefined;
       }
+      unlink(mapFile).catch(() => undefined);
     }
   }
 
@@ -228,10 +274,15 @@ class Preview implements vscode.Disposable {
   <button id="source" title="Show the source">Source</button>
 </header>
 <main id="stage" class="stage fit">
-  <img id="image" alt="" hidden>
+  <div id="frame" class="frame" hidden>
+    <img id="image" alt="">
+    <div id="hover" class="outline hover" hidden></div>
+    <div id="marks"></div>
+  </div>
   <div id="empty" class="empty">Rendering…</div>
 </main>
 <pre id="error" class="error" hidden></pre>
+<script nonce="${nonce}" src="${media('layers.js')}"></script>
 <script nonce="${nonce}" src="${media('preview.js')}"></script>
 </body>
 </html>`;
@@ -270,6 +321,9 @@ export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Dis
           p.schedule(delay());
         }
       }),
+      vscode.window.onDidChangeTextEditorSelection((e) => {
+        this.previews.get(e.textEditor.document.uri.toString())?.highlight(e.selections[0]?.active.line + 1);
+      }),
       vscode.workspace.onDidSaveTextDocument((d) => {
         const p = this.previews.get(d.uri.toString());
         if (p) {
@@ -297,6 +351,11 @@ export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Dis
 
   themeChanged(uri: vscode.Uri): void {
     this.onTheme?.(uri);
+  }
+
+  /** Do what a click on a layer of line `line` in the preview of `uri` does. */
+  async reveal(uri: vscode.Uri, line: number, focus: boolean): Promise<void> {
+    await this.previews.get(uri.toString())?.reveal(line, focus);
   }
 
   /** The themes the preview of `doc` applies, for the linter to use too. */

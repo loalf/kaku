@@ -4,11 +4,21 @@
   /** @type {{uri?: string, target?: string, theme?: string, zoom?: 'fit' | number, checker?: boolean}} */
   let state = vscode.getState() || {};
   let zoom = state.zoom ?? 'fit';
+  /** Image pixels per canvas unit. */
   let scale = 1;
+  /** Where each layer is (`kaku --layers`), when kaku sent it. */
+  let map;
+  /** The editor's cursor line, whose layers are outlined. */
+  let cursorLine;
+  /** Canvas units the pointer may miss a layer by, in CSS pixels. */
+  const SLOP_PX = 3;
 
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
+  const frame = $('frame');
   const image = $('image');
+  const hover = $('hover');
+  const marks = $('marks');
   const empty = $('empty');
   const error = $('error');
   const status = $('status');
@@ -40,6 +50,60 @@
     stage.classList.toggle('fit', zoom === 'fit');
     $('zoom-fit').classList.toggle('active', zoom === 'fit');
     $('zoom-1').classList.toggle('active', zoom === 1);
+    drawMarks();
+  }
+
+  /** CSS pixels per canvas unit, as the image is shown now. */
+  function cssPerUnit() {
+    return (image.clientWidth / image.naturalWidth) * scale;
+  }
+
+  /** Position `el` over layer `l`'s box. */
+  function place(el, l) {
+    const k = cssPerUnit();
+    el.style.left = `${(l.x - map.x) * k}px`;
+    el.style.top = `${(l.y - map.y) * k}px`;
+    el.style.width = `${Math.max(l.width * k, 1)}px`;
+    el.style.height = `${Math.max(l.height * k, 1)}px`;
+  }
+
+  /** Outline the layers of the editor's cursor line. */
+  function drawMarks() {
+    marks.replaceChildren();
+    if (!map || !image.naturalWidth || cursorLine === undefined) {
+      return;
+    }
+    for (const l of kakuLayers.layersOnLine(map, cursorLine)) {
+      const el = document.createElement('div');
+      el.className = 'outline selected';
+      place(el, l);
+      marks.append(el);
+    }
+  }
+
+  /** The layer under a mouse event, if any. */
+  function layerUnder(e) {
+    if (!map || !image.naturalWidth) {
+      return undefined;
+    }
+    const r = image.getBoundingClientRect();
+    const k = cssPerUnit();
+    const cx = map.x + (e.clientX - r.left) / k;
+    const cy = map.y + (e.clientY - r.top) / k;
+    return kakuLayers.layerAt(map, cx, cy, SLOP_PX / k);
+  }
+
+  function showHover(l) {
+    if (!l) {
+      hover.hidden = true;
+      frame.classList.remove('pointing');
+      frame.removeAttribute('title');
+      return;
+    }
+    place(hover, l);
+    hover.hidden = false;
+    frame.classList.add('pointing');
+    frame.title = `${l.path} (line ${l.line})\nClick to show it in the source; double-click to edit it`;
   }
 
   function currentFactor() {
@@ -77,9 +141,13 @@
         document.body.classList.add('busy');
         break;
       case 'image':
-        scale = m.scale || 1;
+        // The map knows the scale the image really has (a large drawing is
+        // shrunk to the maximum size); the setting is the fallback.
+        map = m.layers;
+        scale = (map && map.scale) || m.scale || 1;
+        showHover(undefined);
         image.onload = () => {
-          image.hidden = false;
+          frame.hidden = false;
           empty.hidden = true;
           layout();
           status.textContent = `${Math.round(image.naturalWidth / scale)}×${Math.round(
@@ -97,6 +165,10 @@
         document.body.classList.remove('busy');
         document.body.classList.add('stale');
         status.textContent = 'Not rendered';
+        break;
+      case 'highlight':
+        cursorLine = m.line;
+        drawMarks();
         break;
       case 'lists':
         save(m.state);
@@ -127,6 +199,20 @@
   });
   themeSelect.addEventListener('change', () => {
     vscode.postMessage({ type: 'theme', name: themeSelect.value });
+  });
+  frame.addEventListener('mousemove', (e) => showHover(layerUnder(e)));
+  frame.addEventListener('mouseleave', () => showHover(undefined));
+  frame.addEventListener('click', (e) => {
+    const l = layerUnder(e);
+    if (l) {
+      vscode.postMessage({ type: 'reveal', line: l.line, focus: false });
+    }
+  });
+  frame.addEventListener('dblclick', (e) => {
+    const l = layerUnder(e);
+    if (l) {
+      vscode.postMessage({ type: 'reveal', line: l.line, focus: true });
+    }
   });
   $('zoom-in').addEventListener('click', () => setZoom(currentFactor() * 1.25));
   $('zoom-out').addEventListener('click', () => setZoom(currentFactor() / 1.25));

@@ -15,6 +15,8 @@ export interface RenderOptions extends CommonOptions {
   maxSize: number;
   /** A page or board id, from `--list`; the first page with content if empty. */
   target?: string;
+  /** Where kaku writes the layer map (`--layers`), for click-to-source. */
+  layersFile?: string;
 }
 
 export interface LintOptions extends CommonOptions {
@@ -39,6 +41,9 @@ export function renderArgs(o: RenderOptions): string[] {
   args.push(`--preview=${Math.max(16, Math.round(o.maxSize))}`);
   if (o.target) {
     args.push('-n', o.target);
+  }
+  if (o.layersFile) {
+    args.push('--layers', o.layersFile);
   }
   return args;
 }
@@ -81,6 +86,45 @@ export function parseLint(stdout: string): LintReport | undefined {
     }
   } catch {
     // Not JSON: an older kaku, or a failure before linting began.
+  }
+  return undefined;
+}
+
+/** A visible layer in a render (`--layers`), in canvas coordinates. */
+export interface Layer {
+  id: string;
+  path: string;
+  kind: string;
+  /** The .kaku line it came from; null for layers of a .penpot file. */
+  line: number | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where everything is in a render. Canvas point (cx, cy) is at image pixel
+ * ((cx - x) * scale, (cy - y) * scale). Layers are in paint order: the last
+ * one under a point is on top.
+ */
+export interface LayerMap {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+  layers: Layer[];
+}
+
+export function parseLayers(text: string): LayerMap | undefined {
+  try {
+    const m = JSON.parse(text);
+    if (m && typeof m === 'object' && typeof m.scale === 'number' && Array.isArray(m.layers)) {
+      return m as LayerMap;
+    }
+  } catch {
+    // Missing or cut short: the preview works without it.
   }
   return undefined;
 }
@@ -131,11 +175,12 @@ export function parseThemes(text: string): string[] {
 
 export const TOO_OLD =
   'This kaku is too old for the extension: it needs one that reads standard input ' +
-  '(newer than 0.1.1). Update it with `brew upgrade kaku`, or set "kaku.path".';
+  'and writes layer maps (newer than 0.1.1). Update it with `brew upgrade kaku`, ' +
+  'or set "kaku.path".';
 
 /** Whether stderr says kaku doesn't know the options the extension uses. */
 export function isTooOld(stderr: string): boolean {
-  return /unexpected argument '--(stdin-filename|format)'/.test(stderr);
+  return /unexpected argument '--(stdin-filename|format|layers)'/.test(stderr);
 }
 
 /**

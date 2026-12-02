@@ -41,11 +41,11 @@ function diagnostics(uri: vscode.Uri, match: (d: vscode.Diagnostic) => boolean, 
   );
 }
 
-function nextRender(api: KakuApi, uri: vscode.Uri): Promise<RenderResult> {
+function nextRender(api: KakuApi, uri: vscode.Uri, what: string): Promise<RenderResult> {
   return waitFor(
     api.previews.onDidRender,
     (r) => (r && r.uri.toString() === uri.toString() ? r : undefined),
-    `a render of ${uri.path}`,
+    `${what} of ${uri.path}`,
   );
 }
 
@@ -71,14 +71,27 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       const uri = fixture('pot.kaku');
       const doc = await vscode.workspace.openTextDocument(uri);
       const editor = await vscode.window.showTextDocument(doc);
-      const first = nextRender(api, uri);
+      const first = nextRender(api, uri, 'the first render');
       await vscode.commands.executeCommand('kaku.showPreviewToSide');
       const ok = await first;
       assert.ok(ok.ok, ok.error);
       assert.ok((ok.bytes ?? 0) > 1000, `a PNG of ${ok.bytes} bytes`);
 
+      // The layer map that click-to-source uses comes with the image.
+      const body = ok.layers?.layers.find((l) => l.path === 'Cooking pot/Pot/Body');
+      assert.deepEqual(
+        body && [body.line, body.x, body.y, body.width, body.height],
+        [7, 90, 172, 220, 152],
+      );
+      assert.equal(ok.layers?.scale, 2);
+
+      // A click on it selects its line in the editor.
+      await api.previews.reveal(uri, 7, false);
+      assert.equal(editor.selection.active.line, 6);
+      assert.equal(editor.selection.active.character, 4);
+
       // An unsaved mistake: the preview reports it and lint marks the line.
-      const broken = nextRender(api, uri);
+      const broken = nextRender(api, uri, 'the render of the broken drawing');
       await editor.edit((e) => e.insert(new vscode.Position(doc.lineCount, 0), 'blob X\n'));
       const bad = await broken;
       assert.equal(bad.ok, false);
@@ -88,7 +101,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       assert.equal(d.range.start.line, doc.lineCount - 2);
 
       // Fixed again: renders.
-      const fixed = nextRender(api, uri);
+      const fixed = nextRender(api, uri, 'the render after undo');
       await vscode.commands.executeCommand('undo');
       const good = await fixed;
       assert.ok(good.ok, good.error);
