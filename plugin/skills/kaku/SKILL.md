@@ -136,6 +136,7 @@ rather than hoping no one notices.
 | SVG | `-e out.svg`; text stays live `<text>` naming the font, so it only renders right where the font is installed: draw logo wordmarks as paths, or hand off PDF |
 | Exact pixel sizes | `-s` = target px / frame size (a 1024 px icon from a 240 board: `-s 4.2667`) |
 | Editable design file | `kaku build F.kaku -o F.penpot` (imports into Penpot with components, library colours, typographies and tokens) |
+| Editable in Figma | `kaku figma F.kaku` writes `F.figma.json`; the kaku import plugin (`figma/` in the kaku repository, a development plugin in the Figma desktop app) turns it into layers, components and instances, variables and text styles |
 
 Export by name needs a unique name across the file: give copies inside
 other shapes their own `name=` (see `examples/brand-sheet.kaku`), or use the

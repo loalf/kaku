@@ -750,6 +750,12 @@ Ids are derived deterministically from the file name, page, parent, sibling
 index and layer name. Rebuilding an unchanged document gives the same ids,
 so the result can be compared across builds.
 
+`kaku figma` writes the same drawing as JSON for the kaku import plugin for
+Figma, which builds it with Figma's plugin API: components and their copies
+become components and instances, tokens become variables (a mode per theme)
+and typography tokens text styles. The mapping is in the plugin's README
+(`figma/README.md` in the kaku repository).
+
 ## 14. Grammar summary
 
 The grammar after lexing (section 3) and nesting (section 4), in EBNF.

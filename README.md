@@ -10,6 +10,8 @@ instance, browser or account needed.
 It can also create `.penpot` files from `.kaku`, a compact text format for
 drawings meant to be written by people or language models, and check
 drawings for likely mistakes (see [Drawing with .kaku](#drawing-with-kaku)).
+Drawings and `.penpot` files also open in Figma, through a plugin (see
+[Opening drawings in Figma](#opening-drawings-in-figma)).
 
 Its export flags mirror the `--export*` options of the
 [pen CLI](https://docs.pen.dev/for-developers/pen-cli).

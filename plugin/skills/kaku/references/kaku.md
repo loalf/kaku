@@ -13,6 +13,7 @@ kaku lint drawing.kaku           # find mistakes (fast, text only)
 kaku check drawing.kaku -e d.png # lint; if no errors, an 800px preview
 kaku drawing.kaku -e drawing.png # render it at full size
 kaku build drawing.kaku -o drawing.penpot
+kaku figma drawing.kaku          # for Figma, through the kaku import plugin
 ```
 
 ## Example

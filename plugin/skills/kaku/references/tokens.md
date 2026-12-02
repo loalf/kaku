@@ -107,4 +107,6 @@ keeping names and references:
 - **Compose**: `lightColorScheme`/`darkColorScheme` from the roles.
 
 `kaku build F.kaku -o F.penpot` also carries the tokens into Penpot, where
-designers can keep editing them.
+designers can keep editing them, and `kaku figma F.kaku` into Figma, as
+variables with a mode per theme and text styles. Figma's Starter plan
+allows one mode per collection, so there a file gets only the active theme.

@@ -86,6 +86,7 @@ kaku brand.kaku -n Logo -b none -s 4 -e logo@4x.png      # transparent PNG
 kaku brand.kaku -n Logo -b none -e logo.pdf              # vector, font embedded
 kaku brand.kaku -n Mark -b none -s 10.6667 -e icon-1024.png   # 96 board -> 1024 px
 kaku build brand.kaku -o brand.penpot                    # editable, with library
+kaku figma brand.kaku                                    # editable in Figma
 ```
 
 App icons: iOS wants a 1024 px square without transparency or rounded
