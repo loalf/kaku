@@ -1,0 +1,153 @@
+// What the extension asks of the kaku CLI and how it reads the answers.
+// Nothing here depends on VS Code, so it is unit-tested on its own.
+
+export interface CommonOptions {
+  /** The file the text stands for: images are found next to it. */
+  fileName: string;
+  /** Themes to apply instead of the active ones (`--theme`). */
+  themes: string[];
+  /** Whether kaku may download fonts it cannot find. */
+  fontDownload: boolean;
+}
+
+export interface RenderOptions extends CommonOptions {
+  scale: number;
+  maxSize: number;
+  /** A page or board id, from `--list`; the first page with content if empty. */
+  target?: string;
+}
+
+export interface LintOptions extends CommonOptions {
+  hints: boolean;
+}
+
+function common(o: CommonOptions): string[] {
+  const args = ['--stdin-filename', o.fileName];
+  for (const t of o.themes) {
+    args.push('--theme', t);
+  }
+  if (!o.fontDownload) {
+    args.push('--no-font-download');
+  }
+  return args;
+}
+
+/** Render the text on stdin to a PNG on stdout. */
+export function renderArgs(o: RenderOptions): string[] {
+  const args = ['-', ...common(o), '-e', '-', '-t', 'png', '-s', String(o.scale)];
+  // --preview caps the longest side and compresses fast: right for a preview.
+  args.push(`--preview=${Math.max(16, Math.round(o.maxSize))}`);
+  if (o.target) {
+    args.push('-n', o.target);
+  }
+  return args;
+}
+
+export function listArgs(o: CommonOptions): string[] {
+  return ['-', ...common(o), '--list'];
+}
+
+export function lintArgs(o: LintOptions): string[] {
+  const args = ['lint', '-', ...common(o), '--format', 'json'];
+  if (!o.hints) {
+    args.push('--no-hints');
+  }
+  return args;
+}
+
+export interface Finding {
+  /** 1-based, or null for findings about no particular line. */
+  line: number | null;
+  level: 'error' | 'warning' | 'hint';
+  layer: string | null;
+  message: string;
+}
+
+export interface LintReport {
+  file: string;
+  compiled: boolean;
+  findings: Finding[];
+  errors: number;
+  warnings: number;
+  hints: number;
+}
+
+/** Parse `kaku lint --format json` output; undefined if it is not that. */
+export function parseLint(stdout: string): LintReport | undefined {
+  try {
+    const r = JSON.parse(stdout.trim());
+    if (r && typeof r === 'object' && Array.isArray(r.findings)) {
+      return r as LintReport;
+    }
+  } catch {
+    // Not JSON: an older kaku, or a failure before linting began.
+  }
+  return undefined;
+}
+
+export interface Target {
+  kind: 'page' | 'board';
+  id: string;
+  name: string;
+  /** The page a board is on. */
+  page?: string;
+}
+
+/**
+ * Parse `kaku --list`:
+ *
+ *     page  <id>  Page 1
+ *       board  <id>  Cooking pot  (400x400)
+ */
+export function parseList(stdout: string): Target[] {
+  const out: Target[] = [];
+  let page: string | undefined;
+  for (const line of stdout.split(/\r?\n/)) {
+    let m = /^page\s+(\S+)\s+(.*)$/.exec(line);
+    if (m) {
+      page = m[2];
+      out.push({ kind: 'page', id: m[1], name: m[2] });
+      continue;
+    }
+    m = /^\s+board\s+(\S+)\s+(.*?)\s+\(\d+x\d+\)$/.exec(line);
+    if (m) {
+      out.push({ kind: 'board', id: m[1], name: m[2], page });
+    }
+  }
+  return out;
+}
+
+/** The theme names a drawing defines (`theme [GROUP/]NAME sets=...`). */
+export function parseThemes(text: string): string[] {
+  const names: string[] = [];
+  for (const m of text.matchAll(/^theme\s+(?:"((?:[^"\\]|\\.)*)"|(\S+))/gm)) {
+    const name = m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : m[2];
+    if (!names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+export const TOO_OLD =
+  'This kaku is too old for the extension: it needs one that reads standard input ' +
+  '(newer than 0.1.1). Update it with `brew upgrade kaku`, or set "kaku.path".';
+
+/** Whether stderr says kaku doesn't know the options the extension uses. */
+export function isTooOld(stderr: string): boolean {
+  return /unexpected argument '--(stdin-filename|format)'/.test(stderr);
+}
+
+/**
+ * The useful part of kaku's stderr after a failed render: the diagnostics
+ * and the error, without font warnings, which don't stop a render.
+ */
+export function errorText(stderr: string): string {
+  if (isTooOld(stderr)) {
+    return TOO_OLD;
+  }
+  const lines = stderr
+    .split(/\r?\n/)
+    .filter((l) => l.trim() !== '' && !l.startsWith('warning: '));
+  return lines.join('\n').trim() || stderr.trim();
+}

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Kaku",
+  "scopeName": "source.kaku",
+  "fileTypes": ["kaku"],
+  "patterns": [
+    { "include": "#comment-line" },
+    { "include": "#tokens-block" },
+    { "include": "#shape-statement" },
+    { "include": "#use-statement" },
+    { "include": "#document-statement" },
+    { "include": "#palette-statement" },
+    { "include": "#values" }
+  ],
+  "repository": {
+    "comment-line": {
+      "comment": "A whole-line comment: `# text`, a lone `#`, or `// text`.",
+      "match": "^\\s*(?:#(?=\\s|$)|//).*$",
+      "name": "comment.line.kaku"
+    },
+    "comment-end": {
+      "comment": "A comment after the statement: a word that is exactly `#`, or starts with `//`.",
+      "match": "(?<=\\s)(?:#(?=\\s|$)|//).*$",
+      "name": "comment.line.kaku"
+    },
+    "name": {
+      "patterns": [
+        { "include": "#string" },
+        { "match": "[^\\s=\"]+", "name": "entity.name.tag.kaku" }
+      ]
+    },
+    "shape-statement": {
+      "begin": "^\\s*(board|component|group|rect|ellipse|circle|poly|line|path|text|image)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.shape.kaku" },
+        "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.tag.kaku" }] }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#values" }]
+    },
+    "use-statement": {
+      "begin": "^\\s*(use)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.shape.kaku" },
+        "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.type.component.kaku" }] }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#values" }]
+    },
+    "document-statement": {
+      "begin": "^(file|page|style|theme)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.kaku" },
+        "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.section.kaku" }] }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#values" }]
+    },
+    "palette-statement": {
+      "begin": "^(palette)(?=\\s|$)",
+      "beginCaptures": { "1": { "name": "keyword.control.kaku" } },
+      "end": "$",
+      "patterns": [
+        { "include": "#comment-end" },
+        {
+          "match": "(?<=\\s)([^\\s=]+)(=)",
+          "captures": {
+            "1": { "name": "variable.other.constant.palette.kaku" },
+            "2": { "name": "keyword.operator.assignment.kaku" }
+          }
+        },
+        { "include": "#values" }
+      ]
+    },
+    "tokens-block": {
+      "begin": "^(tokens)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|\\S+)?",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.kaku" },
+        "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.section.kaku" }] }
+      },
+      "end": "^(?=\\S)",
+      "patterns": [
+        { "include": "#comment-line" },
+        {
+          "begin": "^\\s+(typography)(?=\\s|$)\\s*(\\S+)?",
+          "beginCaptures": {
+            "1": { "name": "storage.type.token.kaku" },
+            "2": { "name": "variable.other.token.kaku" }
+          },
+          "end": "$",
+          "patterns": [{ "include": "#values" }]
+        },
+        {
+          "begin": "^\\s+(color|border-radius|radius|dimensions?|sizing|spacing|stroke-width|border-width|opacity|rotation|number|font-size|letter-spacing|font-family|font-weight|text-case|text-decoration)(?=\\s|$)(?:\\s+([^\\s=\"]+)(?=\\s))?",
+          "beginCaptures": {
+            "1": { "name": "storage.type.token.kaku" },
+            "2": { "name": "entity.name.namespace.kaku" }
+          },
+          "end": "$",
+          "patterns": [
+            { "include": "#comment-end" },
+            {
+              "match": "(?<=\\s)([^\\s=]+)(=)",
+              "captures": {
+                "1": { "name": "variable.other.token.kaku" },
+                "2": { "name": "keyword.operator.assignment.kaku" }
+              }
+            },
+            { "include": "#values" }
+          ]
+        }
+      ]
+    },
+    "values": {
+      "patterns": [
+        { "include": "#comment-end" },
+        { "include": "#string" },
+        { "include": "#option-key" },
+        { "include": "#gradient" },
+        { "include": "#color" },
+        { "include": "#token-ref" },
+        { "include": "#opacity" },
+        { "include": "#number" },
+        { "include": "#constant" }
+      ]
+    },
+    "string": {
+      "begin": "\"",
+      "beginCaptures": { "0": { "name": "punctuation.definition.string.begin.kaku" } },
+      "end": "\"|$",
+      "endCaptures": { "0": { "name": "punctuation.definition.string.end.kaku" } },
+      "name": "string.quoted.double.kaku",
+      "patterns": [
+        { "match": "\\\\.", "name": "constant.character.escape.kaku" },
+        { "match": "\\*\\*", "name": "markup.bold.kaku" }
+      ]
+    },
+    "option-key": {
+      "match": "(?<=\\s)([^\\s=(\"]+)(=)",
+      "captures": {
+        "1": { "name": "variable.parameter.option.kaku" },
+        "2": { "name": "keyword.operator.assignment.kaku" }
+      }
+    },
+    "gradient": {
+      "match": "\\b(linear|radial)(?=\\()",
+      "name": "support.function.gradient.kaku"
+    },
+    "color": {
+      "match": "(?<![\\w#])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\\w])",
+      "name": "constant.other.color.rgb-value.kaku"
+    },
+    "token-ref": {
+      "match": "\\{[^}\\s]*\\}",
+      "name": "variable.other.token.kaku"
+    },
+    "opacity": {
+      "match": "(@)(-?(?:\\d+\\.?\\d*|\\.\\d+)%?)",
+      "captures": {
+        "1": { "name": "keyword.operator.opacity.kaku" },
+        "2": { "name": "constant.numeric.kaku" }
+      }
+    },
+    "number": {
+      "comment": "Numbers, points (X,Y), sizes (WxH) and lists such as r=0,0,44,44.",
+      "match": "(?<![\\w#.{])[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?(?:[,x][-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?)*(?:%|deg|px)?(?![\\w])",
+      "name": "constant.numeric.kaku"
+    },
+    "constant": {
+      "match": "(?<![\\w-])(white|black|none|hidden|italic|underline|strike|upper|lower|capitalize|active)(?![\\w-])",
+      "name": "constant.language.kaku"
+    }
+  }
+}

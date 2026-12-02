@@ -1,0 +1,10 @@
+# A flat cooking pot.
+palette cream=#FFF3E2 pot=#E4572E dark=#C2411D metal=#3B3B45
+
+board "Cooking pot" 400x400 cream
+  group Pot
+    rect Handle 52,196 50x20 metal r=10 mirror=center
+    rect Body 90,172 220x152 pot r=0,0,44,44
+    rect Rim 76,158 248x24 dark r=12
+  image Dot 300,20 40x40 "img/dot.png"
+board Second 200x100

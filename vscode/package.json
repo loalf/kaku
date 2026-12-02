@@ -1,0 +1,181 @@
+{
+  "name": "kaku",
+  "displayName": "Kaku",
+  "description": "Syntax highlighting, live preview and lint for .kaku drawings",
+  "version": "0.1.0",
+  "publisher": "loalf",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/loalf/kaku",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Visualization"
+  ],
+  "keywords": [
+    "kaku",
+    "penpot",
+    "drawing",
+    "svg"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onWebviewPanel:kaku.preview"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "kaku",
+        "aliases": [
+          "Kaku",
+          "kaku"
+        ],
+        "extensions": [
+          ".kaku"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kaku",
+        "scopeName": "source.kaku",
+        "path": "./syntaxes/kaku.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "kaku.showPreview",
+        "title": "Open Preview",
+        "category": "Kaku",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "kaku.showPreviewToSide",
+        "title": "Open Preview to the Side",
+        "category": "Kaku",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "kaku.showPreviewToSide",
+          "when": "editorLangId == kaku",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "kaku.showPreview",
+          "when": "resourceExtname == .kaku",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "kaku.showPreview",
+          "when": "editorLangId == kaku"
+        },
+        {
+          "command": "kaku.showPreviewToSide",
+          "when": "editorLangId == kaku"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "kaku.showPreviewToSide",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == kaku"
+      },
+      {
+        "command": "kaku.showPreview",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "editorLangId == kaku"
+      }
+    ],
+    "configuration": {
+      "title": "Kaku",
+      "properties": {
+        "kaku.path": {
+          "type": "string",
+          "default": "kaku",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the `kaku` executable. Install it with `brew install loalf/tap/kaku`."
+        },
+        "kaku.preview.updateOn": {
+          "type": "string",
+          "enum": [
+            "change",
+            "save"
+          ],
+          "enumDescriptions": [
+            "Re-render as you type, after a short pause",
+            "Re-render when the file is saved"
+          ],
+          "default": "change",
+          "description": "When the preview re-renders."
+        },
+        "kaku.preview.delay": {
+          "type": "number",
+          "default": 300,
+          "minimum": 0,
+          "description": "Milliseconds to wait after the last change before re-rendering."
+        },
+        "kaku.preview.scale": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0.25,
+          "maximum": 8,
+          "description": "Scale the preview is rendered at (2 stays sharp on high-density screens)."
+        },
+        "kaku.preview.maxSize": {
+          "type": "number",
+          "default": 4000,
+          "minimum": 16,
+          "description": "Longest side of the preview image in pixels; larger drawings are rendered smaller."
+        },
+        "kaku.lint.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show kaku lint findings as problems."
+        },
+        "kaku.lint.hints": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include hints (near-miss alignment, duplicate names), not only errors and warnings."
+        },
+        "kaku.fonts.download": {
+          "type": "boolean",
+          "default": true,
+          "description": "Let kaku download fonts it cannot find (it caches them)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test:unit": "npm run compile && node --test out/test/unit/*.test.js",
+    "test:integration": "npm run compile && node out/test/runIntegration.js",
+    "test": "npm run test:unit && npm run test:integration",
+    "package": "vsce package",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^2.5.0",
+    "@vscode/vsce": "^3.1.0",
+    "typescript": "^5.6.0"
+  }
+}

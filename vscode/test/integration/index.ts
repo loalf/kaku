@@ -1,0 +1,136 @@
+// Integration tests, run inside VS Code by runIntegration.ts.
+import * as assert from 'node:assert/strict';
+import * as vscode from 'vscode';
+import type { KakuApi } from '../../src/extension';
+import type { RenderResult } from '../../src/preview';
+
+const TIMEOUT = 30_000;
+
+function fixture(name: string): vscode.Uri {
+  return vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, name);
+}
+
+/** Wait until `get` returns something, re-checking whenever `event` fires. */
+function waitFor<T, E>(event: vscode.Event<E>, get: (e?: E) => T | undefined, what: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const now = get();
+    if (now !== undefined) {
+      resolve(now);
+      return;
+    }
+    const timer = setTimeout(() => {
+      sub.dispose();
+      reject(new Error(`timed out waiting for ${what}`));
+    }, TIMEOUT);
+    const sub = event((e) => {
+      const v = get(e);
+      if (v !== undefined) {
+        clearTimeout(timer);
+        sub.dispose();
+        resolve(v);
+      }
+    });
+  });
+}
+
+function diagnostics(uri: vscode.Uri, match: (d: vscode.Diagnostic) => boolean, what: string) {
+  return waitFor(
+    vscode.languages.onDidChangeDiagnostics,
+    () => vscode.languages.getDiagnostics(uri).find(match),
+    what,
+  );
+}
+
+function nextRender(api: KakuApi, uri: vscode.Uri): Promise<RenderResult> {
+  return waitFor(
+    api.previews.onDidRender,
+    (r) => (r && r.uri.toString() === uri.toString() ? r : undefined),
+    `a render of ${uri.path}`,
+  );
+}
+
+const tests: [string, (api: KakuApi) => Promise<void>][] = [
+  [
+    'lint findings become problems on their lines',
+    async () => {
+      const uri = fixture('contrast.kaku');
+      const doc = await vscode.workspace.openTextDocument(uri);
+      assert.equal(doc.languageId, 'kaku');
+      await vscode.window.showTextDocument(doc);
+      const d = await diagnostics(uri, (d) => d.message.includes('low contrast'), 'a contrast warning');
+      assert.equal(d.severity, vscode.DiagnosticSeverity.Warning);
+      assert.equal(d.range.start.line, 2);
+      assert.equal(d.range.start.character, 2);
+      assert.match(d.message, /^B\/Faint: /);
+      assert.equal(d.source, 'kaku');
+    },
+  ],
+  [
+    'the preview renders the drawing, images included, and follows edits',
+    async (api) => {
+      const uri = fixture('pot.kaku');
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const editor = await vscode.window.showTextDocument(doc);
+      const first = nextRender(api, uri);
+      await vscode.commands.executeCommand('kaku.showPreviewToSide');
+      const ok = await first;
+      assert.ok(ok.ok, ok.error);
+      assert.ok((ok.bytes ?? 0) > 1000, `a PNG of ${ok.bytes} bytes`);
+
+      // An unsaved mistake: the preview reports it and lint marks the line.
+      const broken = nextRender(api, uri);
+      await editor.edit((e) => e.insert(new vscode.Position(doc.lineCount, 0), 'blob X\n'));
+      const bad = await broken;
+      assert.equal(bad.ok, false);
+      assert.match(bad.error ?? '', /unknown keyword 'blob'/);
+      const d = await diagnostics(uri, (d) => d.message.includes("unknown keyword 'blob'"), 'a syntax error');
+      assert.equal(d.severity, vscode.DiagnosticSeverity.Error);
+      assert.equal(d.range.start.line, doc.lineCount - 2);
+
+      // Fixed again: renders.
+      const fixed = nextRender(api, uri);
+      await vscode.commands.executeCommand('undo');
+      const good = await fixed;
+      assert.ok(good.ok, good.error);
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+    },
+  ],
+  [
+    'hex colours get swatches',
+    async () => {
+      const uri = fixture('pot.kaku');
+      const colors = await vscode.commands.executeCommand<vscode.ColorInformation[]>(
+        'vscode.executeDocumentColorProvider',
+        uri,
+      );
+      assert.equal(colors.length, 4);
+      const pot = colors[1];
+      assert.deepEqual(
+        [pot.color.red, pot.color.green, pot.color.blue].map((c) => Math.round(c * 255)),
+        [0xe4, 0x57, 0x2e],
+      );
+    },
+  ],
+];
+
+export async function run(): Promise<void> {
+  await vscode.workspace
+    .getConfiguration('kaku')
+    .update('path', process.env.KAKU_PATH, vscode.ConfigurationTarget.Global);
+  const ext = vscode.extensions.getExtension<KakuApi>('loalf.kaku');
+  assert.ok(ext, 'the extension is installed');
+  const api = await ext.activate();
+  let failed = 0;
+  for (const [name, t] of tests) {
+    try {
+      await t(api);
+      console.log(`  ✔ ${name}`);
+    } catch (e) {
+      failed++;
+      console.log(`  ✖ ${name}\n    ${e instanceof Error ? e.stack : e}`);
+    }
+  }
+  if (failed) {
+    throw new Error(`${failed} of ${tests.length} integration tests failed`);
+  }
+}
