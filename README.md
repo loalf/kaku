@@ -14,6 +14,14 @@ Its export flags mirror the `--export*` options of the
 
 ## Install
 
+With [Homebrew](https://brew.sh) (macOS and Linux):
+
+```sh
+brew install loalf/tap/kaku
+```
+
+Or from source, with a Rust toolchain:
+
 ```sh
 cargo install --path .
 ```
