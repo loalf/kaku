@@ -2,6 +2,7 @@
 //! files to PNG, JPEG, WebP, PDF or SVG.
 
 mod archive;
+mod describe;
 mod diag;
 mod export;
 mod figma;
@@ -51,6 +52,7 @@ const DEFAULT_PREVIEW: u32 = 800;
         kaku drawing.kaku -e drawing.png        (render a .kaku drawing directly)\n  \
         kaku build drawing.kaku -o drawing.penpot\n  \
         kaku lint drawing.kaku\n  \
+        kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
         kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
@@ -299,6 +301,42 @@ enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value_t = LintFormat::Text)]
         format: LintFormat,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// Describe a drawing as text: every layer's box in its board's
+    /// coordinates, measured text, colours and contrast, what it sits on and
+    /// its distances to that shape's edges and to its neighbours. Answers
+    /// most "how does it look" questions without rendering an image.
+    Describe {
+        /// The .kaku drawing or .penpot file, or `-` for standard input.
+        input: PathBuf,
+        /// Only this page (id or name).
+        #[arg(short = 'p', long = "page", value_name = "ID|NAME")]
+        page: Option<String>,
+        /// Only this layer and what is inside it: an id, a path as lint
+        /// prints it (Board/Group/Layer) or a unique name.
+        #[arg(short = 'n', long = "node", value_name = "LAYER")]
+        node: Option<String>,
+        /// Show only this many levels below the boards (or the --node).
+        #[arg(long, value_name = "N")]
+        depth: Option<usize>,
+        /// Also draw a map of each board, COLS characters wide (default 60):
+        /// one character per cell for the top-most shape there.
+        #[arg(
+            long,
+            value_name = "COLS",
+            num_args = 0..=1,
+            require_equals = true,
+            default_missing_value = "60",
+            value_parser = clap::value_parser!(u16).range(8..=400)
+        )]
+        map: Option<u16>,
+        /// Leave out the legend at the top.
+        #[arg(long = "no-legend")]
+        no_legend: bool,
         #[command(flatten)]
         stdin: StdinArgs,
         #[command(flatten)]
@@ -820,6 +858,102 @@ fn figma_cmd(input: &Input, output: Option<PathBuf>, font_args: &FontArgs) -> Re
     Ok(())
 }
 
+struct DescribeArgs {
+    page: Option<String>,
+    node: Option<String>,
+    no_legend: bool,
+    opts: describe::Options,
+}
+
+fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Result<()> {
+    font_args.check()?;
+    let opened = open_input(input, font_args)?;
+    let archive = &opened.archive;
+    let pages: Vec<&PageInfo> = match &args.page {
+        Some(sel) => vec![find_page(archive, sel)?],
+        None => archive.pages().collect(),
+    };
+    let mut loaded_pages = Vec::new();
+    for info in &pages {
+        loaded_pages.push(archive.load_page(info)?);
+    }
+    // Text is measured with the real fonts, as lint and the renderer do.
+    let mut used = Vec::new();
+    let mut fallbacks: Vec<&'static str> = Vec::new();
+    for page in &loaded_pages {
+        let (u, f) = collect_fonts(page, None);
+        used.extend(u);
+        for f in f {
+            if !fallbacks.contains(&f) {
+                fallbacks.push(f);
+            }
+        }
+    }
+    used.sort();
+    used.dedup();
+    let (fonts, fresh) = fonts_for(opened.fonts, &used, &fallbacks, font_args);
+    if fresh {
+        for w in &fonts.warnings {
+            eprintln!("warning: {w}");
+        }
+    }
+    let res = Res {
+        archive: Some(archive),
+        fonts: &fonts,
+    };
+
+    let mut out = String::new();
+    if !args.no_legend {
+        out.push_str(describe::LEGEND);
+        out.push('\n');
+    }
+    let mut found = false;
+    let many = loaded_pages.iter().filter(|p| p.has_content()).count() > 1;
+    for page in &loaded_pages {
+        if !page.has_content() {
+            continue;
+        }
+        let root = match &args.node {
+            Some(sel) => {
+                let layers = view::layers(page);
+                match view::find_layer(&layers, sel) {
+                    Ok(l) => Some(l.shape.id.clone()),
+                    // Look on the other pages before giving up.
+                    Err(e) if loaded_pages.len() == 1 => return Err(e),
+                    Err(_) => continue,
+                }
+            }
+            None => None,
+        };
+        found = true;
+        if many && args.node.is_none() {
+            out.push_str(&format!("page {}\n", page.name));
+        }
+        describe::describe(
+            page,
+            root.as_deref(),
+            &opened.origins,
+            &res,
+            &args.opts,
+            &mut out,
+        );
+        if args.node.is_some() {
+            break;
+        }
+    }
+    if !found {
+        match &args.node {
+            Some(sel) => bail!("no visible layer with id, path or name '{sel}' on any page"),
+            None => bail!("the file has no page with content"),
+        }
+    }
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    // Stop quietly when the reader goes away (e.g. piped into `head`).
+    let _ = stdout.write_all(out.as_bytes());
+    Ok(())
+}
+
 /// Lint `input` and print the findings and a summary. Returns whether it
 /// passed (no errors; no warnings either with `strict`) and, when it
 /// compiled, the file and its fonts, ready to render.
@@ -1322,6 +1456,29 @@ fn main() -> ExitCode {
             fonts,
         }) => Input::new(&input, &stdin)
             .and_then(|input| lint_cmd(&input, strict, no_hints, format, &fonts)),
+        Some(Command::Describe {
+            input,
+            page,
+            node,
+            depth,
+            map,
+            no_legend,
+            stdin,
+            fonts,
+        }) => {
+            let args = DescribeArgs {
+                page,
+                node,
+                no_legend,
+                opts: describe::Options {
+                    depth,
+                    map: map.map(usize::from),
+                },
+            };
+            Input::new(&input, &stdin)
+                .and_then(|input| describe_cmd(&input, &args, &fonts))
+                .map(|_| ExitCode::SUCCESS)
+        }
         Some(Command::Check {
             input,
             strict,

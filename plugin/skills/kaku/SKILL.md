@@ -9,10 +9,13 @@ description: Visual design with the kaku CLI, which turns .kaku text drawings in
 design tokens, components) into real Penpot files and renders them to PNG,
 JPEG, WebP, SVG or PDF, offline. Its `lint` catches the mistakes that are hard
 to see in an image: low contrast, clipped or overflowing text, shapes that
-disappear in one theme, uneven spacing, near-miss alignment.
+disappear in one theme, uneven spacing, near-miss alignment. Its `describe`
+prints the drawing as text: every layer's box, how its text came out with
+the real fonts, and the distances that make a layout (padding, gaps,
+centring), so most "how did it come out" questions need no image.
 
-You write the drawing as text, lint it, render it, look at it, and fix it until
-it is right. The `.kaku` file is the source of truth and doubles as the design
+You write the drawing as text, lint it, read its description, render it,
+look at it, and fix it until it is right. The `.kaku` file is the source of truth and doubles as the design
 spec: keep the grid, spacing and decisions in its comments.
 
 ## Setup
@@ -81,9 +84,10 @@ a component; anything that varies by theme is a token in a theme set.
 This keeps later changes to one line, and the Penpot file stays linked like
 a real design system.
 
-### 4. Write, check, look, fix
+### 4. Write, check, measure, look, fix
 
 ```sh
+kaku describe F.kaku -n Board/Section                   # measure: boxes, text, gaps, padding
 kaku check F.kaku -e F.png --strict                     # lint; render only if clean
 kaku check F.kaku --theme Dark -e F-dark.png --strict   # every theme
 kaku check F.kaku -e F.png --strict --diff              # after a fix: only what changed
@@ -96,9 +100,26 @@ kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one pa
   next to the shape (the examples do this).
 - `check` previews fit 800 px. Use `--full-size` (with `-s 2` or `-s 3` for
   small frames such as phone screens) when you need to judge details.
-- Lint is cheap; looking is costly. Lint until clean, then look at the image
-  with your image-reading tool, and after small fixes look at the
-  `.diff.png` that `--diff` writes instead of the whole image again.
+- Measure with `describe` instead of guessing. Write a section, then
+  read its description before placing what comes after it: a text line
+  shows the box it was given and, as `text at`, where its lines really
+  are (`2 lines`, their width and height with the real font). Every layer
+  says what it sits on and its distance to that shape's edges
+  (`in Card l24 t24 r24 b31`: the bottom padding is off), the gap to its
+  nearest neighbour above and to its left (`16 below Title`,
+  `24 right of Write`), `centred-x`/`centred-y`/`centred` when it is,
+  what it `overlaps`, and its text contrast. A board's `content` line gives
+  the margins around everything on it, so empty space shows up.
+  `-n Board/Group` describes one part, `--depth 1` only the top layers,
+  and `--map` adds a coarse character map of each board for the overall
+  arrangement.
+- Lint and describe are cheap and exact; looking is costly and approximate.
+  Lint until clean and fix what describe shows (uneven gaps, padding that
+  doesn't match, things meant to be centred that aren't), then look at the
+  image with your image-reading tool for what numbers can't tell:
+  hierarchy, balance, colour, whether it reads as intended. After small
+  fixes, check them with describe or the `.diff.png` that `--diff` writes
+  instead of looking at the whole image again.
 - Edit the file with targeted edits rather than rewriting it, and avoid
   `sed -i` (it differs between macOS and Linux).
 
@@ -166,7 +187,7 @@ names, into the target: CSS custom properties, a Tailwind theme, Swift
   user's font files with `--fonts-dir DIR` if they have them, otherwise the
   closest Google font (Inter for SF Pro, Roboto for Android), and say so.
 - Wrapping depends on real glyph widths. Never trust an estimate for a
-  headline: render it, then place what comes below it.
+  headline: `describe` it (or render it), then place what comes below it.
 
 **Colour and themes**
 - Token sets: `Core` holds what every theme shares (brand colours, fonts,

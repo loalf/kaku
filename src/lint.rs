@@ -20,33 +20,33 @@ use crate::render::{Resources, boolean, layout, path};
 type Poly = Vec<Vec<[f64; 2]>>;
 
 /// A drawable shape in paint order (bottom first).
-struct Item<'a> {
-    s: &'a Shape,
-    path: String,
+pub(crate) struct Item<'a> {
+    pub(crate) s: &'a Shape,
+    pub(crate) path: String,
     /// Nearest ancestor board that clips its content.
-    clip: Option<&'a Shape>,
+    pub(crate) clip: Option<&'a Shape>,
     /// Nearest ancestor board (clipping or not).
-    board: Option<&'a Shape>,
-    ancestors: Vec<&'a str>,
-    bbox: Rect,
-    outline: Poly,
+    pub(crate) board: Option<&'a Shape>,
+    pub(crate) ancestors: Vec<&'a str>,
+    pub(crate) bbox: Rect,
+    pub(crate) outline: Poly,
     /// Text only: where the letters are on each line.
-    glyphs: Vec<Rect>,
+    pub(crate) glyphs: Vec<Rect>,
     /// Text only: the words it shows.
-    text: String,
+    pub(crate) text: String,
     /// Closed outline with a fill: something other shapes can sit on.
-    solid: bool,
+    pub(crate) solid: bool,
     /// Effective alpha of the top-most visible fill (0 when none).
-    fill_alpha: f64,
+    pub(crate) fill_alpha: f64,
     /// Solid colour of the top-most fill, if it is a plain colour.
-    fill_rgb: Option<[f64; 3]>,
+    pub(crate) fill_rgb: Option<[f64; 3]>,
     /// Inside a masked group, so overflowing content is expected.
-    masked: bool,
+    pub(crate) masked: bool,
     /// Imported SVG content (reproduces outside artwork as-is).
-    imported: bool,
+    pub(crate) imported: bool,
 }
 
-fn parse_rgb(hex: &str) -> Option<[f64; 3]> {
+pub(crate) fn parse_rgb(hex: &str) -> Option<[f64; 3]> {
     let h = hex.trim().trim_start_matches('#');
     let h: String = match h.len() {
         3 => h.chars().flat_map(|c| [c, c]).collect(),
@@ -72,7 +72,7 @@ fn luminance(c: [f64; 3]) -> f64 {
     0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
 }
 
-fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
     let (la, lb) = (luminance(a), luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
@@ -113,13 +113,13 @@ fn intersects(a: &Rect, b: &Rect) -> bool {
     a.x < b.x2() && b.x < a.x2() && a.y < b.y2() && b.y < a.y2()
 }
 
-fn intersection(a: &Rect, b: &Rect) -> Option<Rect> {
+pub(crate) fn intersection(a: &Rect, b: &Rect) -> Option<Rect> {
     let (x, y) = (a.x.max(b.x), a.y.max(b.y));
     let (x2, y2) = (a.x2().min(b.x2()), a.y2().min(b.y2()));
     (x2 > x && y2 > y).then(|| Rect::new(x, y, x2 - x, y2 - y))
 }
 
-fn inside(p: [f64; 2], poly: &Poly) -> bool {
+pub(crate) fn inside(p: [f64; 2], poly: &Poly) -> bool {
     let mut c = false;
     for ring in poly {
         let n = ring.len();
@@ -250,7 +250,7 @@ fn text_boxes(s: &Shape, res: &dyn Resources) -> TextBoxes {
 }
 
 /// First text leaf's (colour, alpha, size, weight).
-fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
+pub(crate) fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
     fn first_leaf(v: &serde_json::Value) -> Option<&serde_json::Value> {
         if v.get("text").is_some() {
             return Some(v);
@@ -289,28 +289,54 @@ fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
     Some((rgb, fill.fill_opacity.unwrap_or(1.0), size, weight))
 }
 
-struct Linter<'a> {
-    page: &'a Page,
-    res: &'a dyn Resources,
-    origins: &'a HashMap<String, Origin>,
-    items: Vec<Item<'a>>,
-    diags: Vec<Diag>,
+/// How a text stands out from what is behind it.
+pub(crate) struct TextContrast {
+    pub(crate) ratio: f64,
+    /// What WCAG AA asks for at its size: 4.5, or 3 for large text.
+    pub(crate) needed: f64,
+    /// The name of the shape (or board) behind it.
+    pub(crate) backdrop: String,
 }
 
-impl<'a> Linter<'a> {
-    fn report(&mut self, s: &Shape, path: &str, level: Level, msg: String) {
-        let (line, path) = match self.origins.get(&s.id) {
-            Some(o) => (Some(o.line), o.path.clone()),
-            None => (None, path.to_string()),
-        };
-        self.diags.push(Diag {
-            line,
-            level,
-            path,
-            msg,
-        });
+/// The contrast of text item `i` against the solid colour behind its
+/// centre; `None` when it can't be judged (an image or gradient behind it,
+/// or no plain colour at all).
+pub(crate) fn text_contrast(items: &[Item], i: usize) -> Option<TextContrast> {
+    let it = &items[i];
+    let s = it.s;
+    let (rgb, alpha, size, weight) = text_style(s)?;
+    let center = it.bbox.center();
+    let mut backdrop: Option<([f64; 3], String)> = None;
+    for b in items[..i].iter().rev() {
+        if b.solid && b.fill_alpha >= 0.9 && inside([center.x, center.y], &b.outline) {
+            // An image or gradient behind the text: can't judge.
+            backdrop = Some((b.fill_rgb?, b.s.name.clone()));
+            break;
+        }
     }
+    let backdrop = backdrop.or_else(|| {
+        let b = it.board?;
+        let (_, rgb) = top_fill(&b.fills, 1.0);
+        Some((rgb?, b.name.clone()))
+    });
+    let (bg, bg_name) = backdrop?;
+    let fg = blend(rgb, alpha * s.opacity.unwrap_or(1.0), bg);
+    let large = size >= 24.0 || (size >= 18.66 && weight >= 700);
+    Some(TextContrast {
+        ratio: contrast(fg, bg),
+        needed: if large { 3.0 } else { 4.5 },
+        backdrop: bg_name,
+    })
+}
 
+/// Collects the drawable shapes of a page in paint order.
+struct Collector<'a> {
+    page: &'a Page,
+    res: &'a dyn Resources,
+    items: Vec<Item<'a>>,
+}
+
+impl<'a> Collector<'a> {
     #[allow(clippy::too_many_arguments)]
     fn collect(
         &mut self,
@@ -378,6 +404,43 @@ impl<'a> Linter<'a> {
             }
             ancestors.pop();
         }
+    }
+}
+
+/// The page's drawable shapes in paint order (bottom first), with their
+/// outlines, measured text and fills: what lint and `describe` look at.
+pub(crate) fn collect_items<'a>(page: &'a Page, res: &'a dyn Resources) -> Vec<Item<'a>> {
+    let mut c = Collector {
+        page,
+        res,
+        items: Vec::new(),
+    };
+    for s in page.root_shapes() {
+        c.collect(s, "", 1.0, None, None, false, &mut Vec::new());
+    }
+    c.items
+}
+
+struct Linter<'a> {
+    page: &'a Page,
+    res: &'a dyn Resources,
+    origins: &'a HashMap<String, Origin>,
+    items: Vec<Item<'a>>,
+    diags: Vec<Diag>,
+}
+
+impl<'a> Linter<'a> {
+    fn report(&mut self, s: &Shape, path: &str, level: Level, msg: String) {
+        let (line, path) = match self.origins.get(&s.id) {
+            Some(o) => (Some(o.line), o.path.clone()),
+            None => (None, path.to_string()),
+        };
+        self.diags.push(Diag {
+            line,
+            level,
+            path,
+            msg,
+        });
     }
 
     fn check_item(&mut self, i: usize) {
@@ -619,37 +682,15 @@ impl<'a> Linter<'a> {
             }
         }
 
-        let Some((rgb, alpha, size, weight)) = text_style(s) else {
-            return;
-        };
-        let center = it.bbox.center();
-        let mut backdrop: Option<([f64; 3], String)> = None;
-        for b in self.items[..i].iter().rev() {
-            if b.solid && b.fill_alpha >= 0.9 && inside([center.x, center.y], &b.outline) {
-                match b.fill_rgb {
-                    Some(c) => backdrop = Some((c, b.s.name.clone())),
-                    // An image or gradient behind the text: can't judge.
-                    None => return,
-                }
-                break;
-            }
-        }
-        let backdrop = backdrop.or_else(|| {
-            let b = it.board?;
-            let (_, rgb) = top_fill(&b.fills, 1.0);
-            Some((rgb?, b.name.clone()))
-        });
-        let Some((bg, bg_name)) = backdrop else {
-            return;
-        };
-        let fg = blend(rgb, alpha * s.opacity.unwrap_or(1.0), bg);
-        let ratio = contrast(fg, bg);
-        let large = size >= 24.0 || (size >= 18.66 && weight >= 700);
-        let needed = if large { 3.0 } else { 4.5 };
-        if ratio < needed {
+        if let Some(c) = text_contrast(&self.items, i)
+            && c.ratio < c.needed
+        {
             found.push((
                 Level::Warning,
-                format!("low contrast {ratio:.1}:1 against '{bg_name}' (aim for {needed}:1)"),
+                format!(
+                    "low contrast {:.1}:1 against '{}' (aim for {}:1)",
+                    c.ratio, c.backdrop, c.needed
+                ),
             ));
         }
     }
@@ -1218,12 +1259,9 @@ pub fn lint(
             page: &page,
             res,
             origins,
-            items: Vec::new(),
+            items: collect_items(&page, res),
             diags: Vec::new(),
         };
-        for s in page.root_shapes() {
-            l.collect(s, "", 1.0, None, None, false, &mut Vec::new());
-        }
         for i in 0..l.items.len() {
             l.check_item(i);
         }

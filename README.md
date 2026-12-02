@@ -90,6 +90,7 @@ kaku lint drawing.kaku                    # check for mistakes
 kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no errors
 kaku drawing.kaku -e drawing.png          # render directly
 kaku build drawing.kaku -o drawing.penpot # create a .penpot file
+kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
 kaku lint design.penpot                   # lint works on .penpot files too
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 ```
@@ -130,6 +131,24 @@ spacing in cards, and 1px alignment slips.
 `check` runs the same lint and, only when it finds no errors (no warnings
 either, with `--strict`), renders a preview in the same run; it takes the
 render options above, and `--full-size` skips the preview sizing.
+
+`describe` prints the drawing as text, for whoever would rather not render
+it to see how it came out, a language model above all: every layer's box in
+the coordinates its `.kaku` line uses, its text as laid out with the real
+fonts (lines, width, where the lines sit in a fixed box), colours and text
+contrast, what it sits on and its distances to that shape's edges, the gap
+to its nearest neighbours above and to the left, whether it is centred, and
+what it overlaps. `-n Board/Group` describes one part, `--depth N` limits
+how deep it goes, and `--map[=COLS]` adds a character map of each board:
+
+```
+$ kaku describe card.kaku --no-legend
+Home board 400x300 at 0,0  #FFFFFF  content l40 t40 r40 b60  (line 1)
+  Card rect 40,40 320x200  #EEEEEE  in Home l40 t40 r40 b60 centred-x  (line 2)
+  Title text 56,56 50x24  "Hello"  Inter 20/700 #111111  contrast 16.3:1 on Card  in Card l16 t16 r254 b160  (line 3)
+  Button rect 140,180 120x40  #0055CC  in Card l100 t140 r100 b20 centred-x  (line 4)
+  Label text 140,180 120x40  "Go"  Inter 16/600 #FFFFFF  contrast 6.6:1 on Button  text at 189.1,190.3 21.7x19.4  in Button l49.1 t10.3 r49.1 b10.3 centred  (line 5)
+```
 
 To look more closely or at less, `--around Board/Group/Layer -s 4` renders just
 the area around a layer, and `--diff` reports what changed since the last
