@@ -1,0 +1,513 @@
+//! Turning lexed lines into a document tree (pages, palette, styles, shapes).
+
+use std::collections::HashMap;
+
+use super::lex::{self, Tok};
+use super::tokens::{self, TValue, ThemeDef, TokenDef, TokenSet};
+use crate::diag::Diag;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Board,
+    Group,
+    Rect,
+    Ellipse,
+    Circle,
+    Path,
+    Line,
+    Poly,
+    Text,
+    Image,
+    /// A main component: a board others can place copies of.
+    Component,
+    /// A copy of a component.
+    Use,
+}
+
+impl Kind {
+    fn from_keyword(k: &str) -> Option<Kind> {
+        Some(match k {
+            "board" => Kind::Board,
+            "group" => Kind::Group,
+            "rect" => Kind::Rect,
+            "ellipse" => Kind::Ellipse,
+            "circle" => Kind::Circle,
+            "path" => Kind::Path,
+            "line" => Kind::Line,
+            "poly" => Kind::Poly,
+            "text" => Kind::Text,
+            "image" => Kind::Image,
+            "component" => Kind::Component,
+            "use" => Kind::Use,
+            _ => return None,
+        })
+    }
+
+    pub fn keyword(self) -> &'static str {
+        match self {
+            Kind::Board => "board",
+            Kind::Group => "group",
+            Kind::Rect => "rect",
+            Kind::Ellipse => "ellipse",
+            Kind::Circle => "circle",
+            Kind::Path => "path",
+            Kind::Line => "line",
+            Kind::Poly => "poly",
+            Kind::Text => "text",
+            Kind::Image => "image",
+            Kind::Component => "component",
+            Kind::Use => "use",
+        }
+    }
+
+    pub fn is_container(self) -> bool {
+        matches!(self, Kind::Board | Kind::Group | Kind::Component)
+    }
+}
+
+/// A positional argument after the shape name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Arg {
+    Point(f64, f64),
+    Size(f64, f64),
+    Num(f64),
+    Str(String),
+    Word(String),
+}
+
+fn num(s: &str) -> Option<f64> {
+    let v: f64 = s.parse().ok()?;
+    v.is_finite().then_some(v)
+}
+
+pub fn classify(word: &str) -> Arg {
+    if let Some(v) = num(word) {
+        return Arg::Num(v);
+    }
+    if let Some((a, b)) = word.split_once(',')
+        && let (Some(a), Some(b)) = (num(a), num(b))
+    {
+        return Arg::Point(a, b);
+    }
+    if let Some((a, b)) = word.split_once('x')
+        && let (Some(a), Some(b)) = (num(a), num(b))
+    {
+        return Arg::Size(a, b);
+    }
+    Arg::Word(word.to_string())
+}
+
+#[derive(Debug, Clone)]
+pub struct Node {
+    pub kind: Kind,
+    pub name: String,
+    pub line: usize,
+    pub args: Vec<Arg>,
+    pub props: Vec<(String, String)>,
+    pub children: Vec<Node>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Style {
+    pub args: Vec<Arg>,
+    pub props: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PageDef {
+    pub name: String,
+    pub line: usize,
+    pub background: Option<String>,
+    pub nodes: Vec<Node>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Doc {
+    pub file_name: Option<String>,
+    /// name -> colour spec (`#hex` or `#hex@opacity`)
+    pub palette: HashMap<String, (String, usize)>,
+    pub styles: HashMap<String, Style>,
+    pub pages: Vec<PageDef>,
+    /// Design tokens, in set order, and the themes that combine sets.
+    pub token_sets: Vec<TokenSet>,
+    pub themes: Vec<ThemeDef>,
+}
+
+fn split_args(toks: &[Tok]) -> (Vec<Arg>, Vec<(String, String)>) {
+    let mut args = Vec::new();
+    let mut props = Vec::new();
+    for t in toks {
+        match t {
+            Tok::Word(w) => args.push(classify(w)),
+            Tok::Str(s) => args.push(Arg::Str(s.clone())),
+            Tok::Kv(k, v) => props.push((k.clone(), v.clone())),
+        }
+    }
+    (args, props)
+}
+
+fn name_tok(t: Option<&Tok>) -> Option<String> {
+    match t? {
+        Tok::Str(s) if !s.is_empty() => Some(s.clone()),
+        Tok::Word(w) if matches!(classify(w), Arg::Word(_)) => Some(w.clone()),
+        _ => None,
+    }
+}
+
+struct Builder {
+    doc: Doc,
+    errors: Vec<Diag>,
+    /// Open containers, innermost last: (indent, node).
+    stack: Vec<(usize, Node)>,
+    /// Inside a `tokens` block: indented lines define tokens of the last set.
+    in_tokens: bool,
+}
+
+impl Builder {
+    fn page(&mut self) -> &mut PageDef {
+        if self.doc.pages.is_empty() {
+            self.doc.pages.push(PageDef {
+                name: "Page 1".into(),
+                line: 0,
+                background: None,
+                nodes: Vec::new(),
+            });
+        }
+        self.doc.pages.last_mut().unwrap()
+    }
+
+    /// Close open nodes whose indent is >= `indent`.
+    fn close_to(&mut self, indent: usize) {
+        while self.stack.last().is_some_and(|(i, _)| *i >= indent) {
+            let (_, node) = self.stack.pop().unwrap();
+            match self.stack.last_mut() {
+                Some((_, parent)) => parent.children.push(node),
+                None => self.page().nodes.push(node),
+            }
+        }
+    }
+
+    fn statement(&mut self, l: &lex::Line) {
+        let Tok::Word(keyword) = &l.toks[0] else {
+            self.errors.push(Diag::error(
+                l.line,
+                "a line must start with a keyword (board, component, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file)",
+            ));
+            return;
+        };
+        let rest = &l.toks[1..];
+        if l.indent == 0 {
+            self.in_tokens = false;
+        } else if self.in_tokens {
+            self.token_line(l.line, keyword, rest);
+            return;
+        }
+        let top_level = matches!(
+            keyword.as_str(),
+            "file" | "page" | "palette" | "style" | "tokens" | "theme"
+        );
+        if top_level && l.indent > 0 {
+            self.errors.push(Diag::error(
+                l.line,
+                format!("'{keyword}' must not be indented"),
+            ));
+            return;
+        }
+        match keyword.as_str() {
+            "file" => match name_tok(rest.first()) {
+                Some(n) => self.doc.file_name = Some(n),
+                None => self.errors.push(Diag::error(l.line, "file needs a name")),
+            },
+            "page" => {
+                self.close_to(0);
+                let Some(name) = name_tok(rest.first()) else {
+                    self.errors.push(Diag::error(l.line, "page needs a name"));
+                    return;
+                };
+                let (_, props) = split_args(&rest[1..]);
+                let mut background = None;
+                for (k, v) in props {
+                    match k.as_str() {
+                        "bg" => background = Some(v),
+                        _ => self
+                            .errors
+                            .push(Diag::error(l.line, format!("page doesn't take '{k}='"))),
+                    }
+                }
+                self.doc.pages.push(PageDef {
+                    name,
+                    line: l.line,
+                    background,
+                    nodes: Vec::new(),
+                });
+            }
+            "palette" => {
+                for t in rest {
+                    match t {
+                        Tok::Kv(k, v) => {
+                            self.doc.palette.insert(k.clone(), (v.clone(), l.line));
+                        }
+                        _ => self.errors.push(Diag::error(
+                            l.line,
+                            "palette entries are name=#hex, e.g. palette pot=#E4572E",
+                        )),
+                    }
+                }
+            }
+            "tokens" => {
+                self.close_to(0);
+                let Some(name) = name_tok(rest.first()) else {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        "tokens needs a set name, e.g. 'tokens Base'",
+                    ));
+                    return;
+                };
+                if rest.len() > 1 {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        "put the tokens on indented lines under 'tokens NAME'",
+                    ));
+                }
+                if self.doc.token_sets.iter().any(|s| s.name == name) {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        format!("token set '{name}' is defined twice"),
+                    ));
+                }
+                self.doc.token_sets.push(TokenSet {
+                    name,
+                    line: l.line,
+                    tokens: Vec::new(),
+                });
+                self.in_tokens = true;
+            }
+            "theme" => {
+                let Some(name) = name_tok(rest.first()) else {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        "theme needs a name, e.g. 'theme Dark sets=Base,Dark'",
+                    ));
+                    return;
+                };
+                let (group, name) = match name.rsplit_once('/') {
+                    Some((g, n)) => (g.trim().to_string(), n.trim().to_string()),
+                    None => (String::new(), name),
+                };
+                let mut sets = Vec::new();
+                let mut active = false;
+                for t in &rest[1..] {
+                    match t {
+                        Tok::Kv(k, v) if k == "sets" => {
+                            sets = v
+                                .split(',')
+                                .map(|s| s.trim().to_string())
+                                .filter(|s| !s.is_empty())
+                                .collect();
+                        }
+                        Tok::Word(w) if w == "active" => active = true,
+                        _ => self.errors.push(Diag::error(
+                            l.line,
+                            "usage: theme [GROUP/]NAME sets=SET,SET [active]",
+                        )),
+                    }
+                }
+                if sets.is_empty() {
+                    self.errors
+                        .push(Diag::error(l.line, "theme needs sets=SET,SET"));
+                }
+                self.doc.themes.push(ThemeDef {
+                    group,
+                    name,
+                    sets,
+                    active,
+                    line: l.line,
+                });
+            }
+            "style" => {
+                let Some(name) = name_tok(rest.first()) else {
+                    self.errors.push(Diag::error(l.line, "style needs a name"));
+                    return;
+                };
+                let (args, props) = split_args(&rest[1..]);
+                self.doc.styles.insert(name, Style { args, props });
+            }
+            kw => {
+                let Some(kind) = Kind::from_keyword(kw) else {
+                    self.errors
+                        .push(Diag::error(l.line, format!("unknown keyword '{kw}'")));
+                    return;
+                };
+                let Some(name) = name_tok(rest.first()) else {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        format!("{kw} needs a name first, e.g. '{kw} Body ...' (quote names with spaces)"),
+                    ));
+                    return;
+                };
+                let (args, props) = split_args(&rest[1..]);
+                if kind == Kind::Component && l.indent > 0 {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        "'component' must not be indented (define components at the top level, then place copies with 'use')",
+                    ));
+                    return;
+                }
+                self.close_to(l.indent);
+                if let Some((_, parent)) = self.stack.last()
+                    && !parent.kind.is_container()
+                {
+                    self.errors.push(Diag::error(
+                        l.line,
+                        format!(
+                            "'{}' is indented under {} '{}', but only board, component and group can contain shapes",
+                            name,
+                            parent.kind.keyword(),
+                            parent.name
+                        ),
+                    ));
+                    return;
+                }
+                self.stack.push((
+                    l.indent,
+                    Node {
+                        kind,
+                        name,
+                        line: l.line,
+                        args,
+                        props,
+                        children: Vec::new(),
+                    },
+                ));
+            }
+        }
+    }
+}
+
+impl Builder {
+    /// `TYPE [PREFIX] name=value ...`, or `typography NAME key=value ...`.
+    fn token_line(&mut self, line: usize, keyword: &str, rest: &[Tok]) {
+        let Some(ty) = tokens::type_for(keyword) else {
+            self.errors.push(Diag::error(
+                line,
+                format!(
+                    "unknown token type '{keyword}' (types: {})",
+                    tokens::type_keywords()
+                ),
+            ));
+            return;
+        };
+        let mut defs = Vec::new();
+        let bad = |b: &mut Builder, msg: String| b.errors.push(Diag::error(line, msg));
+        if ty.class == tokens::Class::Typography {
+            let Some(Tok::Word(name)) = rest.first() else {
+                bad(
+                    self,
+                    "usage: typography NAME font=F size=N weight=W lh=N ls=N".into(),
+                );
+                return;
+            };
+            let mut parts = Vec::new();
+            for t in &rest[1..] {
+                match t {
+                    Tok::Kv(k, v) if tokens::TYPO_PARTS.iter().any(|(p, _, _)| p == k) => {
+                        parts.push((k.clone(), v.clone()));
+                    }
+                    _ => bad(
+                        self,
+                        "typography options are font= size= weight= lh= ls= case= decoration="
+                            .into(),
+                    ),
+                }
+            }
+            defs.push((name.clone(), TValue::Typo(parts)));
+        } else {
+            let mut prefix = String::new();
+            for (i, t) in rest.iter().enumerate() {
+                match t {
+                    Tok::Word(w) if i == 0 => prefix = format!("{w}."),
+                    Tok::Kv(k, v) => defs.push((format!("{prefix}{k}"), TValue::Str(v.clone()))),
+                    _ => bad(
+                        self,
+                        format!(
+                            "usage: {keyword} [GROUP] name=value ... (quote values with spaces)"
+                        ),
+                    ),
+                }
+            }
+            if defs.is_empty() {
+                bad(self, format!("'{keyword}' defines no tokens (name=value)"));
+            }
+        }
+        let set = self.doc.token_sets.last_mut().expect("in a tokens block");
+        for (name, value) in defs {
+            if !tokens::valid_name(&name) {
+                self.errors.push(Diag::error(
+                    line,
+                    format!("bad token name '{name}' (letters, digits, - and _, groups separated by dots)"),
+                ));
+                continue;
+            }
+            if set.tokens.iter().any(|t| t.name == name) {
+                self.errors.push(Diag::error(
+                    line,
+                    format!("token '{name}' is defined twice in set '{}'", set.name),
+                ));
+                continue;
+            }
+            set.tokens.push(TokenDef {
+                name,
+                ty,
+                value,
+                line,
+            });
+        }
+    }
+}
+
+pub fn parse(src: &str) -> Result<Doc, Vec<Diag>> {
+    let lines = lex::lex(src)?;
+    let mut b = Builder {
+        doc: Doc::default(),
+        errors: Vec::new(),
+        stack: Vec::new(),
+        in_tokens: false,
+    };
+    for l in &lines {
+        b.statement(l);
+    }
+    b.close_to(0);
+    if b.errors.is_empty() {
+        if b.doc.pages.iter().all(|p| p.nodes.is_empty()) {
+            return Err(vec![Diag::error(1, "the drawing has no shapes")]);
+        }
+        Ok(b.doc)
+    } else {
+        Err(b.errors)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tree() {
+        let doc = parse(
+            "palette pot=#E4572E\nboard B 400x400\n  group G\n    rect R 1,2 3x4 pot\n  ellipse E 0,0 5x5\n",
+        )
+        .unwrap();
+        let b = &doc.pages[0].nodes[0];
+        assert_eq!(b.children.len(), 2);
+        assert_eq!(b.children[0].children[0].args[0], Arg::Point(1.0, 2.0));
+        assert_eq!(b.children[0].children[0].args[1], Arg::Size(3.0, 4.0));
+        assert_eq!(doc.palette["pot"].0, "#E4572E");
+    }
+
+    #[test]
+    fn errors() {
+        assert!(parse("rect 1,2 3x4").is_err());
+        assert!(parse("board B 1x1\n  rect R 0,0 1x1\n    rect S 0,0 1x1").is_err());
+        assert!(parse("bogus X").is_err());
+    }
+}

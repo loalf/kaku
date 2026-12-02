@@ -1,0 +1,187 @@
+//! Turning the generated SVG into the requested output format.
+
+use std::io::Cursor;
+use std::path::Path;
+use std::sync::Arc;
+
+use anyhow::{Context, Result, anyhow, bail};
+use clap::ValueEnum;
+use resvg::{tiny_skia, usvg};
+
+use crate::fonts::Fonts;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Format {
+    Png,
+    Jpeg,
+    Webp,
+    Pdf,
+    Svg,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Format::Png => "png",
+            Format::Jpeg => "jpg",
+            Format::Webp => "webp",
+            Format::Pdf => "pdf",
+            Format::Svg => "svg",
+        }
+    }
+
+    pub fn from_path(p: &Path) -> Option<Format> {
+        match p.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+            "png" => Some(Format::Png),
+            "jpg" | "jpeg" => Some(Format::Jpeg),
+            "webp" => Some(Format::Webp),
+            "pdf" => Some(Format::Pdf),
+            "svg" => Some(Format::Svg),
+            _ => None,
+        }
+    }
+}
+
+/// Largest raster we are willing to allocate (in pixels per side).
+const MAX_DIMENSION: f64 = 32_000.0;
+
+/// Encode `svg` as `format`. `fast` trades file size for speed where the
+/// format allows it (PNG: light compression), for previews.
+pub fn encode(svg: &str, format: Format, scale: f64, fast: bool, fonts: Fonts) -> Result<Vec<u8>> {
+    match format {
+        Format::Svg => Ok(svg.as_bytes().to_vec()),
+        Format::Pdf => to_pdf(svg, scale, &fonts),
+        Format::Png if fast => {
+            let pixmap = rasterize(svg, scale, fonts)?;
+            encode_png_fast(&pixmap)
+        }
+        Format::Png | Format::Jpeg | Format::Webp => {
+            let pixmap = rasterize(svg, scale, fonts)?;
+            encode_raster(&pixmap, format)
+        }
+    }
+}
+
+fn rasterize(svg: &str, scale: f64, mut fonts: Fonts) -> Result<tiny_skia::Pixmap> {
+    if fonts.needs_system_fonts(svg) {
+        fonts.load_system_fonts();
+    }
+    let opts = usvg::Options {
+        fontdb: Arc::new(fonts.db),
+        font_family: "Source Sans Pro".into(),
+        ..Default::default()
+    };
+    let tree =
+        usvg::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")?;
+    let size = tree.size();
+    let w = (size.width() as f64 * scale).ceil();
+    let h = (size.height() as f64 * scale).ceil();
+    if w > MAX_DIMENSION || h > MAX_DIMENSION {
+        bail!(
+            "output would be {w}x{h} px, larger than the {MAX_DIMENSION} px limit; \
+             export a smaller node or lower --export-scale"
+        );
+    }
+    let mut pixmap = tiny_skia::Pixmap::new(w.max(1.0) as u32, h.max(1.0) as u32)
+        .ok_or_else(|| anyhow!("cannot allocate a {w}x{h} image"))?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale as f32, scale as f32),
+        &mut pixmap.as_mut(),
+    );
+    Ok(pixmap)
+}
+
+/// Un-premultiply tiny-skia's RGBA.
+fn rgba(pixmap: &tiny_skia::Pixmap) -> Vec<u8> {
+    let mut out = Vec::with_capacity(pixmap.data().len());
+    for p in pixmap.pixels() {
+        let c = p.demultiply();
+        out.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+    }
+    out
+}
+
+/// PNG with fast, light compression: several times quicker to write than
+/// tiny-skia's default, for somewhat larger files.
+fn encode_png_fast(pixmap: &tiny_skia::Pixmap) -> Result<Vec<u8>> {
+    png_fast(pixmap.width(), pixmap.height(), &rgba(pixmap))
+}
+
+/// Straight (not premultiplied) RGBA pixels as a fast-compressed PNG.
+pub fn png_fast(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
+    let err = |e: png::EncodingError| anyhow!("PNG encoding failed: {e}");
+    let mut writer = encoder.write_header().map_err(err)?;
+    writer.write_image_data(rgba).map_err(err)?;
+    writer.finish().map_err(err)?;
+    Ok(out)
+}
+
+fn encode_raster(pixmap: &tiny_skia::Pixmap, format: Format) -> Result<Vec<u8>> {
+    let (w, h) = (pixmap.width(), pixmap.height());
+    let mut out = Cursor::new(Vec::new());
+    match format {
+        Format::Png => {
+            return pixmap
+                .encode_png()
+                .map_err(|e| anyhow!("PNG encoding failed: {e}"));
+        }
+        Format::Jpeg => {
+            // JPEG has no alpha: composite over white like Penpot does.
+            let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+            for p in pixmap.pixels() {
+                let a = p.alpha() as u32;
+                for c in [p.red(), p.green(), p.blue()] {
+                    rgb.push((c as u32 + (255 - a)).min(255) as u8);
+                }
+            }
+            let img = image::RgbImage::from_raw(w, h, rgb).unwrap();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92)
+                .encode_image(&img)
+                .context("JPEG encoding failed")?;
+        }
+        Format::Webp => {
+            let img = image::RgbaImage::from_raw(w, h, rgba(pixmap)).unwrap();
+            img.write_with_encoder(image::codecs::webp::WebPEncoder::new_lossless(&mut out))
+                .context("WebP encoding failed")?;
+        }
+        _ => unreachable!(),
+    }
+    Ok(out.into_inner())
+}
+
+fn to_pdf(svg: &str, scale: f64, fonts: &Fonts) -> Result<Vec<u8>> {
+    use svg2pdf::usvg as usvg45;
+    let mut db = usvg45::fontdb::Database::new();
+    for f in &fonts.files {
+        db.load_font_file(f).ok();
+    }
+    // Downloaded fonts are cached on disk, so `files` covers them; the
+    // system fonts provide fallbacks when those lack a glyph.
+    if fonts.system_loaded || fonts.needs_system_fonts(svg) {
+        db.load_system_fonts();
+    }
+    if db
+        .faces()
+        .any(|f| f.families.iter().any(|(n, _)| n == "Source Sans Pro"))
+    {
+        db.set_sans_serif_family("Source Sans Pro");
+    }
+    let opts = usvg45::Options {
+        fontdb: Arc::new(db),
+        font_family: "Source Sans Pro".into(),
+        ..Default::default()
+    };
+    let tree =
+        usvg45::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")?;
+    let page = svg2pdf::PageOptions {
+        dpi: (72.0 / scale) as f32,
+    };
+    svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), page)
+        .map_err(|e| anyhow!("PDF conversion failed: {e}"))
+}
