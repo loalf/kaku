@@ -189,3 +189,7 @@ cargo test
 # Check the built-in text layout against Penpot's stored layouts:
 KAKU_RELAYOUT=1 kaku file.penpot -e out.png
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
