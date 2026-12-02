@@ -1,0 +1,11 @@
+# The kaku icon: a shell prompt whose cursor is a brush stroke.
+#
+# Regenerate the exports from the repository root (-b none keeps the corners
+# transparent; the scale is the size in px / 240):
+#   kaku docs/logo/kaku-icon.kaku -b none -e docs/logo/kaku-icon.svg
+#   kaku docs/logo/kaku-icon.kaku -b none -s 2.1333 -e docs/logo/kaku-icon-512.png
+palette paper=#FBF7EF seal=#C8322A night=#17171C
+
+board "kaku icon" 240x240 night r=54
+  path Prompt "M34,73 L88,118 L34,163" stroke=paper/24 cap=butt
+  path Cursor "M114,148 C146,144 178,144 198,146 C204,146 208,141 210,134 C213,152 206,168 194,169 C168,168 142,168 116,172 C102,174 101,149 114,148 Z" seal

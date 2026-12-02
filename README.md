@@ -1,3 +1,5 @@
+<img src="docs/logo/kaku-icon.svg" width="96" height="96" alt="kaku logo: a shell prompt whose cursor is a brush stroke">
+
 # kaku
 
 *Kaku* (描く, "to draw"; 画, the stroke of a written character) is a
