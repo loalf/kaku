@@ -2,11 +2,14 @@ import { readFile, unlink } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { errorText, LayerMap, listArgs, parseLayers, parseList, parseThemes, renderArgs, Target } from './cli';
+import { activeTheme, errorPlace, errorText, LayerMap, listArgs, parseLayers, parseList, parseThemes, renderArgs, Target } from './cli';
 import { showMissing } from './lint';
 import { Cancelled, KakuNotFound, fontDownload, runKaku, stdinFileName, workingDir } from './runner';
 
+/** A preview opened beside the code, with Open Preview. */
 export const VIEW_TYPE = 'kaku.preview';
+/** The preview a drawing opens in by default, in place of the code. */
+export const EDITOR_VIEW_TYPE = 'kaku.previewEditor';
 
 /** What a preview remembers across reloads (kept by the webview). */
 interface SavedState {
@@ -17,10 +20,11 @@ interface SavedState {
 
 /** Messages from the webview. */
 type FromView =
-  | { type: 'ready' }
+  | { type: 'ready'; saved?: { target?: string; theme?: string } }
   | { type: 'target'; id: string }
   | { type: 'theme'; name: string }
   | { type: 'openSource' }
+  | { type: 'showProblems' }
   | { type: 'reveal'; line: number; focus: boolean };
 
 /** The outcome of a render, as tests and the API see it. */
@@ -48,6 +52,8 @@ class Preview implements vscode.Disposable {
   private timer: NodeJS.Timeout | undefined;
   private rendering: AbortController | undefined;
   private listing: AbortController | undefined;
+  /** Whether the last list had the drawing's pages and boards: not when it didn't compile. */
+  private listed = false;
   private ready = false;
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -56,10 +62,14 @@ class Preview implements vscode.Disposable {
     readonly panel: vscode.WebviewPanel,
     readonly uri: vscode.Uri,
     state?: SavedState,
+    /** Whether it is the drawing's editor (its tab is the file's) or a panel beside one. */
+    readonly isEditor = false,
   ) {
     this.target = state?.target;
     this.theme = state?.theme;
-    panel.title = `Preview ${basename(uri)}`;
+    if (!isEditor) {
+      panel.title = `Preview ${basename(uri)}`;
+    }
     panel.webview.options = {
       enableScripts: true,
       localResourceRoots: [vscode.Uri.joinPath(manager.extensionUri, 'media')],
@@ -75,7 +85,14 @@ class Preview implements vscode.Disposable {
     switch (m.type) {
       case 'ready':
         this.ready = true;
+        if (m.saved && this.target === undefined && this.theme === undefined) {
+          // A preview editor reopened after a reload: the webview kept what
+          // was shown.
+          this.target = m.saved.target;
+          this.theme = m.saved.theme;
+        }
         this.post({ type: 'init', state: this.state() });
+        this.problems();
         await this.refresh();
         break;
       case 'target':
@@ -92,9 +109,12 @@ class Preview implements vscode.Disposable {
       case 'reveal':
         await this.reveal(m.line, m.focus);
         break;
+      case 'showProblems':
+        await vscode.commands.executeCommand('workbench.actions.view.problems');
+        break;
       case 'openSource':
-        await vscode.window.showTextDocument(this.uri, {
-          viewColumn: vscode.ViewColumn.One,
+        await vscode.window.showTextDocument(await this.document(), {
+          viewColumn: this.codeColumn(),
           preserveFocus: false,
         });
         break;
@@ -106,16 +126,43 @@ class Preview implements vscode.Disposable {
     const doc = await this.document();
     const text = doc.lineAt(Math.min(Math.max(line - 1, 0), doc.lineCount - 1));
     const at = new vscode.Position(text.lineNumber, text.firstNonWhitespaceCharacterIndex);
-    const visible = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === this.uri.toString());
-    const column =
-      visible?.viewColumn ??
-      (this.panel.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Beside : vscode.ViewColumn.One);
     const editor = await vscode.window.showTextDocument(doc, {
-      viewColumn: column,
+      viewColumn: this.codeColumn(),
       preserveFocus: !focus,
       selection: new vscode.Range(at, at),
     });
     editor.revealRange(text.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  /**
+   * Where the drawing's code goes: the editor it is already in, else beside
+   * the preview, so the two are seen together.
+   */
+  private codeColumn(): vscode.ViewColumn {
+    const visible = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === this.uri.toString());
+    if (visible?.viewColumn) {
+      return visible.viewColumn;
+    }
+    if (this.isEditor) {
+      return vscode.ViewColumn.Beside;
+    }
+    return this.panel.viewColumn === vscode.ViewColumn.One ? vscode.ViewColumn.Beside : vscode.ViewColumn.One;
+  }
+
+  /** Tell the toolbar how many problems lint found in the drawing. */
+  problems(): void {
+    const enabled = vscode.workspace.getConfiguration('kaku').get<boolean>('lint.enable', true);
+    const counts = { errors: 0, warnings: 0, hints: 0 };
+    for (const d of vscode.languages.getDiagnostics(this.uri)) {
+      if (d.severity === vscode.DiagnosticSeverity.Error) {
+        counts.errors++;
+      } else if (d.severity === vscode.DiagnosticSeverity.Warning) {
+        counts.warnings++;
+      } else {
+        counts.hints++;
+      }
+    }
+    this.post({ type: 'problems', enabled, ...counts });
   }
 
   /** Outline the layers that came from line `line` (1-based), or none. */
@@ -169,11 +216,12 @@ class Preview implements vscode.Disposable {
       // A drawing that doesn't compile keeps its last lists.
       const targets: Target[] | undefined =
         result.code === 0 ? parseList(result.stdout.toString('utf8')) : undefined;
+      this.listed = targets !== undefined;
       if (targets && this.target && !targets.some((t) => t.id === this.target)) {
         this.target = undefined;
         void this.render();
       }
-      this.post({ type: 'lists', targets, themes, state: this.state() });
+      this.post({ type: 'lists', targets, themes, active: activeTheme(doc.getText()), state: this.state() });
     } catch (e) {
       if (!(e instanceof Cancelled) && !(e instanceof KakuNotFound)) {
         this.manager.log.appendLine(`kaku --list: ${e}`);
@@ -222,9 +270,14 @@ class Preview implements vscode.Disposable {
           ms: Date.now() - started,
         });
         this.manager.rendered({ uri: this.uri, ok: true, bytes: result.stdout.length, layers });
+        if (!this.listed) {
+          // Lists are reloaded on save; a drawing fixed since the last one
+          // (or opened broken) needs its pages and boards now.
+          void this.list();
+        }
       } else {
         const text = errorText(result.stderr) || 'kaku could not render this drawing';
-        this.post({ type: 'error', text });
+        this.post({ type: 'error', text, place: errorPlace(text) });
         this.manager.rendered({ uri: this.uri, ok: false, error: text });
       }
     } catch (e) {
@@ -262,27 +315,72 @@ class Preview implements vscode.Disposable {
 </head>
 <body>
 <header class="toolbar">
-  <select id="target" title="Page or board to show"><option value="">First page</option></select>
-  <select id="theme" title="Theme" hidden><option value="">Active theme</option></select>
-  <span class="spacer"></span>
-  <span id="status" class="status"></span>
-  <button id="zoom-out" title="Zoom out">−</button>
-  <button id="zoom-fit" title="Fit to window">Fit</button>
-  <button id="zoom-1" title="Actual size">1:1</button>
-  <button id="zoom-in" title="Zoom in">+</button>
-  <button id="background" title="Checkerboard behind transparent areas">▦</button>
-  <button id="source" title="Show the source">Source</button>
+  <div class="bar-group">
+    <label class="picker" title="Page or board to show">
+      <span class="ico" data-icon="board"></span>
+      <span id="crumb-page" class="crumb-page">First page</span>
+      <span id="crumb-slash" class="crumb-slash" hidden>/</span>
+      <span id="crumb-board" class="crumb-board" hidden></span>
+      <span class="ico caret" data-icon="chevron"></span>
+      <select id="target" aria-label="Page or board to show"><option value="">First page</option></select>
+    </label>
+    <div id="segments" class="segments" role="radiogroup" aria-label="Theme" hidden></div>
+    <label id="theme-picker" class="picker" title="Theme" hidden>
+      <span id="theme-label" class="crumb-board">Active theme</span>
+      <span class="ico caret" data-icon="chevron"></span>
+      <select id="theme" aria-label="Theme"><option value="">Active theme</option></select>
+    </label>
+  </div>
+  <div class="bar-group">
+    <button id="problems" class="badge" hidden><span id="problems-icon" class="ico"></span><span id="problems-text"></span></button>
+    <span class="divider"></span>
+    <button id="background" class="icon-button" title="Checkerboard behind transparent areas" aria-pressed="false"><span class="ico" data-icon="checker"></span></button>
+    <button id="source" class="icon-button" title="Show the source"><span class="ico" data-icon="code"></span></button>
+  </div>
 </header>
-<main id="stage" class="stage fit">
+<section id="error" class="error-strip" role="alert" hidden>
+  <span class="ico" data-icon="error"></span>
+  <div class="error-body">
+    <div id="error-where" class="error-where"></div>
+    <pre id="error-text" class="error-text"></pre>
+  </div>
+  <button id="error-go" class="button" hidden>Go to line</button>
+</section>
+<main id="stage" class="stage">
   <div id="frame" class="frame" hidden>
     <img id="image" alt="">
-    <div id="hover" class="outline hover" hidden></div>
     <div id="marks"></div>
+    <div id="hover" class="outline hover" hidden></div>
+    <div id="hover-tag" class="tag hover-tag" hidden><span id="tag-path"></span><span id="tag-line" class="tag-line"></span></div>
   </div>
   <div id="empty" class="empty">Rendering…</div>
+  <div id="stale" class="pill overlay" hidden><span class="ico" data-icon="error"></span><span id="stale-text"></span></div>
+  <div id="minimap" class="minimap overlay" title="Click or drag to move the view" hidden>
+    <canvas id="mini-canvas"></canvas>
+    <div id="mini-view" class="mini-view"></div>
+  </div>
+  <div id="zoombar" class="zoombar overlay" hidden>
+    <button id="zoom-out" class="icon-button" title="Zoom out (pinch, or ⌘/Ctrl + scroll)"><span class="ico" data-icon="minus"></span></button>
+    <span id="zoom-level" class="zoom-level">100%</span>
+    <button id="zoom-in" class="icon-button" title="Zoom in (pinch, or ⌘/Ctrl + scroll)"><span class="ico" data-icon="plus"></span></button>
+    <span class="divider"></span>
+    <button id="zoom-fit" class="text-button" title="Fit to window (Shift+1)">Fit</button>
+    <button id="zoom-1" class="text-button" title="Actual size (Shift+0)">1:1</button>
+  </div>
 </main>
-<pre id="error" class="error" hidden></pre>
+<footer class="statusbar">
+  <div class="status-group status-main">
+    <span id="state-icon" class="ico"></span>
+    <span id="status" class="status-msg"></span>
+    <span id="dims" class="status-dims"></span>
+  </div>
+  <div class="status-group status-side">
+    <span id="pointer" class="pointer"></span>
+    <span id="hint" class="hint">Space + drag to pan</span>
+  </div>
+</footer>
 <script nonce="${nonce}" src="${media('layers.js')}"></script>
+<script nonce="${nonce}" src="${media('viewport.js')}"></script>
 <script nonce="${nonce}" src="${media('preview.js')}"></script>
 </body>
 </html>`;
@@ -299,9 +397,15 @@ class Preview implements vscode.Disposable {
   }
 }
 
-/** Opens previews, keeps them in step with their drawings, restores them. */
-export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Disposable {
-  private readonly previews = new Map<string, Preview>();
+/**
+ * Opens previews, keeps them in step with their drawings, restores them. A
+ * drawing opens as a preview editor by default; Open Preview adds a panel
+ * beside its code. One drawing can have several.
+ */
+export class PreviewManager
+  implements vscode.WebviewPanelSerializer, vscode.CustomTextEditorProvider, vscode.Disposable
+{
+  private readonly previews = new Map<string, Preview[]>();
   private readonly renders = new vscode.EventEmitter<RenderResult>();
   private readonly disposables: vscode.Disposable[] = [this.renders];
   private onTheme: ((uri: vscode.Uri) => void) | undefined;
@@ -315,29 +419,45 @@ export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Dis
   ) {
     this.disposables.push(
       vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, this),
+      vscode.window.registerCustomEditorProvider(EDITOR_VIEW_TYPE, this, {
+        webviewOptions: { retainContextWhenHidden: true },
+        supportsMultipleEditorsPerDocument: true,
+      }),
       vscode.workspace.onDidChangeTextDocument((e) => {
-        const p = this.previews.get(e.document.uri.toString());
-        if (p && e.contentChanges.length > 0 && updateOn() === 'change') {
-          p.schedule(delay());
+        if (e.contentChanges.length > 0 && updateOn() === 'change') {
+          this.each(e.document.uri, (p) => p.schedule(delay()));
         }
       }),
       vscode.window.onDidChangeTextEditorSelection((e) => {
-        this.previews.get(e.textEditor.document.uri.toString())?.highlight(e.selections[0]?.active.line + 1);
+        this.each(e.textEditor.document.uri, (p) => p.highlight(e.selections[0]?.active.line + 1));
       }),
-      vscode.workspace.onDidSaveTextDocument((d) => {
-        const p = this.previews.get(d.uri.toString());
-        if (p) {
-          void p.refresh();
-        }
-      }),
+      vscode.workspace.onDidSaveTextDocument((d) => this.each(d.uri, (p) => void p.refresh())),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('kaku')) {
-          for (const p of this.previews.values()) {
-            void p.render();
+          for (const list of this.previews.values()) {
+            for (const p of list) {
+              p.problems();
+              void p.render();
+            }
           }
         }
       }),
+      vscode.languages.onDidChangeDiagnostics((e) => {
+        for (const uri of e.uris) {
+          this.each(uri, (p) => p.problems());
+        }
+      }),
     );
+  }
+
+  private list(uri: vscode.Uri): Preview[] {
+    return this.previews.get(uri.toString()) ?? [];
+  }
+
+  private each(uri: vscode.Uri, f: (p: Preview) => void): void {
+    for (const p of this.list(uri)) {
+      f(p);
+    }
   }
 
   /** Called when a preview's theme changes (the linter follows it). */
@@ -355,19 +475,34 @@ export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Dis
 
   /** Do what a click on a layer of line `line` in the preview of `uri` does. */
   async reveal(uri: vscode.Uri, line: number, focus: boolean): Promise<void> {
-    await this.previews.get(uri.toString())?.reveal(line, focus);
+    await this.list(uri)[0]?.reveal(line, focus);
   }
 
   /** The themes the preview of `doc` applies, for the linter to use too. */
   themesFor(doc: vscode.TextDocument): string[] {
-    return this.previews.get(doc.uri.toString())?.themes() ?? [];
+    return this.list(doc.uri)[0]?.themes() ?? [];
   }
 
+  /**
+   * Show the preview of `uri` in `column`. Beside the code, one already in
+   * another group (the drawing's preview editor, say) is brought forward
+   * where it is.
+   */
   show(uri: vscode.Uri, column: vscode.ViewColumn): void {
-    const existing = this.previews.get(uri.toString());
-    if (existing) {
-      existing.panel.reveal(column, true);
-      return;
+    const list = this.list(uri);
+    if (column === vscode.ViewColumn.Beside) {
+      const here = vscode.window.activeTextEditor?.viewColumn;
+      const other = list.find((p) => p.panel.viewColumn !== here);
+      if (other) {
+        other.panel.reveal(other.panel.viewColumn, true);
+        return;
+      }
+    } else {
+      const panel = list.find((p) => !p.isEditor)?.panel;
+      if (panel) {
+        panel.reveal(column, true);
+        return;
+      }
     }
     const panel = vscode.window.createWebviewPanel(
       VIEW_TYPE,
@@ -387,20 +522,31 @@ export class PreviewManager implements vscode.WebviewPanelSerializer, vscode.Dis
     this.add(new Preview(this, panel, vscode.Uri.parse(saved.uri), saved));
   }
 
+  /** A drawing opened in its preview editor. */
+  resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
+    this.add(new Preview(this, panel, document.uri, undefined, true));
+  }
+
   private add(p: Preview): void {
-    this.previews.get(p.uri.toString())?.panel.dispose();
-    this.previews.set(p.uri.toString(), p);
+    const key = p.uri.toString();
+    this.previews.set(key, [...this.list(p.uri), p]);
   }
 
   forget(p: Preview): void {
-    if (this.previews.get(p.uri.toString()) === p) {
-      this.previews.delete(p.uri.toString());
+    const key = p.uri.toString();
+    const rest = this.list(p.uri).filter((q) => q !== p);
+    if (rest.length > 0) {
+      this.previews.set(key, rest);
+    } else {
+      this.previews.delete(key);
     }
   }
 
   dispose(): void {
-    for (const p of [...this.previews.values()]) {
-      p.panel.dispose();
+    for (const list of [...this.previews.values()]) {
+      for (const p of list) {
+        p.panel.dispose();
+      }
     }
     for (const d of this.disposables) {
       d.dispose();

@@ -2,7 +2,7 @@
   "name": "kaku",
   "displayName": "Kaku",
   "description": "Syntax highlighting, live preview and lint for .kaku drawings",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "loalf",
   "license": "MIT",
   "repository": {
@@ -26,9 +26,22 @@
   ],
   "main": "./out/src/extension.js",
   "activationEvents": [
-    "onWebviewPanel:kaku.preview"
+    "onWebviewPanel:kaku.preview",
+    "onCustomEditor:kaku.previewEditor"
   ],
   "contributes": {
+    "customEditors": [
+      {
+        "viewType": "kaku.previewEditor",
+        "displayName": "Kaku Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.kaku"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
     "languages": [
       {
         "id": "kaku",

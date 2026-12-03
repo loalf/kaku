@@ -173,6 +173,48 @@ export function parseThemes(text: string): string[] {
   return names;
 }
 
+/**
+ * The theme kaku applies when none is chosen: the first one marked
+ * `active`, or else the first one.
+ */
+export function activeTheme(text: string): string | undefined {
+  let first: string | undefined;
+  for (const m of text.matchAll(/^theme\s+(?:"((?:[^"\\]|\\.)*)"|(\S+))(.*)$/gm)) {
+    const name = m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : m[2];
+    first ??= name;
+    if (/(^|\s)active(\s|#|$)/.test(m[3])) {
+      return name;
+    }
+  }
+  return first;
+}
+
+/** Where a compile error is, as the preview's error strip shows it. */
+export interface ErrorPlace {
+  /** The file's name, without its folder. */
+  file: string;
+  /** 1-based. */
+  line: number;
+  /** The first error's message. */
+  message: string;
+  /** How many errors there are in all. */
+  count: number;
+}
+
+/**
+ * The first `FILE:LINE: error: MESSAGE` in kaku's error text, and how many
+ * there are; undefined when the error has no place (kaku missing, say).
+ */
+export function errorPlace(text: string): ErrorPlace | undefined {
+  let first: ErrorPlace | undefined;
+  let count = 0;
+  for (const m of text.matchAll(/^(.+?):(\d+)(?::\d+)?: error: (.*)$/gm)) {
+    count++;
+    first ??= { file: m[1].split(/[\\/]/).pop() ?? m[1], line: Number(m[2]), message: m[3], count: 0 };
+  }
+  return first && { ...first, count };
+}
+
 export const TOO_OLD =
   'This kaku is too old for the extension: it needs one that reads standard input ' +
   'and writes layer maps (newer than 0.1.1). Update it with `brew upgrade kaku`, ' +

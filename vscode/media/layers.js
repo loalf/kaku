@@ -28,6 +28,18 @@
     return map.layers.filter((l) => l.line === line);
   }
 
+  /**
+   * A layer's path as the hover tag shows it: its last three names,
+   * `Hero / Copy / Headline`, with `… / ` in front when there are more.
+   */
+  function shortPath(path, keep) {
+    keep = keep || 3;
+    const parts = path.split('/');
+    const tail = parts.slice(-keep).join(' / ');
+    return parts.length > keep ? `… / ${tail}` : tail;
+  }
+
   exports.layerAt = layerAt;
+  exports.shortPath = shortPath;
   exports.layersOnLine = layersOnLine;
 })(typeof module !== 'undefined' ? module.exports : (globalThis.kakuLayers = {}));

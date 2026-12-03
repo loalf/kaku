@@ -6,17 +6,35 @@ drawings in VS Code. You get:
 - **Syntax highlighting.** Keywords, layer names, options, colours,
   `{token}` references, gradients, strings and comments are highlighted, and
   folding follows indentation.
-- **Live preview.** Run *Kaku: Open Preview to the Side* (<kbd>⌘K V</kbd>,
-  or the preview button in the editor title bar). The drawing re-renders as
-  you type, even before you save. You can pick a page or board, switch
-  themes when the drawing defines `theme`s, zoom (Fit, 1:1, or ⌘/Ctrl +
-  wheel), and show a checkerboard behind transparent areas. When the
-  drawing has an error, the last good image stays on screen, dimmed, with
-  the error below it.
+- **Live preview.** A `.kaku` file opens as its preview. The `<>` button
+  in the preview's toolbar opens the code beside it, and so does clicking a
+  layer. To open a file as code, use *Reopen Editor With… › Text Editor*;
+  to make that the default, set `workbench.editorAssociations` to
+  `{"*.kaku": "default"}`. From the code, *Kaku: Open Preview to the Side*
+  (<kbd>⌘K V</kbd>, or the preview button in the editor title bar) brings
+  the preview back. The drawing re-renders as
+  you type, even before you save. The toolbar has a page / board picker,
+  the drawing's themes (as buttons when there are two or three, otherwise
+  a menu), a problems badge that opens the Problems panel, a checkerboard
+  for transparent areas and a button back to the source. The status bar
+  shows the render time, the drawing's size and the canvas position under
+  the pointer.
+- **Canvas.** The preview is a canvas you move around like a design
+  tool's: pinch or ⌘/Ctrl + scroll zooms around the pointer, scrolling (two
+  fingers, or Shift + wheel for sideways) pans, and so does dragging with
+  <kbd>Space</kbd> held, with the middle button, or from the empty canvas
+  around the drawing. The zoom bar in the corner has *Fit*
+  (<kbd>Shift+1</kbd>) and *1:1* (<kbd>Shift+0</kbd>), and once the
+  drawing no longer fits, a minimap shows where the view is: click or drag
+  in it to move. The view stays put while the drawing re-renders.
 - **Click to source.** Hover over the preview to see which layer is under
-  the pointer. Click to select its line in the editor, or double-click to
-  jump there and start typing. The other way round, the layers of the line
-  the cursor is on are outlined in the preview.
+  the pointer: it is outlined and tagged with its path and line. Click to
+  select its line in the editor, or double-click to jump there and start
+  typing. The other way round, the layers of the line the cursor is on are
+  outlined in amber with their size.
+- **Errors.** When the drawing doesn't compile, a strip under the toolbar
+  gives the file, line and message with a button to go there, and the last
+  good image stays on screen, marked as stale.
 - **Lint as you type.** Compile errors and `kaku lint` findings (clipped
   or hidden shapes, overflowing text, low contrast, uneven spacing and so
   on) appear as problems on their lines.

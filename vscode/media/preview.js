@@ -1,246 +1,735 @@
-// The preview webview: shows the PNG kaku rendered and the controls around it.
+// The preview webview: the PNG kaku rendered on a canvas that pans and
+// zooms, and the controls around it (design/preview-redesign.kaku).
 (function () {
   const vscode = acquireVsCodeApi();
-  /** @type {{uri?: string, target?: string, theme?: string, zoom?: 'fit' | number, checker?: boolean}} */
+  /** @type {{uri?: string, target?: string, theme?: string, zoom?: 'fit' | number, pan?: {x: number, y: number}, checker?: boolean}} */
   let state = vscode.getState() || {};
+  const V = kakuViewport;
+  const L = kakuLayers;
+  /** 'fit' follows the stage's size; a number is a zoom the user chose. */
   let zoom = state.zoom ?? 'fit';
+  /** CSS pixels per canvas unit, and where the drawing's corner is in the stage. */
+  let view = { factor: typeof zoom === 'number' ? zoom : 1, x: state.pan?.x ?? 0, y: state.pan?.y ?? 0 };
   /** Image pixels per canvas unit. */
   let scale = 1;
+  /** Room left around the drawing when it is fitted, in CSS pixels. */
+  const FIT_MARGIN = 16;
+  /** The largest the minimap's picture gets, in CSS pixels. */
+  const MINI_W = 124;
+  const MINI_H = 76;
+  /** The smallest stage that has room for a minimap beside the zoom bar. */
+  const MINI_STAGE_W = 360;
+  const MINI_STAGE_H = 220;
+  /** Canvas units the pointer may miss a layer by, in CSS pixels. */
+  const SLOP_PX = 3;
+  /** Size tags drawn at most, for a line that makes many layers. */
+  const MAX_SIZE_TAGS = 24;
+  const HINT = 'Space + drag to pan';
+  /** The layer under the pointer, kept in place while zooming. */
+  let hovered;
+  /** Space is held: dragging pans instead of pointing at layers. */
+  let spaceDown = false;
+  /** The drag that is panning the canvas, or moving the minimap's box. */
+  let drag;
+  /** A drag just ended: the click that follows it isn't a click on a layer. */
+  let justPanned = false;
   /** Where each layer is (`kaku --layers`), when kaku sent it. */
   let map;
   /** The editor's cursor line, whose layers are outlined. */
   let cursorLine;
-  /** Canvas units the pointer may miss a layer by, in CSS pixels. */
-  const SLOP_PX = 3;
+  /** The page and board lists, and the drawing's themes. */
+  let targets = [];
+  let themes = [];
+  let activeTheme;
+  /** How long the last render took, and when the last good one came. */
+  let renderMs;
+  let renderedAt;
+  let staleTimer;
+
+  const ICONS = {
+    board: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 6.5h11"/>',
+    chevron: '<path d="M4.5 6.5 8 10l3.5-3.5"/>',
+    checker:
+      '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M2.5 2.5h5.5v5.5H2.5zM8 8h5.5v5.5H8z" fill="currentColor" stroke="none"/>',
+    code: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',
+    minus: '<path d="M3.5 8h9"/>',
+    plus: '<path d="M3.5 8h9M8 3.5v9"/>',
+    check: '<path d="M3 8.5 6.5 12 13 4.5" stroke-width="1.5"/>',
+    warn: '<path d="M8 2.5 14 13H2z"/><path d="M8 6.5v2.7"/><circle cx="8" cy="11.2" r=".8" fill="currentColor" stroke="none"/>',
+    info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.8"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/>',
+    error:
+      '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8"/><circle cx="8" cy="10.9" r=".8" fill="currentColor" stroke="none"/>',
+    spinner: '<circle cx="8" cy="8" r="5.5" opacity=".25"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/>',
+  };
+
+  /** An icon as SVG, drawn with the text colour. */
+  function icon(name) {
+    return `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  }
+  for (const el of document.querySelectorAll('[data-icon]')) {
+    el.innerHTML = icon(el.dataset.icon);
+  }
 
   const $ = (id) => document.getElementById(id);
+  const body = document.body;
   const stage = $('stage');
   const frame = $('frame');
   const image = $('image');
   const hover = $('hover');
+  const hoverTag = $('hover-tag');
   const marks = $('marks');
   const empty = $('empty');
-  const error = $('error');
   const status = $('status');
+  const dims = $('dims');
+  const pointer = $('pointer');
+  const hint = $('hint');
+  const zoomLevel = $('zoom-level');
   const targetSelect = $('target');
   const themeSelect = $('theme');
+  const minimap = $('minimap');
+  const miniCanvas = $('mini-canvas');
+  const miniView = $('mini-view');
 
   function save(patch) {
     state = { ...state, ...patch };
     vscode.setState(state);
   }
 
+  /**
+   * Take the extension's target and theme. Its messages are JSON, which
+   * drops a cleared (undefined) one, so a missing one means none.
+   */
+  function adopt(s) {
+    save({ ...s, target: s.target ?? undefined, theme: s.theme ?? undefined });
+  }
+
+  // ---- The view ----------------------------------------------------------
+
+  /** The drawing's size in canvas units: the map's, which is exact, or the image's. */
+  function size() {
+    if (map && map.width > 0 && map.height > 0) {
+      return { w: map.width, h: map.height };
+    }
+    return { w: image.naturalWidth / scale, h: image.naturalHeight / scale };
+  }
+
+  /** Lay the drawing out for the zoom: refit it when the zoom is 'fit'. */
   function layout() {
     if (!image.naturalWidth) {
       return;
     }
-    const w = image.naturalWidth / scale;
-    const h = image.naturalHeight / scale;
-    let factor;
+    const { w, h } = size();
     if (zoom === 'fit') {
-      const style = getComputedStyle(stage);
-      const availW = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const availH = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-      factor = Math.min(1, availW / w, availH / h);
+      view = V.fit(w, h, stage.clientWidth, stage.clientHeight, FIT_MARGIN);
     } else {
-      factor = zoom;
+      view = { ...view, factor: zoom };
     }
-    image.style.width = `${Math.max(1, w * factor)}px`;
-    image.style.height = `${Math.max(1, h * factor)}px`;
-    stage.classList.toggle('fit', zoom === 'fit');
+    apply();
+  }
+
+  /** Show the drawing as `view` says, kept partly on screen. */
+  function apply() {
+    const { w, h } = size();
+    view = V.clampPan(view, w, h, stage.clientWidth, stage.clientHeight);
+    image.style.width = `${Math.max(1, w * view.factor)}px`;
+    image.style.height = `${Math.max(1, h * view.factor)}px`;
+    frame.style.transform = `translate(${Math.round(view.x)}px, ${Math.round(view.y)}px)`;
     $('zoom-fit').classList.toggle('active', zoom === 'fit');
     $('zoom-1').classList.toggle('active', zoom === 1);
+    zoomLevel.textContent = `${Math.round(view.factor * 100)}%`;
+    if (hovered) {
+      showHover(hovered);
+    }
     drawMarks();
+    drawMinimap();
   }
+
+  function saveView() {
+    save({ zoom, pan: { x: view.x, y: view.y } });
+  }
+
+  /** Zoom to `z`, keeping stage point (px, py), the centre by default, still. */
+  function zoomTo(z, px = stage.clientWidth / 2, py = stage.clientHeight / 2) {
+    if (!image.naturalWidth) {
+      return;
+    }
+    view = V.zoomAt(view, z, px, py);
+    zoom = view.factor;
+    apply();
+    saveView();
+  }
+
+  function fitToStage() {
+    zoom = 'fit';
+    layout();
+    saveView();
+  }
+
+  /** Move the canvas to `next`. A fitted view stops following the stage. */
+  function moveTo(next) {
+    if (!image.naturalWidth) {
+      return;
+    }
+    zoom = view.factor;
+    view = next;
+    apply();
+    saveView();
+  }
+
+  function panBy(dx, dy) {
+    moveTo({ ...view, x: view.x + dx, y: view.y + dy });
+  }
+
+  // ---- Layers --------------------------------------------------------------
 
   /** CSS pixels per canvas unit, as the image is shown now. */
   function cssPerUnit() {
     return (image.clientWidth / image.naturalWidth) * scale;
   }
 
-  /** Position `el` over layer `l`'s box. */
-  function place(el, l) {
+  /** Layer `l`'s box in the frame's CSS pixels. */
+  function boxOf(l) {
     const k = cssPerUnit();
-    el.style.left = `${(l.x - map.x) * k}px`;
-    el.style.top = `${(l.y - map.y) * k}px`;
-    el.style.width = `${Math.max(l.width * k, 1)}px`;
-    el.style.height = `${Math.max(l.height * k, 1)}px`;
+    return {
+      x: (l.x - map.x) * k,
+      y: (l.y - map.y) * k,
+      w: Math.max(l.width * k, 1),
+      h: Math.max(l.height * k, 1),
+    };
   }
 
-  /** Outline the layers of the editor's cursor line. */
+  function place(el, b) {
+    el.style.left = `${b.x}px`;
+    el.style.top = `${b.y}px`;
+    el.style.width = `${b.w}px`;
+    el.style.height = `${b.h}px`;
+  }
+
+  /** Outline the layers of the editor's cursor line, with their sizes. */
   function drawMarks() {
     marks.replaceChildren();
     if (!map || !image.naturalWidth || cursorLine === undefined) {
       return;
     }
-    for (const l of kakuLayers.layersOnLine(map, cursorLine)) {
-      const el = document.createElement('div');
-      el.className = 'outline selected';
-      place(el, l);
-      marks.append(el);
-    }
+    const layers = L.layersOnLine(map, cursorLine);
+    layers.forEach((l, i) => {
+      const b = boxOf(l);
+      const outline = document.createElement('div');
+      outline.className = 'outline selected';
+      place(outline, b);
+      marks.append(outline);
+      if (i < MAX_SIZE_TAGS) {
+        const tag = document.createElement('div');
+        tag.className = 'tag size-tag';
+        tag.textContent = `${round(l.width)} × ${round(l.height)}`;
+        tag.style.left = `${b.x + b.w / 2}px`;
+        tag.style.top = `${b.y + b.h + 4}px`;
+        marks.append(tag);
+      }
+    });
   }
 
-  /** The layer under a mouse event, if any. */
-  function layerUnder(e) {
+  /** Canvas sizes as people type them: whole numbers, or one decimal. */
+  function round(n) {
+    return Math.round(n * 10) / 10;
+  }
+
+  /** The canvas point under a mouse event, when kaku sent a layer map. */
+  function canvasPoint(e) {
     if (!map || !image.naturalWidth) {
       return undefined;
     }
     const r = image.getBoundingClientRect();
     const k = cssPerUnit();
-    const cx = map.x + (e.clientX - r.left) / k;
-    const cy = map.y + (e.clientY - r.top) / k;
-    return kakuLayers.layerAt(map, cx, cy, SLOP_PX / k);
+    return { x: map.x + (e.clientX - r.left) / k, y: map.y + (e.clientY - r.top) / k, k };
   }
 
+  /** The layer under a mouse event, if any. */
+  function layerUnder(e) {
+    const p = canvasPoint(e);
+    return p && L.layerAt(map, p.x, p.y, SLOP_PX / p.k);
+  }
+
+  /** Outline the layer under the pointer and tag it with its path and line. */
   function showHover(l) {
+    hovered = l;
     if (!l) {
       hover.hidden = true;
+      hoverTag.hidden = true;
       frame.classList.remove('pointing');
-      frame.removeAttribute('title');
+      hint.textContent = HINT;
       return;
     }
-    place(hover, l);
+    const b = boxOf(l);
+    place(hover, b);
     hover.hidden = false;
+    $('tag-path').textContent = L.shortPath(l.path);
+    $('tag-line').textContent = String(l.line);
+    hoverTag.hidden = false;
+    hoverTag.style.left = `${b.x}px`;
+    // Above the layer, or inside its top when that is off the stage.
+    const above = view.y + b.y - 22;
+    hoverTag.style.top = `${above >= 0 ? b.y - 22 : b.y + 2}px`;
+    hoverTag.title = l.path;
     frame.classList.add('pointing');
-    frame.title = `${l.path} (line ${l.line})\nClick to show it in the source; double-click to edit it`;
+    hint.textContent = `Click: line ${l.line} · double-click: edit`;
   }
 
-  function currentFactor() {
-    if (zoom !== 'fit' || !image.naturalWidth) {
-      return zoom === 'fit' ? 1 : zoom;
+  // ---- Minimap -----------------------------------------------------------
+
+  /** Draw the drawing in small into the minimap, once per image. */
+  function paintMinimap() {
+    const { w, h } = size();
+    const m = V.minimap(view, w, h, 1, 1, MINI_W, MINI_H);
+    const dpr = window.devicePixelRatio || 1;
+    miniCanvas.width = Math.max(1, Math.round(m.width * dpr));
+    miniCanvas.height = Math.max(1, Math.round(m.height * dpr));
+    miniCanvas.style.width = `${m.width}px`;
+    miniCanvas.style.height = `${m.height}px`;
+    const ctx = miniCanvas.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, miniCanvas.width, miniCanvas.height);
     }
-    return image.getBoundingClientRect().width / (image.naturalWidth / scale);
   }
 
-  function setZoom(z) {
-    zoom = z === 'fit' ? 'fit' : Math.min(16, Math.max(0.05, z));
-    save({ zoom });
-    layout();
+  /** Show the minimap when the drawing doesn't all fit, with the view on it. */
+  function drawMinimap() {
+    const { w, h } = size();
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    const room = sw >= MINI_STAGE_W && sh >= MINI_STAGE_H;
+    minimap.hidden = !image.naturalWidth || !room || V.fits(view, w, h, sw, sh);
+    if (minimap.hidden) {
+      return;
+    }
+    const box = V.minimap(view, w, h, sw, sh, MINI_W, MINI_H).box;
+    // The picture sits inside 8 px of padding and a 1 px border.
+    miniView.style.left = `${8 + box.x}px`;
+    miniView.style.top = `${8 + box.y}px`;
+    miniView.style.width = `${Math.max(box.w, 4)}px`;
+    miniView.style.height = `${Math.max(box.h, 4)}px`;
+  }
+
+  /** Centre the view on the minimap point under a pointer event. */
+  function centreFromMinimap(e) {
+    const { w, h } = size();
+    const m = V.minimap(view, w, h, 1, 1, MINI_W, MINI_H);
+    const r = miniCanvas.getBoundingClientRect();
+    const cx = Math.min(w, Math.max(0, (e.clientX - r.left) / m.scale));
+    const cy = Math.min(h, Math.max(0, (e.clientY - r.top) / m.scale));
+    moveTo(V.centreOn(view, cx, cy, stage.clientWidth, stage.clientHeight));
+  }
+
+  minimap.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    drag = { minimap: true, moved: true };
+    minimap.setPointerCapture(e.pointerId);
+    centreFromMinimap(e);
+  });
+  minimap.addEventListener('pointermove', (e) => {
+    if (drag?.minimap) {
+      centreFromMinimap(e);
+    }
+  });
+  minimap.addEventListener('pointerup', () => endDrag());
+  minimap.addEventListener('pointercancel', () => endDrag());
+
+  // ---- Toolbar -------------------------------------------------------------
+
+  /** The breadcrumb: the page, and the board when one is chosen. */
+  function drawCrumb() {
+    const t = targets.find((x) => x.id === state.target);
+    const firstPage = targets.find((x) => x.kind === 'page');
+    const page = t ? (t.kind === 'page' ? t.name : t.page) : firstPage?.name;
+    const board = t && t.kind === 'board' ? t.name : undefined;
+    const crumbPage = $('crumb-page');
+    crumbPage.textContent = page ?? 'First page';
+    crumbPage.classList.toggle('alone', !board);
+    $('crumb-slash').hidden = !board;
+    $('crumb-board').hidden = !board;
+    $('crumb-board').textContent = board ?? '';
+  }
+
+  /** The theme the drawing is shown in. */
+  function currentTheme() {
+    return state.theme || activeTheme;
+  }
+
+  /**
+   * Two or three themes of one group (`Mode/Light`, `Mode/Dark`) are
+   * segments; one theme needs no control; others get a menu.
+   */
+  function drawThemes() {
+    const segments = $('segments');
+    const groups = new Set(themes.map((t) => (t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : '')));
+    const asSegments = themes.length >= 2 && themes.length <= 3 && groups.size === 1;
+    segments.hidden = !asSegments;
+    $('theme-picker').hidden = asSegments || themes.length < 2;
+    segments.replaceChildren();
+    if (asSegments) {
+      for (const t of themes) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(t === currentTheme()));
+        b.textContent = t.slice(t.lastIndexOf('/') + 1);
+        b.title = `Show the drawing in ${t}`;
+        b.addEventListener('click', () => {
+          if (t !== currentTheme()) {
+            save({ theme: t });
+            drawThemes();
+            vscode.postMessage({ type: 'theme', name: t });
+          }
+        });
+        segments.append(b);
+      }
+    } else {
+      fill(
+        themeSelect,
+        themes.map((t) => ({ label: t, value: t })),
+        state.theme,
+        activeTheme ? `${activeTheme} (active)` : 'Active theme',
+      );
+      $('theme-label').textContent = state.theme || activeTheme || 'Active theme';
+    }
   }
 
   function fill(select, items, selected, first) {
     select.replaceChildren();
     select.append(new Option(first, ''));
     for (const item of items) {
-      const option = new Option(item.label, item.value);
-      option.disabled = !!item.disabled;
-      select.append(option);
+      select.append(new Option(item.label, item.value));
     }
     select.value = selected || '';
   }
+
+  function plural(n, one) {
+    return `${n} ${one}${n === 1 ? '' : 's'}`;
+  }
+
+  /** The problems badge: the worst kind there is, and how many. */
+  function drawProblems(m) {
+    const badge = $('problems');
+    badge.hidden = !m.enabled;
+    if (!m.enabled) {
+      return;
+    }
+    const [kind, text] =
+      m.errors > 0
+        ? ['error', plural(m.errors, 'error')]
+        : m.warnings > 0
+          ? ['warn', plural(m.warnings, 'warning')]
+          : m.hints > 0
+            ? ['info', plural(m.hints, 'hint')]
+            : ['check', 'No problems'];
+    const iconEl = $('problems-icon');
+    iconEl.innerHTML = icon(kind);
+    iconEl.className = `ico ${{ error: 'danger', warn: 'warn', info: 'info', check: 'ok' }[kind]}`;
+    $('problems-text').textContent = text;
+    badge.classList.toggle('errors', m.errors > 0);
+    const all = [plural(m.errors, 'error'), plural(m.warnings, 'warning'), plural(m.hints, 'hint')].join(', ');
+    badge.title = `${all}. Click to show the Problems panel`;
+  }
+
+  // ---- Status --------------------------------------------------------------
+
+  function setStatus(kind, text) {
+    $('state-icon').innerHTML = icon(kind);
+    status.textContent = text;
+  }
+
+  function drawDims() {
+    const { w, h } = size();
+    dims.textContent = image.naturalWidth ? `· ${Math.round(w)} × ${Math.round(h)}` : '';
+  }
+
+  /** How long ago the last good render came, for the stale pill. */
+  function ago() {
+    const s = Math.max(0, Math.round((Date.now() - renderedAt) / 1000));
+    return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+  }
+
+  function showStale(on) {
+    clearInterval(staleTimer);
+    $('stale').hidden = !on;
+    if (on) {
+      const tick = () => ($('stale-text').textContent = `Last good render, ${ago()}`);
+      tick();
+      staleTimer = setInterval(tick, 1000);
+    }
+  }
+
+  /** The canvas position under the pointer, in the drawing's units. */
+  function showPointer(e) {
+    const p = canvasPoint(e);
+    const { w, h } = size();
+    const inside = p && p.x >= map.x && p.y >= map.y && p.x <= map.x + w && p.y <= map.y + h;
+    pointer.textContent = inside ? `x ${Math.round(p.x)}  y ${Math.round(p.y)}` : '';
+  }
+
+  // ---- Messages from the extension ----------------------------------------
 
   window.addEventListener('message', (event) => {
     const m = event.data;
     switch (m.type) {
       case 'init':
       case 'state':
-        save(m.state);
+        adopt(m.state);
+        drawCrumb();
+        drawThemes();
         break;
       case 'busy':
-        document.body.classList.add('busy');
+        body.classList.add('busy');
+        if (!body.classList.contains('failed')) {
+          setStatus('spinner', 'Rendering…');
+        }
         break;
       case 'image':
         // The map knows the scale the image really has (a large drawing is
         // shrunk to the maximum size); the setting is the fallback.
         map = m.layers;
         scale = (map && map.scale) || m.scale || 1;
+        renderMs = m.ms;
         showHover(undefined);
         image.onload = () => {
           frame.hidden = false;
           empty.hidden = true;
+          $('zoombar').hidden = false;
+          renderedAt = Date.now();
+          paintMinimap();
           layout();
-          status.textContent = `${Math.round(image.naturalWidth / scale)}×${Math.round(
-            image.naturalHeight / scale,
-          )} · ${m.ms} ms`;
+          drawDims();
+          setStatus('check', `Rendered in ${renderMs} ms`);
         };
         image.src = `data:image/png;base64,${m.data}`;
-        error.hidden = true;
-        document.body.classList.remove('busy', 'stale');
+        $('error').hidden = true;
+        showStale(false);
+        body.classList.remove('busy', 'failed');
         break;
-      case 'error':
-        error.textContent = m.text;
-        error.hidden = false;
+      case 'error': {
+        const place = m.place;
+        $('error-where').textContent = place
+          ? `${place.file}:${place.line}${place.count > 1 ? ` · ${place.count - 1} more` : ''}`
+          : 'Could not render';
+        $('error-text').textContent = place ? place.message : m.text;
+        $('error-text').title = m.text;
+        const go = $('error-go');
+        go.hidden = !place;
+        go.textContent = place ? `Go to line ${place.line}` : 'Go to line';
+        go.onclick = place ? () => vscode.postMessage({ type: 'reveal', line: place.line, focus: true }) : null;
+        $('error').hidden = false;
         empty.textContent = 'Nothing rendered yet.';
-        document.body.classList.remove('busy');
-        document.body.classList.add('stale');
-        status.textContent = 'Not rendered';
+        body.classList.remove('busy');
+        body.classList.add('failed');
+        const shown = !!image.naturalWidth && !frame.hidden;
+        setStatus('error', shown ? 'Compile error, showing the last good render' : 'Compile error');
+        showStale(shown);
         break;
+      }
       case 'highlight':
         cursorLine = m.line;
         drawMarks();
         break;
+      case 'problems':
+        drawProblems(m);
+        break;
       case 'lists':
-        save(m.state);
+        adopt(m.state);
         if (m.targets) {
-          const items = [];
-          for (const t of m.targets) {
-            items.push(
-              t.kind === 'page'
-                ? { label: `Page: ${t.name}`, value: t.id }
-                : { label: ` ${t.name}`, value: t.id },
-            );
-          }
-          fill(targetSelect, items, state.target, 'First page');
+          targets = m.targets;
+          fill(
+            targetSelect,
+            targets.map((t) => ({ label: t.kind === 'page' ? `Page: ${t.name}` : ` ${t.name}`, value: t.id })),
+            state.target,
+            'First page',
+          );
         }
-        fill(
-          themeSelect,
-          m.themes.map((t) => ({ label: t, value: t })),
-          state.theme,
-          'Active theme',
-        );
-        themeSelect.hidden = m.themes.length === 0;
+        themes = m.themes;
+        activeTheme = m.active;
+        drawCrumb();
+        drawThemes();
         break;
     }
   });
 
+  // ---- Controls ------------------------------------------------------------
+
   targetSelect.addEventListener('change', () => {
+    // Another page or board: show it whole when it arrives.
+    zoom = 'fit';
+    save({ zoom, target: targetSelect.value || undefined });
+    drawCrumb();
     vscode.postMessage({ type: 'target', id: targetSelect.value });
+    // Done choosing: let go of the focus, so the picker isn't left ringed
+    // and keys go to the canvas again.
+    targetSelect.blur();
   });
   themeSelect.addEventListener('change', () => {
+    save({ theme: themeSelect.value || undefined });
+    drawThemes();
     vscode.postMessage({ type: 'theme', name: themeSelect.value });
+    themeSelect.blur();
   });
-  frame.addEventListener('mousemove', (e) => showHover(layerUnder(e)));
+  $('problems').addEventListener('click', () => vscode.postMessage({ type: 'showProblems' }));
+  $('zoom-in').addEventListener('click', () => zoomTo(view.factor * 1.25));
+  $('zoom-out').addEventListener('click', () => zoomTo(view.factor / 1.25));
+  $('zoom-fit').addEventListener('click', fitToStage);
+  $('zoom-1').addEventListener('click', () => zoomTo(1));
+  $('source').addEventListener('click', () => vscode.postMessage({ type: 'openSource' }));
+  function drawChecker() {
+    body.classList.toggle('checker', !!state.checker);
+    $('background').setAttribute('aria-pressed', String(!!state.checker));
+  }
+  $('background').addEventListener('click', () => {
+    save({ checker: !state.checker });
+    drawChecker();
+  });
+  drawChecker();
+  drawCrumb();
+  setStatus('spinner', 'Rendering…');
+
+  frame.addEventListener('mousemove', (e) => showHover(spaceDown || drag ? undefined : layerUnder(e)));
   frame.addEventListener('mouseleave', () => showHover(undefined));
   frame.addEventListener('click', (e) => {
-    const l = layerUnder(e);
+    const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
       vscode.postMessage({ type: 'reveal', line: l.line, focus: false });
     }
   });
   frame.addEventListener('dblclick', (e) => {
-    const l = layerUnder(e);
+    const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
       vscode.postMessage({ type: 'reveal', line: l.line, focus: true });
     }
   });
-  $('zoom-in').addEventListener('click', () => setZoom(currentFactor() * 1.25));
-  $('zoom-out').addEventListener('click', () => setZoom(currentFactor() / 1.25));
-  $('zoom-fit').addEventListener('click', () => setZoom('fit'));
-  $('zoom-1').addEventListener('click', () => setZoom(1));
-  $('source').addEventListener('click', () => vscode.postMessage({ type: 'openSource' }));
-  $('background').addEventListener('click', () => {
-    save({ checker: !state.checker });
-    document.body.classList.toggle('checker', !!state.checker);
-  });
-  document.body.classList.toggle('checker', !!state.checker);
+  stage.addEventListener('mousemove', showPointer);
+  stage.addEventListener('mouseleave', () => (pointer.textContent = ''));
 
-  // Pinch, or Ctrl/Cmd + wheel, zooms.
+  /** Stage coordinates of a mouse event. */
+  function stagePoint(e) {
+    const r = stage.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  // Pinch, or Ctrl/Cmd + wheel, zooms around the pointer; scrolling (two
+  // fingers on a trackpad, or the wheel, with Shift for sideways) pans.
   stage.addEventListener(
     'wheel',
     (e) => {
+      e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        setZoom(currentFactor() * Math.exp(-e.deltaY / 200));
+        const p = stagePoint(e);
+        zoomTo(view.factor * V.wheelZoom(e.deltaY), p.x, p.y);
+      } else {
+        const { dx, dy } = V.wheelDelta(e, stage.clientHeight);
+        panBy(-dx, -dy);
+      }
+      if (!spaceDown && !drag) {
+        // What is under the pointer now.
+        showHover(layerUnder(e));
+        showPointer(e);
       }
     },
     { passive: false },
   );
+
+  // Dragging pans: with Space held, with the middle button, or from the
+  // empty canvas around the drawing. A plain click on the drawing still
+  // shows the layer's source; the floating controls are buttons.
+  stage.addEventListener('pointerdown', (e) => {
+    const t = /** @type {Element} */ (e.target);
+    if (t.closest('.overlay')) {
+      return;
+    }
+    const background = !frame.contains(t);
+    if (e.button === 1 || (e.button === 0 && (spaceDown || background))) {
+      e.preventDefault();
+      drag = { x: e.clientX, y: e.clientY, moved: false };
+      stage.setPointerCapture(e.pointerId);
+      body.classList.add('panning');
+      showHover(undefined);
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || drag.minimap) {
+      return;
+    }
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (dx || dy) {
+      drag = { x: e.clientX, y: e.clientY, moved: true };
+      panBy(dx, dy);
+    }
+  });
+  function endDrag() {
+    if (!drag) {
+      return;
+    }
+    if (drag.moved) {
+      justPanned = true;
+      setTimeout(() => (justPanned = false), 0);
+    }
+    drag = undefined;
+    body.classList.remove('panning');
+  }
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  // The middle button mustn't paste or open anything.
+  stage.addEventListener('auxclick', (e) => e.preventDefault());
+
+  /** Keys typed into a control are the control's. */
+  function typing(e) {
+    const t = e.target;
+    return t instanceof HTMLSelectElement || t instanceof HTMLInputElement || (t instanceof HTMLElement && t.isContentEditable);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (typing(e)) {
+      return;
+    }
+    if (e.code === 'Space') {
+      // Not scrolling, and not pressing the button that has focus.
+      e.preventDefault();
+      if (!spaceDown) {
+        spaceDown = true;
+        body.classList.add('space');
+        showHover(undefined);
+      }
+    } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit1') {
+      e.preventDefault();
+      fitToStage();
+    } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Digit0') {
+      e.preventDefault();
+      zoomTo(1);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      spaceDown = false;
+      body.classList.remove('space');
+    }
+  });
+  window.addEventListener('blur', () => {
+    spaceDown = false;
+    body.classList.remove('space');
+    endDrag();
+  });
+
+  // A fitted drawing follows the stage's size; one the user zoomed or
+  // panned stays where it is, kept partly on screen.
   new ResizeObserver(() => {
     if (zoom === 'fit') {
       layout();
+    } else if (image.naturalWidth) {
+      apply();
     }
   }).observe(stage);
 
-  vscode.postMessage({ type: 'ready' });
+  // What was shown before a reload, for a preview editor to pick up again.
+  vscode.postMessage({ type: 'ready', saved: { target: state.target, theme: state.theme } });
 })();

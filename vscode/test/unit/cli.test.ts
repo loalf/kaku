@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { errorText, LayerMap, lintArgs, parseLayers, parseLint, parseList, parseThemes, renderArgs } from '../../src/cli';
-const { layerAt, layersOnLine } = require('../../../media/layers.js');
+import { activeTheme, errorPlace, errorText, LayerMap, lintArgs, parseLayers, parseLint, parseList, parseThemes, renderArgs } from '../../src/cli';
+const { layerAt, layersOnLine, shortPath } = require('../../../media/layers.js');
 
 test('render reads stdin and writes a capped PNG to stdout', () => {
   const args = renderArgs({
@@ -106,4 +106,23 @@ test('errorText explains a kaku without stdin support', () => {
 test('errorText drops font warnings', () => {
   const stderr = "warning: font 'Inter' not found\n/d/a.kaku:3: error: unknown keyword 'blob'\nerror: 1 error in /d/a.kaku\n";
   assert.equal(errorText(stderr), "/d/a.kaku:3: error: unknown keyword 'blob'\nerror: 1 error in /d/a.kaku");
+});
+
+test('activeTheme is the one marked active, or the first', () => {
+  assert.equal(activeTheme('theme Mode/Light sets=A\ntheme Mode/Dark sets=B\n'), 'Mode/Light');
+  assert.equal(activeTheme('theme Light sets=A\ntheme "Dark mode" sets=B active # night\n'), 'Dark mode');
+  assert.equal(activeTheme('theme Inactive sets=A\n'), 'Inactive', '"active" inside a word does not count');
+  assert.equal(activeTheme('board B 10x10\n'), undefined);
+});
+
+test('errorPlace finds the first error and counts them', () => {
+  const text = '/x/y/pot.kaku:2: error: unknown keyword \'rectt\'\n/x/y/pot.kaku:9: error: bad size\nerror: 2 errors in /x/y/pot.kaku';
+  assert.deepEqual(errorPlace(text), { file: 'pot.kaku', line: 2, message: "unknown keyword 'rectt'", count: 2 });
+  assert.equal(errorPlace('kaku was not found'), undefined);
+  assert.equal(errorPlace('C:\\d\\a.kaku:4:7: error: oops')?.file, 'a.kaku');
+});
+
+test('shortPath keeps the last three names of a layer path', () => {
+  assert.equal(shortPath('Hero/Headline'), 'Hero / Headline');
+  assert.equal(shortPath('Desktop/Hero/Copy/Headline'), '… / Hero / Copy / Headline');
 });

@@ -51,6 +51,34 @@ function nextRender(api: KakuApi, uri: vscode.Uri, what: string): Promise<Render
 
 const tests: [string, (api: KakuApi) => Promise<void>][] = [
   [
+    'a drawing opens as its preview, and a click there shows the code beside it',
+    async (api) => {
+      const uri = fixture('pot.kaku');
+      const rendered = nextRender(api, uri, 'the render of the preview editor');
+      await vscode.commands.executeCommand('vscode.open', uri);
+      const r = await rendered;
+      assert.ok(r.ok, r.error);
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      assert.ok(tab?.input instanceof vscode.TabInputCustom, 'a custom editor tab');
+      assert.equal(tab.input.viewType, 'kaku.previewEditor');
+      assert.equal(tab.input.uri.toString(), uri.toString());
+      // The preview is the editor: there is no code editor yet.
+      assert.equal(vscode.window.visibleTextEditors.length, 0);
+
+      // A click on a layer opens the code beside it, on the layer's line.
+      await api.previews.reveal(uri, 7, false);
+      const code = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString());
+      assert.ok(code, 'the code is shown');
+      assert.notEqual(code.viewColumn, tab.group.viewColumn, 'beside the preview');
+      assert.equal(code.selection.active.line, 6);
+      const stays = vscode.window.tabGroups.all.some((g) =>
+        g.tabs.some((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString() === uri.toString()),
+      );
+      assert.ok(stays, 'the preview stays open');
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    },
+  ],
+  [
     'lint findings become problems on their lines',
     async () => {
       const uri = fixture('contrast.kaku');
