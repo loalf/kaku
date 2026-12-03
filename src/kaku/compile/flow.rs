@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Body, Item, round2};
+use super::item::{Body, Item, round2};
 
 /// How a shape's width or height is decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
