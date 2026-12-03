@@ -44,14 +44,14 @@ drawings in VS Code. You get:
 ## Install
 
 Search for *Kaku* in the Extensions view, or install it from the
-[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=loalf.kaku):
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=loalf.kaku-lang):
 
 ```sh
-code --install-extension loalf.kaku
+code --install-extension loalf.kaku-lang
 ```
 
 VSCodium, Cursor and other editors find it on
-[Open VSX](https://open-vsx.org/extension/loalf/kaku). Each
+[Open VSX](https://open-vsx.org/extension/loalf/kaku-lang). Each
 [release](https://github.com/loalf/kaku/releases/latest) also has it as
 `kaku-vscode.vsix`, to install with *Extensions › … › Install from VSIX…*.
 
@@ -90,9 +90,9 @@ npm install
 npm run compile          # or: npm run watch
 npm run test:unit        # the CLI glue, without VS Code
 npm run test:integration # in a downloaded VS Code, against ../target/release/kaku
-npm run package          # kaku-<version>.vsix
+npm run package          # kaku-lang-<version>.vsix
 ```
 
 To try it out, open this folder in VS Code and press <kbd>F5</kbd>, or
-install the `.vsix` with `code --install-extension kaku-<version>.vsix`.
+install the `.vsix` with `code --install-extension kaku-lang-<version>.vsix`.
 `KAKU_PATH` sets the kaku executable that the integration tests use.

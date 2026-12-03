@@ -158,7 +158,7 @@ export async function run(): Promise<void> {
   await vscode.workspace
     .getConfiguration('kaku')
     .update('path', process.env.KAKU_PATH, vscode.ConfigurationTarget.Global);
-  const ext = vscode.extensions.getExtension<KakuApi>('loalf.kaku');
+  const ext = vscode.extensions.getExtension<KakuApi>('loalf.kaku-lang');
   assert.ok(ext, 'the extension is installed');
   const api = await ext.activate();
   let failed = 0;
