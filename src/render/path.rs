@@ -64,8 +64,11 @@ fn pt_eq(a: (f64, f64), b: (f64, f64)) -> bool {
     (a.0 - b.0).abs() < 0.01 && (a.1 - b.1).abs() < 0.01
 }
 
-/// Walk an SVG path string and return (start, end, explicitly_closed) per subpath.
-fn subpaths_endpoints(d: &str) -> Vec<((f64, f64), (f64, f64), bool)> {
+/// A subpath's start, end, and whether it was explicitly closed.
+type Subpath = ((f64, f64), (f64, f64), bool);
+
+/// Walk an SVG path string and return its subpaths' endpoints.
+fn subpaths_endpoints(d: &str) -> Vec<Subpath> {
     let tokens = tokenize(d);
     let mut out = Vec::new();
     let mut i = 0;

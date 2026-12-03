@@ -117,11 +117,13 @@ impl El {
         }
         let _ = write!(out, "</{}>", self.tag);
     }
+}
 
-    pub fn to_string(&self) -> String {
+impl std::fmt::Display for El {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut s = String::new();
         self.write(&mut s);
-        s
+        f.write_str(&s)
     }
 }
 

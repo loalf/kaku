@@ -256,7 +256,7 @@ impl Matrix {
             && self.f.abs() < EPS
     }
 
-    pub fn to_svg(&self) -> String {
+    pub fn to_svg(self) -> String {
         format!(
             "matrix({},{},{},{},{},{})",
             fmt_num(self.a),

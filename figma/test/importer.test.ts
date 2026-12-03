@@ -236,7 +236,7 @@ test('tokens become variables, with a mode per theme and aliases kept', async ()
 
 test('typography tokens become text styles linked to their variables', async () => {
   const { fake, result } = await run(designSystem)
-  assert.equal(result.textStyles, 7)
+  assert.equal(result.textStyles, 8)
   const body = fake.textStyles.find((t) => t.name === 'type/body')
   assert.ok(body)
   assert.equal(body.fontSize, 16)
