@@ -50,10 +50,9 @@ Search for *Kaku* in the Extensions view, or install it from the
 code --install-extension loalf.kaku-lang
 ```
 
-VSCodium, Cursor and other editors find it on
-[Open VSX](https://open-vsx.org/extension/loalf/kaku-lang). Each
-[release](https://github.com/loalf/kaku/releases/latest) also has it as
-`kaku-vscode.vsix`, to install with *Extensions › … › Install from VSIX…*.
+Each [release](https://github.com/loalf/kaku/releases/latest) also has it
+as `kaku-vscode.vsix`, to install with *Extensions › … › Install from
+VSIX…*.
 
 The extension runs the `kaku` command-line tool, so install that too, with
 Homebrew or from the same release
