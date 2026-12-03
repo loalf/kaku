@@ -1,0 +1,81 @@
+# A shop's product list on desktop (1440 wide) in Light and Dark, built with
+# layouts instead of coordinates, and shown two ways from one component:
+# ProductList has a Grid view (4 columns of tall cards) and a List view (one
+# column of row cards). Its variant lines say what changes; the products are
+# written once. No shape has an X,Y except the badge, which sits on top of
+# the photo (absolute).
+#
+#   kaku check product-list.kaku -e products.png --strict
+#   kaku check product-list.kaku --theme Dark -e products-dark.png --strict
+#   kaku check product-list.kaku -n Components -e components.png
+#
+# Grid: content 1200 wide in 120 px margins; 4 columns of 1fr with 24 px
+# gutters (each (1200 - 3*24) / 4 = 282). Spacing scale 4/8/16/24/48.
+file "Product list"
+
+tokens Core
+  spacing space xs=4 sm=8 md=16 lg=24 xl=48
+  radius radius card=16 photo=12 pill=999
+  font-family font.family ui=Inter
+  typography type.title font={font.family.ui} size=32 weight=700 lh=1.25
+  typography type.name font={font.family.ui} size=16 weight=600 lh=1.4
+  typography type.body font={font.family.ui} size=14 weight=400 lh=1.45
+  typography type.badge font={font.family.ui} size=12 weight=700 lh=1.3
+  color color.brand base=#C2410C on=#FFFFFF
+tokens Light
+  color color bg=#FAFAF9 surface=#FFFFFF photo=#EFE7DC line=#E7E5E4
+  color color.fg default=#1C1917 muted=#57534E
+tokens Dark
+  color color bg=#0C0A09 surface=#1C1917 photo=#3A2F26 line=#3A3532
+  color color.fg default=#FAFAF9 muted=#B5AFA9
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style title typo={type.title} {color.fg.default}
+style name typo={type.name} {color.fg.default}
+style body typo={type.body} {color.fg.muted}
+style badge typo={type.badge} {color.brand.on} upper
+
+page Shop
+board Products w=1440 h=hug {color.bg} layout=column gap={space.xl} padding={space.xl},120
+  use PageHeader w=fill
+  use ProductList w=fill
+
+board ProductsAsList w=1440 h=hug {color.bg} layout=column gap={space.xl} padding={space.xl},120
+  use PageHeader w=fill
+  use ProductList w=fill
+
+page Components
+component PageHeader w=1200 h=hug none layout=row justify-content=space-between align-items=center
+  board Heading w=hug h=hug none layout=column gap={space.xs}
+    text Title "New arrivals" style=title
+    text Lede "Fresh pairs for the season, made to last." style=body
+  text Count "8 products" style=body
+
+# The products, once. The List view turns the grid into a column and every
+# Card (they share the name) into its Row shape.
+component ProductList w=1200 h=hug none layout=grid cols=4 gap={space.lg}
+  variant View=Grid
+  variant View=List layout=column gap={space.md} Card.Shape=Row
+  use ProductCard name=Card w=fill
+  use ProductCard name=Card w=fill Name="Trail X" Price="€119" Badge/Label="Back"
+  use ProductCard name=Card w=fill Name="City Low in recycled canvas" Price="€75"
+  use ProductCard name=Card w=fill Name="Court Classic" Price="€95" hide=Badge
+  use ProductCard name=Card w=fill Name="Runner 2 Wide" Price="€89" hide=Badge
+  use ProductCard name=Card w=fill Name="Hiker Mid, waterproof" Price="€139"
+  use ProductCard name=Card w=fill Name="Slip-on" Price="€59" hide=Badge
+  use ProductCard name=Card w=fill Name="Track Spike" Price="€129" hide=Badge
+
+# A Tall card hugs its height: a two-line name makes that card taller, and
+# the grid row grows with it. A Row card puts the photo, name and price side
+# by side.
+component ProductCard w=282 h=hug {color.surface} r={radius.card} stroke={color.line} layout=column gap={space.sm} padding={space.md}
+  variant Shape=Tall
+  variant Shape=Row w=640 layout=row align-items=center gap={space.lg} Photo.w=96 Photo.h=96
+  rect Photo w=fill h=220 {color.photo} r={radius.photo}
+  text Name "Runner 2" style=name w=fill
+  text Price "€89" style=body
+  use Badge 28,28 absolute
+
+component Badge w=hug h=hug {color.brand.base} r={radius.pill} layout=row padding={space.xs},10
+  text Label "New" style=badge

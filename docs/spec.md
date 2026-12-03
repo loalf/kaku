@@ -138,6 +138,7 @@ bare word, the **keyword**:
 | `file`, `page`, `palette`, `style`, `tokens`, `theme` | document statements (section 6) | MUST be 0 |
 | `component` | shape (component definition) | MUST be 0 |
 | `board`, `group`, `rect`, `ellipse`, `circle`, `path`, `line`, `poly`, `text`, `image`, `use` | shapes (section 7) | any |
+| `variant` | a variant of the component it is in (section 10.4) | MUST be greater than 0 |
 
 Any other keyword is an error. The lines inside a `tokens` block are the
 exception: there the keyword is a token type (section 11.2).
@@ -164,6 +165,11 @@ Two spaces per level is RECOMMENDED.
 
 `page` and `tokens` close every open shape. The other document statements
 (`file`, `palette`, `style`, `theme`) do not change the stack.
+
+A `variant` line is not a shape. It first closes the open shapes as in
+step 1; the open shape left on top of the stack MUST then be a `component`,
+and the line belongs to that component. Nothing may be indented under a
+`variant` line.
 
 Children are painted in order: later siblings paint on top of earlier ones.
 
@@ -309,8 +315,8 @@ anywhere after the name.
 
 | Shape | Points | Sizes | Numbers | Strings | Meaning |
 |---|---|---|---|---|---|
-| `board NAME WxH [X,Y] [fill]` | 0–1 | 1 | 0 | 0 | A frame (artboard) |
-| `component NAME WxH [X,Y] [fill]` | 0–1 | 1 | 0 | 0 | A component's main (section 10) |
+| `board NAME WxH [X,Y] [fill]` | 0–1 | 0–1 | 0 | 0 | A frame (artboard) |
+| `component NAME WxH [X,Y] [fill]` | 0–1 | 0–1 | 0 | 0 | A component's main (section 10) |
 | `group NAME` | 0 | 0 | 0 | 0 | Groups its children |
 | `rect NAME X,Y WxH [fill]` | 1 | 1 | 0 | 0 | Rectangle with its top-left at X,Y |
 | `ellipse NAME X,Y WxH [fill]` | 1 | 1 | 0 | 0 | Ellipse inscribed in that box |
@@ -319,8 +325,18 @@ anywhere after the name.
 | `line NAME X1,Y1 X2,Y2` | 2 | 0 | 0 | 0 | Straight open path |
 | `path NAME "d" [fill]` | 0 | 0 | 0 | 1 | SVG path data (section 7.4) |
 | `text NAME X,Y [WxH] "content" [colour]` | 1 | 0–1 | 0 | 1 | Text (section 7.5) |
-| `image NAME X,Y WxH "file"` | 1 | 1 | 0 | 1 | Bitmap (section 7.6) |
+| `image NAME X,Y WxH "file"` | 1 | 0–1 | 0 | 1 | Bitmap (section 7.6) |
 | `use COMPONENT X,Y [overrides]` | 1 | 0 | 0 | 0 | A component copy (section 10.2) |
+
+Two exceptions to the counts:
+
+- **Sizes from options.** `board`, `component`, `rect`, `ellipse` and
+  `image` MAY leave out `WxH` and give both `w=` and `h=` instead. If both
+  are present, `w=` and `h=` replace the matching part of `WxH`
+  (section 7.7). A shape with neither `WxH` nor both options is an error.
+- **Shapes in a layout.** In a board with `layout=` (section 7.7), `board`,
+  `component`, `rect`, `ellipse`, `text`, `image` and `use` have **no**
+  point, unless they are `absolute`.
 
 Any other count is an error. The remaining positional arguments are bare
 words: each is either a **flag** of the shape (section 8.4) or a **colour**.
@@ -358,6 +374,9 @@ Boards MAY be nested. Placement:
   of the previous ones on the same page: the first at 0,0, each next one at
   y = 0 and x = the largest right edge so far plus 100.
 - A nested board without a position is placed at its parent's origin.
+- A board in a layout is placed by the layout (section 7.7).
+
+`layout=` makes a board place its children (section 7.7).
 
 ### 7.4 Paths
 
@@ -383,8 +402,9 @@ weight 700. There is no way to write a literal `**`.
 
 | Given | Sizing | Box |
 |---|---|---|
-| nothing | auto width | fits the text; paragraphs don't wrap |
+| nothing, or `w=hug` | auto width | fits the text; paragraphs don't wrap |
 | `w=N` | auto height | N wide; text wraps, the height fits it |
+| `w=fill` | auto height | as wide as its layout makes it (section 7.7); text wraps, the height fits it |
 | `WxH` | fixed | as given; text wraps, and may overflow |
 
 Giving both `WxH` and `w=` is an error. The compiler measures auto sizes
@@ -408,7 +428,7 @@ there is none, black. Gradients are not allowed.
 | `valign=` | `top`, `center`, `bottom` (matters for fixed boxes) | `top` |
 | `typo={token}` | a typography token (section 11.5) | — |
 | `color=C` | text colour | black |
-| `w=N` | wrap width (auto height) | — |
+| `w=` | `N` (wrap width, auto height), `fill` or `hug` | — |
 
 Flags: `italic`, `underline`, `strike`, `upper`, `lower`, `capitalize` (and
 `hidden`). If several case flags are given, `upper` wins over `lower`, which
@@ -429,6 +449,144 @@ the output.
 `fit=cover` (default) keeps the image's aspect ratio and fills the box.
 `fit=stretch` stretches it to the box. `r=` rounds the corners.
 
+### 7.7 Layouts
+
+```
+board NAME [WxH] [X,Y] layout=row|column|grid [options]
+  SHAPE NAME ...            (no X,Y: the layout places it)
+```
+
+A `board` or `component` with `layout=` places its children, the way CSS
+flexbox (`row`, `column`) and CSS grid (`grid`) do. Its children are **in
+the layout**: they have no X,Y, and the compiler works out their positions
+and the sizes of those that fill. A shape in a layout that has an X,Y is an
+error, unless it is `absolute`. The layout follows the order of the lines:
+the first child comes first in the row, column or grid. Later children
+still paint on top of earlier ones.
+
+Layouts nest. A board in a layout MAY have a layout of its own.
+
+#### Board options
+
+| Option | Layouts | Value | Default |
+|---|---|---|---|
+| `layout=` | | `row`, `column` or `grid` | none |
+| `gap=` | all | `N` or `ROW,COLUMN`: numbers ≥ 0 or `{token}`s. `N` sets both. In a `row`, COLUMN is the space between shapes and ROW the space between wrapped lines; in a `column`, ROW is the space between shapes. | 0 |
+| `padding=` | all | 1 to 4 values in CSS order: `ALL`, `V,H`, `T,H,B` or `T,R,B,L`. Numbers ≥ 0 or `{token}`s. | 0 |
+| `align-items=` | all | `start`, `center`, `end`: where shapes sit across their line (`row`, `column`) or vertically in their cell (`grid`) | `start` |
+| `justify-content=` | `row`, `column` | `start`, `center`, `end`, `space-between`, `space-around`, `space-evenly`: how the space left along a line is shared | `start` |
+| `justify-items=` | `grid` | `start`, `center`, `end`: where shapes sit horizontally in their cell | `start` |
+| `cols=` | `grid` | a count `N` (N columns of `1fr`) or a list of tracks | `1` |
+| `rows=` | `grid` | the same, for rows | as many `auto` rows as the shapes need |
+| `wrap` (flag) | `row` | a shape that doesn't fit in the line starts a new one | no wrapping |
+
+Any of these options without `layout=`, or with a layout it isn't listed
+for, is an error.
+
+**Tracks.** A list of tracks is comma-separated, each one of:
+
+| Track | Size |
+|---|---|
+| `N` or `Npx` | N pixels |
+| `Nfr` | a share of the free space (N > 0) |
+| `N%` | N percent of the board's content box |
+| `auto` | its content |
+
+A lone whole number is a count, not a size: `cols=3` is
+`cols=1fr,1fr,1fr`. One fixed column is written `cols=240px`. Rows past
+the end of `rows=` are `auto`.
+
+#### Sizing: `w=` and `h=`
+
+| Value | Meaning | Shapes |
+|---|---|---|
+| `N` or `{token}` | that size (a `sizing` or `dimension` token) | `board`, `component`, `rect`, `ellipse`, `image`, `use` |
+| `fill` | the space the layout gives the shape (below) | shapes in a layout, not `absolute`: those above and `text` (`w=` only) |
+| `hug` | as big as what its layout places, plus padding | `board` and `component` with `layout=`, a `use` of such a component, and `text` (`w=hug`, its default) |
+
+`w=hug` on any other shape is an error, and so is `fill` on a shape that
+isn't in a layout. Texts size as in section 7.5. A `text` MUST NOT have
+`h=`.
+
+**Least size.** The layout sizes boards from the least size of their
+shapes. A shape's least size along an axis is its size; for a board that
+hugs, the least size its content needs; for a shape that fills, **0**.
+
+#### Rows and columns
+
+Shapes follow each other along the **main axis** (x for `row`, y for
+`column`). The other axis is the **cross axis**.
+
+1. **Lines.** Without `wrap`, all shapes form one line. With `wrap`, shapes
+   are added to the line in order. A shape starts a new line when its least
+   width and the gap would take the line past the content box. A line
+   always holds at least one shape.
+2. **Main axis.** Shapes that fill share the space left in their line
+   equally (the content box, less the other shapes and the gaps). In a
+   board that hugs along the main axis, nothing is left, and they get
+   **0**: the compiler warns about it.
+3. **Cross axis.** One line is as big as the content box, or, in a board
+   that hugs on the cross axis, as big as its biggest shape. With `wrap`,
+   every line is as big as its biggest shape, and lines are ROW gap apart
+   from the top. A shape that fills takes its line's size. Any other shape
+   is placed in its line by its `align-self=`, or else by `align-items=`.
+4. **Spacing.** S is the line's content length less its shapes' sizes. The
+   line starts at the content box's start (`start`), the middle (`center`)
+   or the end (`end`), with `gap` between shapes. `space-between` puts
+   max(gap, S/(n−1)) between shapes. `space-around` puts s = max(gap, S/n)
+   between them and s/2 before the first one. `space-evenly` puts
+   s = max(gap, S/(n+1)) before the first and between shapes.
+5. **Hugging.** A board that hugs along the main axis is the sum of its
+   shapes' least sizes, the gaps and its padding. On the cross axis, it is
+   its lines plus the gaps between them and its padding.
+
+#### Grids
+
+1. **Placement.** Shapes with both `row=` and `col=` are placed first. The
+   other shapes follow in order, row by row. Each goes in the first free
+   cells that fit its span, after the previous shape placed this way. A
+   shape with only `col=` takes the first free cell of that column; one
+   with only `row=` takes the first free cell in or below that row. Rows
+   are added as needed. `col=` and `span=` MUST fit within the columns.
+2. **Tracks.** Fixed and `%` tracks have their size. An `auto` track is as
+   big as the biggest least size of the shapes that span only that track.
+   `fr` tracks share the space left after the other tracks and the gaps, in
+   proportion to their values. A track never gets less than its content (as
+   for `auto`): such a track keeps its content's size, and the other `fr`
+   tracks share what is left. Shapes that span several tracks with no `fr`
+   among them widen the `auto` tracks they cross, equally, until they fit.
+   In a board that hugs along an axis, every `fr` track on it is as big as
+   the one that needs the most per `fr`, and `%` tracks are sized like
+   `auto`.
+3. **Cells.** A shape that fills takes the size of its cells, including the
+   gaps between them. Any other shape keeps its size. It is placed in its
+   cells by `justify-self=` and `align-self=`, or else by the board's
+   `justify-items=` and `align-items=`.
+
+#### Shapes in a layout
+
+| Option or flag | Layouts | Meaning |
+|---|---|---|
+| `absolute` | all | The shape keeps its X,Y (relative to the board, section 5.1) and takes no space in the layout |
+| `align-self=` | all | `start`, `center` or `end`: overrides `align-items=` for this shape |
+| `justify-self=` | `grid` | the same, for `justify-items=` |
+| `col=`, `row=` | `grid` | the first column or row of the shape's cell, from 1 |
+| `span=` | `grid` | `C` or `CxR`: columns (and rows) the shape spans, default 1 |
+
+These options are errors on shapes that aren't in a layout, and so is a
+layout that doesn't take them. **Hidden shapes take no space** (also when
+`use ... hide=` hides them). In a layout, `repeat=` takes only the count
+(`repeat=4`), because the layout places the copies. `mirror=` and
+`mirror-y=` are errors.
+
+A copy (`use`) in a layout takes `w=`, `h=` and the options above (section
+10.2). A copy's own layouts are laid out again after its overrides. A copy
+of a card that hugs its height grows when an override makes its text wrap
+to more lines, and shrinks when `hide=` hides a shape.
+
+The compiled file records the layout too (section 13), so Penpot keeps
+laying out the board when the design is edited there.
+
 ## 8. Options
 
 ### 8.1 Which shapes take which options
@@ -439,8 +597,11 @@ the output.
 | `image` | as `rect`, plus `fit` |
 | `text` | as `path`, plus `size font weight lh ls typo align valign w color` |
 | `group` | `opacity blend blur shadow inner-shadow rotate mirror mirror-y repeat style` |
-| `board`, `component` | `fill stroke dash opacity blend blur shadow inner-shadow style r clip` |
-| `use` | `name hide repeat`, and overrides (section 10.2) |
+| `board`, `component` | `fill stroke dash opacity blend blur shadow inner-shadow style r clip w h layout gap padding align-items justify-content justify-items cols rows` |
+| `use` | `name hide repeat w h`, the properties of the component's variants, and overrides (section 10.2) |
+| any shape in a layout | also `align-self justify-self col row span` (section 7.7) |
+
+`rect`, `ellipse` and `image` also take `w` and `h` (section 7.1).
 
 An option a shape doesn't take is an error. So is an option that the shape
 takes but that has no effect in that position.
@@ -493,8 +654,10 @@ A flag is a bare word that switches something on.
 
 | Flag | Shapes |
 |---|---|
-| `hidden` | all except `use`: the layer is hidden |
+| `hidden` | all: the layer is hidden |
 | `italic`, `underline`, `strike`, `upper`, `lower`, `capitalize` | `text` (section 7.5) |
+| `absolute` | shapes in a layout, `use` included: placed with X,Y (section 7.7) |
+| `wrap` | `board`, `component` with `layout=row` (section 7.7) |
 
 Any other bare word on a shape line is read as a colour.
 
@@ -541,18 +704,28 @@ where it is written, at X,Y or at the next free position (section 7.3).
 - A component MAY be used before its definition, and from any page.
 - A component MAY contain copies of other components (nested copies). A
   component MUST NOT contain a copy of itself, directly or indirectly.
+- A component with `variant` lines is drawn as its set of variants
+  instead (section 10.4).
 
 ### 10.2 Copies
 
 ```
-use COMPONENT X,Y [name="Layer"] [hide=A,B,...] [repeat=N,DX,DY] [OVERRIDE...]
+use COMPONENT X,Y [hidden] [PROPERTY=VALUE...] [name="Layer"] [hide=A,B,...] [repeat=N,DX,DY] [w=W] [h=H] [OVERRIDE...]
 ```
 
 The copy has the component's size, with its top-left at X,Y (relative to the
 enclosing board). Its layer name is the last part of the component's name
 unless `name=` is given. `hide=` hides the named shapes inside the copy, and
-`repeat=` works as in section 8.3. No other positional arguments, flags or
-options are allowed.
+`repeat=` works as in section 8.3. `w=` and `h=` change the copy's size
+(section 7.7). `hidden` hides the copy itself. For a component with
+variants, `PROPERTY=VALUE` picks the variant (section 10.4). In a layout,
+the copy has no X,Y and also takes `absolute` and the layout options of
+section 7.7. No other positional arguments, flags or options are allowed.
+
+`name`, `hide`, `repeat`, `w`, `h`, `align-self`, `justify-self`, `col`,
+`row` and `span` are always options, and so are the properties of the
+component's variants. A shape in the component with one of these names
+can't be an override target.
 
 Any other option is an **override**, `TARGET=VALUE` or `TARGET.ATTR=VALUE`:
 
@@ -575,6 +748,82 @@ matches nothing is an error, and the message lists the names available.
 
 Names of nested copies are the names given with `name=` in the component, so
 `Cta/Label="Go"` reaches `Label` inside the copy named `Cta`.
+
+### 10.4 Variants
+
+A component MAY have **variants**: versions of it that differ in a few
+options or shapes, such as a product list shown as a grid or as a list, or
+a button that is enabled or disabled. Each version is a `variant` line
+inside the component, written among its shapes (the first lines,
+RECOMMENDED):
+
+```
+component ProductList w=1200 h=hug none layout=grid cols=4 gap=24
+  variant View=Grid
+  variant View=List layout=column Card.Shape=Row
+  use ProductCard name=Card w=fill
+  ...
+```
+
+```
+variant PROPERTY=VALUE... [fill] [flag...] [option=VALUE...] [TARGET=VALUE...] [hide=A,B,...] [show=A,B,...]
+```
+
+A variant is the component as written, with the changes its line makes.
+
+- **Properties.** A `KEY=VALUE` whose key has no `.` or `/`, is not an option
+  of a component (section 8.1) and is not the name of a shape in it is a
+  **property**. The first variant line sets the property names, in its
+  order; every variant MUST give a value for each of them, and no others.
+  Values MUST NOT be empty or contain `,`, and no two variants may have the
+  same values. A variant line MUST have at least one property.
+- **The component's own options.** A fill (bare colour, gradient or `none`)
+  replaces the component's fills; a further one adds a fill. Flags are
+  added. A component option (`w=`, `h=`, `layout=`, `gap=`, `r=`,
+  `stroke=`, ...) replaces the one written on the `component` line. When
+  `layout=` changes, the options that don't apply to the new layout are
+  dropped, on the component and on its shapes: `cols=`, `rows=` and
+  `justify-items=` outside a grid, `justify-content=` in a grid, `wrap` in
+  a column or grid, and a shape's `col=`, `row=`, `span=` and
+  `justify-self=` outside a grid. A variant line MUST NOT have X,Y or a
+  size: use `w=` and `h=`.
+- **Shapes.** `TARGET=VALUE` and `TARGET.OPTION=VALUE` change the shapes in
+  the component. They work like overrides (section 10.2): `T="text"` for a
+  text, `T="file.png"` for an image, `T=FILL` for another shape; and
+  `T.OPTION=VALUE` sets any option the shape takes (`Photo.w=96`,
+  `Name.style=small`, `Card.Shape=Row` to pick a nested copy's variant,
+  `Card.w=fill`). A target that reaches into a copy (`Card/Label="Sale"`)
+  becomes an override of that copy. Unlike overrides, a variant changes
+  **every** shape the target names: `Card.Shape=Row` changes each copy
+  named `Card`. `hide=A,B` hides the named shapes in this variant.
+  `show=A,B` shows shapes the component hides: a shape written with
+  `hidden`, or one hidden with `hide=` on a copy in the component
+  (`show=Btn/Icon`). A shape that isn't hidden there is an error, and so
+  is one hidden inside the copied component itself. `hide=` and `show=`
+  apply in the order written.
+
+Variants can't add or remove shapes: write every shape in the component,
+and hide the ones a variant doesn't have. A shape only one variant has is
+best written `hidden` and shown there:
+
+```
+component Nav w=1440 h=72 layout=row justify-content=space-between
+  variant Device=Desktop
+  variant Device=Mobile w=390 hide=Links show=Menu
+  ...
+  board Menu w=24 h=24 none hidden
+```
+
+**Drawing.** The component's line draws its **set**: a board named like the
+component, at X,Y or at the next free position, that holds the main of each
+variant in a row, in the order of the variant lines (Penpot's look: 30
+padding, 20 apart, sized to fit, a 2-wide lilac border). Each main is named
+like the component.
+
+**Copies.** A copy is a copy of one variant: the first, unless the `use`
+line gives properties (`use ProductList View=List`). Properties left out
+keep the first variant's values. Asking for a combination that no variant
+has is an error, and the message lists the variants.
 
 ## 11. Design tokens
 
@@ -680,6 +929,8 @@ Every theme MUST resolve without errors, not only the active ones.
 | `ls=` | `letter-spacing` |
 | `typo=` | `typography` |
 | `use` overrides that set a colour | `color` |
+| `gap=`, `padding=` | `spacing`, `dimension` |
+| `w=`, `h=` as sizes | `sizing`, `dimension` |
 
 A token of any other type is an error. A bare name without braces is not a
 token reference.
@@ -695,7 +946,6 @@ kept, and the compiler says so:
 - A typography token where the text overrides one of its parts. The parts
   the text does not override keep their own token links.
 
-Spacing and sizing tokens are stored, but no `.kaku` option uses them.
 
 ## 12. Validity and diagnostics
 
@@ -741,10 +991,17 @@ and media).
 | `text` | text, with its grow type (auto-width, auto-height, fixed) |
 | `image` | rect with an image fill |
 | `component` | a main component on its page |
+| `variant` | a component per variant, in a variant container (Penpot's component set); the properties become the variants' properties |
 | `use` | a copy, with Penpot overrides on the touched attributes |
+| `layout=` and its options | a flex or grid layout; `w=`/`h=` become the layout item sizing (`fix`, `fill`, `auto` for `hug`), grid placement becomes grid cells, `absolute` an absolutely positioned item |
 | `palette` | library colours |
 | styles with font options | library typographies |
 | `tokens`, `theme` | `tokens.json` (sets, `$themes`, `$metadata`) |
+
+The children of a board with a layout are listed from the top layer down,
+which is the order Penpot lays them out in. The compiler stores the position
+and size it worked out for every shape (section 7.7), so other tools see the
+same drawing.
 
 Ids are derived deterministically from the file name, page, parent, sibling
 index and layer name. Rebuilding an unchanged document gives the same ids,
@@ -753,7 +1010,8 @@ so the result can be compared across builds.
 `kaku figma` writes the same drawing as JSON for the kaku import plugin for
 Figma, which builds it with Figma's plugin API: components and their copies
 become components and instances, tokens become variables (a mode per theme)
-and typography tokens text styles. The mapping is in the plugin's README
+and typography tokens text styles. A component's variants become separate
+components in a frame, not a Figma component set. The mapping is in the plugin's README
 (`figma/README.md` in the kaku repository).
 
 ## 14. Grammar summary
@@ -766,6 +1024,7 @@ of section 3. Positional arguments of shapes are matched by form
 ```
 document    = { statement } ;
 statement   = file | page | palette | style | tokens | theme | shape ;
+variant     = "variant" { WORD | OPTION } ;  (* only directly in a component *)
 
 file        = "file" name ;
 page        = "page" name [ "bg=" colour ] ;
@@ -778,7 +1037,7 @@ typopart    = "font" | "size" | "weight" | "lh" | "ls" | "case" | "decoration" ;
 theme       = "theme" name "sets=" setlist [ "active" ] ;
 
 shape       = kind name { POINT | SIZE | NUMBER | STRING | WORD | OPTION }
-              { NEWLINE INDENT shape } ;      (* children: containers only *)
+              { NEWLINE INDENT ( shape | variant ) } ;  (* children: containers only *)
 kind        = "board" | "component" | "group" | "rect" | "ellipse" | "circle"
             | "poly" | "line" | "path" | "text" | "image" | "use" ;
 name        = STRING | WORD ;                (* WORD: not a number, point or size *)
@@ -805,8 +1064,15 @@ These are candidates for a later version of the format:
   end colours) would make gradients from web designs easier to copy.
 - **Stop positions.** Gradient stops are always evenly spaced.
 - **Gradient strokes and text** are not supported.
-- **Layout.** There are no flex or grid layouts, so spacing and sizing tokens
-  have no effect.
+- **Layout.** Layouts (section 7.7) have no minimum or maximum sizes, no
+  margins, no z-index, no reversed or wrapping columns, no `stretch`
+  alignment (use `fill`), no `align-content` (wrapped lines start at the
+  top), no grid areas or column-first grids, and `fr` tracks that span
+  several tracks don't widen. `kaku figma` writes layouts as fixed
+  positions, not Figma auto layout.
+- **Variants.** Property values are text (no true/false switches, no
+  instance swaps); a variant can't add or move shapes, only change, hide
+  and show them. `kaku figma` doesn't combine them into a Figma component set.
 - **Literal `**`** cannot be written in a text.
 - **Statements that don't close shapes.** `palette`, `style`, `theme` and
   `file` at indentation 0 leave open shapes open (section 4.1). A later

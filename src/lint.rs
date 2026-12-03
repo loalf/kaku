@@ -6,15 +6,15 @@
 //! Works on any loaded page; for pages built from .kaku the findings point
 //! back at source lines.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
 use crate::archive::Archive;
 use crate::diag::{Diag, Level};
 use crate::geom::{Point, Rect, fmt_num};
-use crate::model::{Fill, Page, ROOT_ID, Shape};
 use crate::kaku::Origin;
+use crate::model::{Fill, Page, ROOT_ID, Shape};
 use crate::render::{Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
@@ -427,6 +427,9 @@ struct Linter<'a> {
     origins: &'a HashMap<String, Origin>,
     items: Vec<Item<'a>>,
     diags: Vec<Diag>,
+    /// Components that are variants: names their variant lines change may
+    /// repeat inside them.
+    variants: &'a HashSet<String>,
 }
 
 impl<'a> Linter<'a> {
@@ -540,6 +543,15 @@ impl<'a> Linter<'a> {
                     continue;
                 }
                 if !intersects(&bbox, &b.bbox) {
+                    continue;
+                }
+                // A shape larger than B on every side surrounds it (an
+                // outline drawn around a button) and can't sit on it.
+                if bbox.x < b.bbox.x - 1.0
+                    && bbox.y < b.bbox.y - 1.0
+                    && bbox.x2() > b.bbox.x2() + 1.0
+                    && bbox.y2() > b.bbox.y2() + 1.0
+                {
                     continue;
                 }
                 let mut inside_n = 0usize;
@@ -718,9 +730,10 @@ impl<'a> Linter<'a> {
         let within = |a: &Rect, b: &Rect| {
             a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x2() <= b.x2() + 0.5 && a.y2() <= b.y2() + 0.5
         };
-        if self.items[i + 1..].iter().any(|k| {
-            k.board.map(|b| &b.id) == it.board.map(|b| &b.id) && within(&k.bbox, &bb)
-        }) {
+        if self.items[i + 1..]
+            .iter()
+            .any(|k| k.board.map(|b| &b.id) == it.board.map(|b| &b.id) && within(&k.bbox, &bb))
+        {
             return;
         }
         let c = bb.center();
@@ -742,7 +755,9 @@ impl<'a> Linter<'a> {
             let (_, rgb) = top_fill(&b.fills, 1.0);
             Some((rgb?, b.name.as_str()))
         });
-        let Some((bg, bg_name)) = backdrop else { return };
+        let Some((bg, bg_name)) = backdrop else {
+            return;
+        };
         let ratio = contrast(blend(fg, it.fill_alpha, bg), bg);
         if ratio < 1.15 {
             // In hand-made files a near-white swatch on white is often the
@@ -1042,13 +1057,17 @@ impl<'a> Linter<'a> {
         let mut found: Vec<(usize, String)> = Vec::new();
         for &c in &containers {
             let Some(all) = inside.get(&c) else { continue };
-            let nested: std::collections::HashSet<usize> = all
+            let nested: HashSet<usize> = all
                 .iter()
                 .filter_map(|k| inside.get(k))
                 .flatten()
                 .copied()
                 .collect();
-            let mut content: Vec<usize> = all.iter().copied().filter(|k| !nested.contains(k)).collect();
+            let mut content: Vec<usize> = all
+                .iter()
+                .copied()
+                .filter(|k| !nested.contains(k))
+                .collect();
             content.sort_by(|a, b| self.items[*a].bbox.y.total_cmp(&self.items[*b].bbox.y));
             // Rows: shapes whose vertical extents overlap.
             let mut rows: Vec<(f64, f64, Vec<usize>)> = Vec::new();
@@ -1062,7 +1081,10 @@ impl<'a> Linter<'a> {
                     _ => rows.push((b.y, b.y2(), vec![k])),
                 }
             }
-            let texty: Vec<bool> = rows.iter().map(|r| r.2.iter().any(|&k| has_text(k))).collect();
+            let texty: Vec<bool> = rows
+                .iter()
+                .map(|r| r.2.iter().any(|&k| has_text(k)))
+                .collect();
             if texty.iter().filter(|t| **t).count() < 2 {
                 continue;
             }
@@ -1075,10 +1097,14 @@ impl<'a> Linter<'a> {
                 let typical = sorted[sorted.len() / 2];
                 for (g, row) in gaps.iter().zip(&rows[1..]) {
                     if *g >= 1.8 * typical && g - typical >= 12.0 {
-                        let first = *row.2.iter().min_by(|a, b| {
-                            let (p, q) = (&self.items[**a].bbox, &self.items[**b].bbox);
-                            p.x.total_cmp(&q.x)
-                        }).unwrap();
+                        let first = *row
+                            .2
+                            .iter()
+                            .min_by(|a, b| {
+                                let (p, q) = (&self.items[**a].bbox, &self.items[**b].bbox);
+                                p.x.total_cmp(&q.x)
+                            })
+                            .unwrap();
                         found.push((
                             first,
                             format!(
@@ -1133,6 +1159,25 @@ impl<'a> Linter<'a> {
         }
     }
 
+    /// Whether `s` is in (or is) a main or copy of a variant component.
+    fn in_variant(&self, s: &Shape) -> bool {
+        let mut cur = Some(s);
+        while let Some(c) = cur {
+            if c.component_id
+                .as_ref()
+                .is_some_and(|id| self.variants.contains(id))
+            {
+                return true;
+            }
+            cur = c
+                .parent_id
+                .as_deref()
+                .filter(|p| *p != c.id)
+                .and_then(|p| self.page.get(p));
+        }
+        false
+    }
+
     /// Near-miss alignment and duplicate names among siblings.
     fn check_siblings(&mut self) {
         let page = self.page;
@@ -1152,9 +1197,12 @@ impl<'a> Linter<'a> {
             for k in &kids {
                 *names.entry(k.name.as_str()).or_default() += 1;
             }
+            // A variant line changes every shape with a name, so shapes in a
+            // variant component may share one on purpose (`Line.style=...`).
+            let in_variant = self.in_variant(parent);
             for k in &kids {
                 // Copies of a component are expected to share its name.
-                if names[k.name.as_str()] > 1 && k.component_id.is_none() {
+                if names[k.name.as_str()] > 1 && k.component_id.is_none() && !in_variant {
                     let where_ = if parent.is_root() {
                         "on the page"
                     } else {
@@ -1205,13 +1253,22 @@ impl<'a> Linter<'a> {
                     if o.id == k.id || o.is_path() {
                         continue;
                     }
+                    // A rule 1-2px thick has edges that far apart, so a
+                    // shape that meets one of them is "off" the other: don't
+                    // compare edges across a rule's thickness.
+                    let thin = |w: f64| w <= 2.0;
+                    let across_x = thin(kb.width) || thin(ob.width);
+                    let across_y = thin(kb.height) || thin(ob.height);
                     let edges = [
-                        ("left edge", kb.x, ob.x, origin.0),
-                        ("right edge", kb.x2(), ob.x2(), origin.0),
-                        ("top edge", kb.y, ob.y, origin.1),
-                        ("bottom edge", kb.y2(), ob.y2(), origin.1),
+                        ("left edge", kb.x, ob.x, origin.0, across_x),
+                        ("right edge", kb.x2(), ob.x2(), origin.0, across_x),
+                        ("top edge", kb.y, ob.y, origin.1, across_y),
+                        ("bottom edge", kb.y2(), ob.y2(), origin.1, across_y),
                     ];
-                    for (label, a, b, o0) in edges {
+                    for (label, a, b, o0, skip) in edges {
+                        if skip {
+                            continue;
+                        }
                         consider(
                             a - b,
                             format!(
@@ -1253,6 +1310,7 @@ pub fn lint(
     res: &dyn Resources,
 ) -> Result<Vec<Diag>> {
     let mut out = Vec::new();
+    let variants = archive.variant_components();
     for info in archive.pages() {
         let page = archive.load_page(info)?;
         let mut l = Linter {
@@ -1261,6 +1319,7 @@ pub fn lint(
             origins,
             items: collect_items(&page, res),
             diags: Vec::new(),
+            variants: &variants,
         };
         for i in 0..l.items.len() {
             l.check_item(i);
@@ -1273,7 +1332,7 @@ pub fn lint(
     }
     crate::diag::sort(&mut out);
     // Copies made by `repeat`/`mirror` share a source line: report once.
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     out.retain(|d| match d.line {
         Some(l) => seen.insert((l.to_string(), d.level, d.msg.clone())),
         None => seen.insert((d.path.clone(), d.level, d.msg.clone())),
@@ -1318,22 +1377,49 @@ mod tests {
             )
         };
         let found = lint_all(&card(200, 300));
-        assert!(found.iter().any(|f| f.starts_with("7: the gap above it is ") && f.contains("rows in 'Card'")), "{found:?}");
-        assert!(found.iter().any(|f| f.starts_with("2: the space below the last row is 80px but the top margin is")), "{found:?}");
+        assert!(
+            found
+                .iter()
+                .any(|f| f.starts_with("7: the gap above it is ") && f.contains("rows in 'Card'")),
+            "{found:?}"
+        );
+        assert!(
+            found
+                .iter()
+                .any(|f| f
+                    .starts_with("2: the space below the last row is 80px but the top margin is")),
+            "{found:?}"
+        );
         let clean = lint_all(&card(154, 194));
-        assert!(!clean.iter().any(|f| f.contains("gap above") || f.contains("space below")), "{clean:?}");
+        assert!(
+            !clean
+                .iter()
+                .any(|f| f.contains("gap above") || f.contains("space below")),
+            "{clean:?}"
+        );
 
         // A product the colour of its panel; a white card on a pale page
         // with a shadow, and a panel with text on it, are fine.
-        let found = lint_src("board B 200x200 #EEF0F5\n  rect Panel 10,10 180x180 #22332B\n  rect Cap 50,50 60x30 #2B2F38\n");
+        let found = lint_src(
+            "board B 200x200 #EEF0F5\n  rect Panel 10,10 180x180 #22332B\n  rect Cap 50,50 60x30 #2B2F38\n",
+        );
         assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].starts_with("3: nearly invisible: its fill has 1.01:1 contrast against 'Panel'"), "{found:?}");
-        let clean = lint_src("board B 200x200 #EEF0F5\n  rect Card 10,10 180x180 #FFFFFF shadow=0,4,12\n  rect Row 20,20 160x30 #F7F7F7\n  text T 30,25 \"Row\" #000\n");
+        assert!(
+            found[0]
+                .starts_with("3: nearly invisible: its fill has 1.01:1 contrast against 'Panel'"),
+            "{found:?}"
+        );
+        let clean = lint_src(
+            "board B 200x200 #EEF0F5\n  rect Card 10,10 180x180 #FFFFFF shadow=0,4,12\n  rect Row 20,20 160x30 #F7F7F7\n  text T 30,25 \"Row\" #000\n",
+        );
         assert!(clean.is_empty(), "{clean:?}");
 
         let base = "board B 300x100 #FFFFFF\n  text Now 20,20 \"$12\" #000 size=20\n";
         let found = lint_src(&format!("{base}  text Was 52,26 \"$15\" #000 size=12\n"));
-        assert_eq!(found, vec!["2: only 2px from 'Was' (line 3) on the same line; leave at least 6px"]);
+        assert_eq!(
+            found,
+            vec!["2: only 2px from 'Was' (line 3) on the same line; leave at least 6px"]
+        );
         let clean = lint_src(&format!("{base}  text Was 60,26 \"$15\" #000 size=12\n"));
         assert!(clean.is_empty(), "{clean:?}");
     }
@@ -1348,6 +1434,21 @@ mod tests {
             "board B 400x400\n  rect Body 90,172 220x152 #E4572E r=0,0,44,44\n  rect Band 90,258 220x14 #C2411D\n",
         );
         assert!(clean.is_empty(), "{clean:?}");
+        // An outline 3px around a button surrounds it rather than sitting
+        // on it; one the button's own size still sits on it.
+        let base = "board B 400x400\n  rect Button 100,100 176x48 #4338CA r=10\n";
+        let clean = lint_src(&format!(
+            "{base}  rect Ring 97,97 182x54 none stroke=#E8A33D/1.5 dash=dashed\n"
+        ));
+        assert!(clean.is_empty(), "{clean:?}");
+        let found = lint_src(&format!(
+            "{base}  rect Ring 100,100 176x48 none stroke=#E8A33D/2/outer\n"
+        ));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("3: sticks out of 'Button'"),
+            "{found:?}"
+        );
     }
 
     #[test]
@@ -1446,6 +1547,45 @@ mod tests {
         assert!(
             !covered.iter().any(|f| f.contains("run into")),
             "{covered:?}"
+        );
+    }
+
+    #[test]
+    fn variant_components_may_repeat_names() {
+        // A variant line changes every shape with a name, so the shared
+        // name is on purpose there; elsewhere it is still a hint.
+        let src = "component T w=100 h=hug layout=column\n  variant Size=L\n  variant Size=S Line.size=10\n  text Line \"a\" font=Inter\n  text Line \"b\" font=Inter\nboard B 200x100 layout=column\n  use T Size=S\nboard Plain 200x100\n  text Line 0,0 \"a\" font=Inter\n  text Line 0,40 \"b\" font=Inter\n";
+        let named: Vec<String> = lint_all(src)
+            .into_iter()
+            .filter(|m| m.contains("also called"))
+            .collect();
+        assert_eq!(named.len(), 2, "{named:?}");
+        assert!(
+            named
+                .iter()
+                .all(|m| m.starts_with("9:") || m.starts_with("10:")),
+            "{named:?}"
+        );
+    }
+
+    #[test]
+    fn thin_rules_are_not_near_misses() {
+        // A 1px rule between two sections touches both: their edges are
+        // 1px off the rule's other edge, which is no mistake.
+        let src = "board Page 400x300 layout=column\n  rect Top w=fill h=72 #EEEEEE\n  rect Rule w=fill h=1 #CCCCCC\n  rect Hero w=fill h=100 #DDDDDD\nboard Near 400x300\n  rect A 10,10 100x50 #EEEEEE\n  rect B 11,100 100x50 #DDDDDD\n";
+        let off: Vec<String> = lint_all(src)
+            .into_iter()
+            .filter(|m| m.contains("px off"))
+            .collect();
+        assert!(
+            off.iter()
+                .all(|m| !m.contains("Rule") && !m.contains("Top") && !m.contains("Hero")),
+            "{off:?}"
+        );
+        // A real 1px miss is still found.
+        assert!(
+            off.iter().any(|m| m.contains("left edge is 1px off 'A'")),
+            "{off:?}"
         );
     }
 }

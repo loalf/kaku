@@ -80,13 +80,20 @@ font. Put the token name on the sheet exactly as it is in code.
 
 ## Component library
 
-- One `component` per component and variant: `Button/Primary`,
-  `Button/Secondary`, `Input/Default`, `Input/Error`. The `/` groups them in
-  Penpot's assets panel.
+- One `component` per component, with its kinds, sizes and states as
+  `variant` lines: `variant Kind=Primary Size=Medium`, `variant
+  Kind=Secondary Size=Medium {color.bg.surface} stroke=...`, `variant
+  State=Error Field.stroke={color.fg.danger}/2 show=Message`. In Penpot it
+  is a component set, and a copy picks its variant:
+  `use Button Kind=Secondary Size=Small`. A part only one state has (an
+  error message, a badge) is written `hidden` and shown with `show=`.
+  `Path/Name` still groups separate components in the assets panel
+  (`Icons/Search`).
 - Size components to their content box: buttons 40-52 px high on the web,
   44 pt minimum touch target on iOS, 48 dp on Android.
 - Name the inner layers for what they are (`Label`, `Icon`, `Value`), since
-  `use` overrides target them: `use Button/Primary 24,128 Label="Save"`.
+  `use` overrides and variant lines target them: `use Button 24,128
+  Label="Save"`, `Label.color={color.fg.default}`.
 - Nest copies for composites (a card containing a button), and rename the
   nested copy (`name=Cta`) so it can be reached (`Cta/Label="Go"`).
 - Lay the library out on its own page (`page Components`) with explicit

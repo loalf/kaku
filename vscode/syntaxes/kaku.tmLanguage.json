@@ -8,6 +8,7 @@
     { "include": "#tokens-block" },
     { "include": "#shape-statement" },
     { "include": "#use-statement" },
+    { "include": "#variant-statement" },
     { "include": "#document-statement" },
     { "include": "#palette-statement" },
     { "include": "#values" }
@@ -43,6 +44,15 @@
       "beginCaptures": {
         "1": { "name": "keyword.other.shape.kaku" },
         "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.type.component.kaku" }] }
+      },
+      "end": "$",
+      "patterns": [{ "include": "#values" }]
+    },
+    "variant-statement": {
+      "comment": "`variant View=List ...` inside a component: no name, only options.",
+      "begin": "^\\s*(variant)(?=\\s|$)",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.shape.kaku" }
       },
       "end": "$",
       "patterns": [{ "include": "#values" }]
@@ -167,7 +177,7 @@
       "name": "constant.numeric.kaku"
     },
     "constant": {
-      "match": "(?<![\\w-])(white|black|none|hidden|italic|underline|strike|upper|lower|capitalize|active)(?![\\w-])",
+      "match": "(?<![\\w-])(white|black|none|hidden|italic|underline|strike|upper|lower|capitalize|active|absolute|wrap)(?![\\w-])",
       "name": "constant.language.kaku"
     }
   }

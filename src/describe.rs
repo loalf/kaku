@@ -54,6 +54,8 @@ struct Describer<'a> {
     items: Vec<Item<'a>>,
     nodes: Vec<Node<'a>>,
     origins: &'a HashMap<String, Origin>,
+    /// Shape id -> the variant it is the main of, or a copy of.
+    variants: &'a HashMap<String, String>,
 }
 
 /// Round to a tenth and print compactly (`12`, `12.5`, `-3`).
@@ -118,9 +120,15 @@ fn shorten(text: &str, max: usize) -> String {
 }
 
 impl<'a> Describer<'a> {
-    fn new(page: &'a Page, res: &'a dyn Resources, origins: &'a HashMap<String, Origin>) -> Self {
+    fn new(
+        page: &'a Page,
+        res: &'a dyn Resources,
+        origins: &'a HashMap<String, Origin>,
+        variants: &'a HashMap<String, String>,
+    ) -> Self {
         let items = lint::collect_items(page, res);
         let mut d = Describer {
+            variants,
             page,
             items,
             nodes: Vec::new(),
@@ -472,6 +480,12 @@ impl<'a> Describer<'a> {
             )
         };
         parts.push(format!("{indent}{} {kind} {at}", s.name));
+        // A variant's main, or a copy of one: which variant.
+        if s.component_id.is_some()
+            && let Some(v) = self.variants.get(&s.id)
+        {
+            parts.push(format!("variant {v}"));
+        }
         if rotated {
             parts.push("rotated (box shown is its bounds)".into());
         }
@@ -653,15 +667,42 @@ impl<'a> Describer<'a> {
 }
 
 /// Describe `page`, or only the layer `root` on it, into `out`.
+/// Shape id -> the variant (its property values) that the shape is the main
+/// of, or a copy of: copies point at their main through `shapeRef`, maybe on
+/// another page, and maybe through the copy in another component's main.
+pub fn variants(pages: &[Page]) -> HashMap<String, String> {
+    let shapes: HashMap<&str, &crate::model::Shape> = pages
+        .iter()
+        .flat_map(|p| p.objects.values())
+        .map(|s| (s.id.as_str(), s))
+        .collect();
+    let mut out = HashMap::new();
+    for (&id, &s) in &shapes {
+        let mut cur = s;
+        for _ in 0..32 {
+            if let Some(v) = &cur.variant_name {
+                out.insert(id.to_string(), v.clone());
+                break;
+            }
+            match cur.shape_ref.as_deref().and_then(|r| shapes.get(r)) {
+                Some(next) => cur = next,
+                None => break,
+            }
+        }
+    }
+    out
+}
+
 pub fn describe(
     page: &Page,
     root: Option<&str>,
     origins: &HashMap<String, Origin>,
+    variants: &HashMap<String, String>,
     res: &dyn Resources,
     opts: &Options,
     out: &mut String,
 ) {
-    let d = Describer::new(page, res, origins);
+    let d = Describer::new(page, res, origins, variants);
     let roots: Vec<usize> = match root {
         Some(id) => d
             .nodes
@@ -697,7 +738,15 @@ mod tests {
         let info = archive.pages().next().unwrap();
         let page = archive.load_page(info).unwrap();
         let mut out = String::new();
-        describe(&page, None, &built.origins, &FakeRes, &opts, &mut out);
+        describe(
+            &page,
+            None,
+            &built.origins,
+            &HashMap::new(),
+            &FakeRes,
+            &opts,
+            &mut out,
+        );
         out
     }
 

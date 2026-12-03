@@ -138,8 +138,9 @@ the coordinates its `.kaku` line uses, its text as laid out with the real
 fonts (lines, width, where the lines sit in a fixed box), colours and text
 contrast, what it sits on and its distances to that shape's edges, the gap
 to its nearest neighbours above and to the left, whether it is centred, and
-what it overlaps. `-n Board/Group` describes one part, `--depth N` limits
-how deep it goes, and `--map[=COLS]` adds a character map of each board:
+what it overlaps. `-n Board/Group` describes one part (or `-n Page` one
+page), `--depth N` limits how deep it goes, and `--map[=COLS]` adds a
+character map of each board:
 
 ```
 $ kaku describe card.kaku --no-legend
@@ -205,7 +206,12 @@ palette and text styles become the file's library colours and typographies.
 It also has design tokens (`tokens` sets, `theme`s, `{color.red}`
 references, maths such as `"{font.size.base} * 1.5"`): shapes get the
 resolved values and stay linked to the tokens in Penpot, and `--theme Dark`
-builds, renders or lints another theme.
+builds, renders or lints another theme. Boards and components can lay out
+their contents like CSS flexbox and grid (`layout=row|column|grid`, with
+`gap=`, `padding=` and `w=fill`), and a component can have variants
+(`variant View=List layout=column ...`), which become a Penpot component
+set: one product list shown as a grid or a list, a button in its kinds and
+sizes, a page section on desktop and on mobile.
 
 ## Fonts
 

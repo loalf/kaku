@@ -8,9 +8,9 @@ mod export;
 mod figma;
 mod fonts;
 mod geom;
+mod kaku;
 mod lint;
 mod model;
-mod kaku;
 mod render;
 mod view;
 mod xml;
@@ -317,8 +317,9 @@ enum Command {
         #[arg(short = 'p', long = "page", value_name = "ID|NAME")]
         page: Option<String>,
         /// Only this layer and what is inside it: an id, a path as lint
-        /// prints it (Board/Group/Layer) or a unique name.
-        #[arg(short = 'n', long = "node", value_name = "LAYER")]
+        /// prints it (Board/Group/Layer) or a unique name. A page's id or
+        /// name (without --page) describes that whole page.
+        #[arg(short = 'n', long = "node", value_name = "LAYER|PAGE")]
         node: Option<String>,
         /// Show only this many levels below the boards (or the --node).
         #[arg(long, value_name = "N")]
@@ -452,6 +453,9 @@ fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Target> {
     }
 
     let mut by_name: Vec<(String, String, String, String)> = Vec::new();
+    // Of several layers with the name, the one board at the top level: a
+    // component's set of variants, whose mains have its name too.
+    let mut top: Vec<(String, String)> = Vec::new();
     for info in &pages {
         let page = archive.load_page(info)?;
         if let Some(s) = page.get(sel).or_else(|| {
@@ -467,6 +471,9 @@ fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Target> {
             .values()
             .filter(|s| s.name == *sel && !s.is_root())
         {
+            if s.parent_id.as_deref() == Some(model::ROOT_ID) {
+                top.push((page.id.clone(), s.id.clone()));
+            }
             by_name.push((
                 page.id.clone(),
                 page.name.clone(),
@@ -482,6 +489,11 @@ fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Target> {
         0 => bail!("no node or page with id or name '{sel}' (use --list to see boards and pages)"),
         1 => {
             let (page_id, _, shape_id, _) = by_name.remove(0);
+            let info = archive.pages().find(|p| p.id == page_id).unwrap();
+            Ok(Target::Node(archive.load_page(info)?, shape_id))
+        }
+        _ if top.len() == 1 => {
+            let (page_id, shape_id) = top.remove(0);
             let info = archive.pages().find(|p| p.id == page_id).unwrap();
             Ok(Target::Node(archive.load_page(info)?, shape_id))
         }
@@ -865,14 +877,32 @@ struct DescribeArgs {
     opts: describe::Options,
 }
 
+/// The pages `describe` looks at, and the layer to find on them. As when
+/// rendering, a page id or name given to `-n` (without `--page`) selects
+/// that whole page.
+fn describe_scope<'a, 's>(
+    archive: &'a Archive,
+    page: Option<&str>,
+    node: Option<&'s str>,
+) -> Result<(Vec<&'a PageInfo>, Option<&'s str>)> {
+    if page.is_none()
+        && let Some(sel) = node
+        && let Ok(info) = find_page(archive, sel)
+    {
+        return Ok((vec![info], None));
+    }
+    let pages = match page {
+        Some(sel) => vec![find_page(archive, sel)?],
+        None => archive.pages().collect(),
+    };
+    Ok((pages, node))
+}
+
 fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Result<()> {
     font_args.check()?;
     let opened = open_input(input, font_args)?;
     let archive = &opened.archive;
-    let pages: Vec<&PageInfo> = match &args.page {
-        Some(sel) => vec![find_page(archive, sel)?],
-        None => archive.pages().collect(),
-    };
+    let (pages, node) = describe_scope(archive, args.page.as_deref(), args.node.as_deref())?;
     let mut loaded_pages = Vec::new();
     for info in &pages {
         loaded_pages.push(archive.load_page(info)?);
@@ -908,12 +938,13 @@ fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Res
         out.push('\n');
     }
     let mut found = false;
+    let variants = describe::variants(&loaded_pages);
     let many = loaded_pages.iter().filter(|p| p.has_content()).count() > 1;
     for page in &loaded_pages {
         if !page.has_content() {
             continue;
         }
-        let root = match &args.node {
+        let root = match node {
             Some(sel) => {
                 let layers = view::layers(page);
                 match view::find_layer(&layers, sel) {
@@ -926,24 +957,25 @@ fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Res
             None => None,
         };
         found = true;
-        if many && args.node.is_none() {
+        if many && node.is_none() {
             out.push_str(&format!("page {}\n", page.name));
         }
         describe::describe(
             page,
             root.as_deref(),
             &opened.origins,
+            &variants,
             &res,
             &args.opts,
             &mut out,
         );
-        if args.node.is_some() {
+        if node.is_some() {
             break;
         }
     }
     if !found {
-        match &args.node {
-            Some(sel) => bail!("no visible layer with id, path or name '{sel}' on any page"),
+        match node {
+            Some(sel) => bail!("no visible layer or page with id, path or name '{sel}'"),
             None => bail!("the file has no page with content"),
         }
     }
@@ -1505,6 +1537,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn describe_node_can_be_a_page() {
+        let built = kaku::tests_support::build(
+            "page Screens\nboard Home 100x100\n  rect Card 0,0 50x50\npage Components\ncomponent Card 50x50\n  rect Box 0,0 10x10\n",
+        )
+        .unwrap();
+        let archive = Archive::from_bytes(kaku::to_zip(&built).unwrap()).unwrap();
+        let names = |pages: &[&PageInfo]| pages.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        // A page name selects the page, and no layer.
+        let (pages, node) = describe_scope(&archive, None, Some("Components")).unwrap();
+        assert_eq!(names(&pages), ["Components"]);
+        assert_eq!(node, None);
+        // Any other name is a layer, looked for on every page.
+        let (pages, node) = describe_scope(&archive, None, Some("Home/Card")).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(node, Some("Home/Card"));
+        // With --page, -n is a layer on that page, even if a page has its name.
+        let (pages, node) = describe_scope(&archive, Some("Screens"), Some("Components")).unwrap();
+        assert_eq!(names(&pages), ["Screens"]);
+        assert_eq!(node, Some("Components"));
+    }
+
+    #[test]
     fn stdin_and_stdout_options() {
         let cli = Cli::try_parse_from([
             "kaku",
@@ -1590,14 +1644,7 @@ mod tests {
         assert_eq!(cli.out.preview, Some(DEFAULT_PREVIEW));
         assert_eq!(cli.input.as_deref(), Some(Path::new("a.kaku")));
         assert!(
-            Cli::try_parse_from([
-                "kaku",
-                "check",
-                "a.kaku",
-                "--full-size",
-                "--preview"
-            ])
-            .is_err()
+            Cli::try_parse_from(["kaku", "check", "a.kaku", "--full-size", "--preview"]).is_err()
         );
     }
 }

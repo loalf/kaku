@@ -45,10 +45,17 @@ network.
    social post). Read each one that applies.
 3. `examples/`: complete drawings that pass `kaku check --strict` in every
    theme. Start from the closest one rather than from nothing:
-   `design-system.kaku` (token layers, Light/Dark, foundations sheet,
-   components), `ios-app-screen.kaku` (iPhone screen, iOS chrome, list rows),
-   `landing-page.kaku` (12-column desktop page in sections),
-   `brand-sheet.kaku` (logo components, palette, type, applications).
+   `design-system.kaku` (token layers, Light/Dark, foundations sheet, a
+   button with Kind and Size variants, an input with Default, Focus and
+   Error states), `ios-app-screen.kaku` (iPhone screen, iOS chrome, list
+   rows, a tab bar from one Tab component with Icon and State variants),
+   `landing-page.kaku` (12-column desktop page in sections, placed by
+   coordinates), `responsive-landing.kaku` (one landing page on desktop
+   and mobile: every section a component with Desktop and Mobile
+   variants, built with layouts), `product-list.kaku` (a page built with
+   flex and grid layouts, and a product list component with Grid and
+   List variants), `brand-sheet.kaku` (logo components, palette, type,
+   applications).
 
 ## Workflow
 
@@ -67,10 +74,17 @@ on one page before refining one.
 
 Decide the frame sizes, the grid (columns, margins, gutters), the spacing
 scale, the type scale and the colour roles before writing a single
-coordinate, and write them as comments at the top of the file. Do the
-arithmetic in the comments (`6*160 + 5*16 = 1040 = 1168 - 2*64`): `.kaku`
-has no auto layout, so every position is computed, and a plan written down
-is what keeps rows aligned and gaps equal.
+coordinate, and write them as comments at the top of the file.
+
+Then decide what is a layout. Anything that lines up in rows, columns or a
+grid (a product list, a card's photo, title and price, a nav bar, a form, a
+stack of page sections, a row of metrics) is a board with `layout=row`,
+`column` or `grid`. Its shapes have no X,Y, and the gaps and padding come
+from the spacing scale (`gap={space.md}`). That way gaps are equal by
+construction, and a longer text pushes what follows instead of overlapping
+it. Compute coordinates only for free compositions: illustrations, logos,
+overlapping art, a hero image behind text. Do that arithmetic in the
+comments (`6*160 + 5*16 = 1040 = 1168 - 2*64`).
 
 ### 3. Build in layers
 
@@ -81,6 +95,9 @@ on their own `page Components`: a component may be used before it is
 defined, and a plain render shows the first page with content, so the
 screens come out rather than the library. Anything that appears twice is
 a component; anything that varies by theme is a token in a theme set.
+When the same thing comes in versions (a grid and a list view, a button's
+states, sizes), it is one component with `variant` lines, not several
+components.
 This keeps later changes to one line, and the Penpot file stays linked like
 a real design system.
 
@@ -110,9 +127,9 @@ kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one pa
   `24 right of Write`), `centred-x`/`centred-y`/`centred` when it is,
   what it `overlaps`, and its text contrast. A board's `content` line gives
   the margins around everything on it, so empty space shows up.
-  `-n Board/Group` describes one part, `--depth 1` only the top layers,
-  and `--map` adds a coarse character map of each board for the overall
-  arrangement.
+  `-n Board/Group` describes one part (`-n Components`, a page's name,
+  the whole page), `--depth 1` only the top layers, and `--map` adds a
+  coarse character map of each board for the overall arrangement.
 - Lint and describe are cheap and exact; looking is costly and approximate.
   Lint until clean and fix what describe shows (uneven gaps, padding that
   doesn't match, things meant to be centred that aren't), then look at the
@@ -205,6 +222,13 @@ names, into the target: CSS custom properties, a Tailwind theme, Swift
   "nearly invisible" to lint: leave it out of the mockup.
 
 **Layout**
+- A component whose text varies (a card, a list row, a button) gets
+  `layout=column` or `row` and `h=hug` (or `w=hug`), so each copy fits its
+  overrides. Put its copies in a board with `layout=`: `use Card w=fill` in
+  a grid makes every card as wide as its column.
+- `fill` needs space to fill: a `w=fill` shape in a `w=hug` row gets 0 width
+  (lint warns). The board, or one of its shapes, needs a real size.
+- Badges and decorations over a laid-out shape are `absolute`, with X,Y.
 - Size a component exactly to what it shows, so centring a copy centres the
   content.
 - Rows inside a rounded card: inset them by the card's padding instead of
@@ -219,16 +243,37 @@ names, into the target: CSS custom properties, a Tailwind theme, Swift
 - Use overrides to vary component copies (`Title="..."`, `Icon=colour`);
   overrides set fills, not strokes, so build parts that must recolour from
   fills.
+
+**Variants**
+- One component, its versions as `variant` lines right under the component
+  line: `variant View=Grid`, then `variant View=List layout=column
+  Card.Shape=Row`. The first is the default; `use ProductList View=List`
+  picks another.
+- A variant line changes the component's options (`w=`, `layout=`, `gap=`,
+  a fill) and its shapes (`Photo.w=96`, `Label="Delete"`, `hide=Icon`).
+  A shape change reaches every shape with that name, so give the copies in
+  a list one name (`use ProductCard name=Card`) and one line turns them all.
+- Variants can't add shapes: write every shape and `hide=` the extras. A
+  shape only one variant has (a phone's menu button, the "Popular" badge
+  of the featured plan) is written `hidden` and shown there with
+  `show=Menu`, so the other variants needn't list it.
+- Shapes in a component with variants may share a name on purpose (every
+  terminal line named `Line`, so `Line.style=small` restyles them all);
+  lint doesn't flag those.
+- Render or describe the sets with `-n Components` (the page) or
+  `-n ComponentName` (one set) to see every variant side by side, and show
+  each variant in use on a board.
 - The small shapes in the guide (star, heart, check, placeholder) put their
   box's top-left at `M`: use the text's x so they line up.
 
 ## Limits to know
 
-No auto layout (flex/grid): compute positions. No gradient text or strokes;
-gradient stops are evenly spaced. No interactions or prototyping. Spacing
-and sizing tokens are stored but not applied. kaku makes static design
-artefacts; it doesn't write app or site code, though its tokens and specs
-feed straight into that work.
+Layouts have no min/max sizes, margins, `stretch` (use `fill`) or grid
+areas, and `kaku figma` turns them into fixed positions and variants into
+separate components (no Figma component set). No gradient text
+or strokes; gradient stops are evenly spaced. No interactions or
+prototyping. kaku makes static design artefacts; it doesn't write app or
+site code, though its tokens and specs feed straight into that work.
 
 ## Report
 

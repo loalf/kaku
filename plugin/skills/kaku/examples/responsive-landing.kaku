@@ -1,0 +1,339 @@
+# A responsive landing page for a VPS host: desktop (1440) and mobile (390)
+# from the same components, in Light and Dark.
+#
+# Every section is one component with two variants, Device=Desktop and
+# Device=Mobile. The Desktop board uses the defaults; the Mobile board picks
+# Device=Mobile on each copy. Nothing is drawn twice: a variant line only
+# says what changes on a phone (width, padding, a row that becomes a
+# column, smaller headings). What to look for:
+#
+# - Nav: the menu button is written `hidden`, and only Mobile has
+#   `show=Menu` (it also hides the links and actions).
+# - Hero, Features, Pricing: a variant picks the variant of a copy inside
+#   it (`Shot.Size=Compact`, `Header.Device=Mobile`) and changes nested
+#   boards (`Buttons.layout=column`, `Plans.cols=1`).
+# - Button: two properties, Kind and Size; `use Button Kind=Secondary`
+#   keeps the first Size.
+# - Plan: the Featured tier shows the Popular pill and turns its nested
+#   button primary (`Cta.Kind=Primary show=Popular`).
+# - Feature: six variants, one per icon, each `show=` its own.
+# - Terminal: its lines share the name Line, so `Line.style=monoS`
+#   restyles them all.
+#
+#   kaku check responsive-landing.kaku -e landing.png --strict
+#   kaku check responsive-landing.kaku --theme Dark -e landing-dark.png --strict
+#   kaku responsive-landing.kaku -n Mobile -e mobile.png -s 2
+#   kaku responsive-landing.kaku -n Components -e components.png
+#
+# Grid: desktop content 1200 wide in 120 margins (12 columns of 78, 24
+# gutters); mobile content 350 wide in 20 margins.
+# Spacing: 4 8 12 16 24 32 48, sections 96 apart on desktop, 64 on mobile.
+# Type: Plus Jakarta Sans for headings, Inter for text, JetBrains Mono in
+# the terminal. Display 60/38, H2 40/28, H3 20, lead 20/17, body 15.
+file "Basalt Cloud"
+
+tokens Core
+  spacing space xs=4 sm=8 md=12 lg=16 xl=24 xxl=32 xxxl=48 section=96 sectionM=64 margin=120 marginM=20
+  radius radius sm=8 md=10 lg=16 xl=24 pill=999
+  font-family font sans="Plus Jakarta Sans" text=Inter mono="JetBrains Mono"
+  typography type.display font={font.sans} size=60 weight=800 lh=1.1 ls=-1.5
+  typography type.displayM font={font.sans} size=38 weight=800 lh=1.15 ls=-1
+  typography type.h2 font={font.sans} size=40 weight=700 lh=1.25 ls=-0.8
+  typography type.h2m font={font.sans} size=28 weight=700 lh=1.3 ls=-0.4
+  typography type.h3 font={font.sans} size=20 weight=700 lh=1.3
+  typography type.logo font={font.sans} size=20 weight=800 lh=1.2 ls=-0.4
+  typography type.stat font={font.sans} size=36 weight=800 lh=1.3 ls=-1
+  typography type.price font={font.sans} size=40 weight=800 lh=1.3 ls=-1
+  typography type.lead font={font.text} size=20 weight=400 lh=1.55
+  typography type.leadM font={font.text} size=17 weight=400 lh=1.55
+  typography type.body font={font.text} size=15 weight=400 lh=1.55
+  typography type.small font={font.text} size=14 weight=400 lh=1.45
+  typography type.ui font={font.text} size=15 weight=600 lh=1.3
+  typography type.uiSm font={font.text} size=14 weight=600 lh=1.3
+  typography type.eyebrow font={font.text} size=13 weight=700 lh=1.3 ls=0.8 case=uppercase
+  typography type.mono font={font.mono} size=14 weight=400 lh=1.6
+  typography type.monoS font={font.mono} size=12 weight=400 lh=1.6
+  # The terminal is dark in both themes.
+  color color.term fg=#E6E9F4 muted=#8C94AE green=#4ADE80 accent=#A5B4FC line=#2A3150 close=#FF5F57 min=#FEBC2E max=#28C840
+tokens Light
+  color color.bg default=#FFFFFF subtle=#F5F6FA
+  color color.fg default=#0E1324 muted=#525B70
+  color color line=#E3E6EE surface=#FFFFFF success=#15803D
+  color color.accent base=#4338CA on=#FFFFFF soft=#EEF0FF
+  color color.term bg=#0E1324 bar=#1A2038
+tokens Dark
+  color color.bg default=#0A0D18 subtle=#0F1324
+  color color.fg default=#EEF1F8 muted=#A1A9C0
+  color color line=#262C45 surface=#151A2E success=#4ADE80
+  color color.accent base=#8B93FF on=#0A0D18 soft=#1C2150
+  color color.term bg=#121731 bar=#1C2242
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style display typo={type.display} {color.fg.default}
+style displayM typo={type.displayM} {color.fg.default}
+style h2 typo={type.h2} {color.fg.default}
+style h2m typo={type.h2m} {color.fg.default}
+style h3 typo={type.h3} {color.fg.default}
+style logo typo={type.logo} {color.fg.default}
+style stat typo={type.stat} {color.fg.default}
+style price typo={type.price} {color.fg.default}
+style lead typo={type.lead} {color.fg.muted}
+style leadM typo={type.leadM} {color.fg.muted}
+style body typo={type.body} {color.fg.muted}
+style spec typo={type.body} {color.fg.default}
+style small typo={type.small} {color.fg.muted}
+style nav typo={type.ui} {color.fg.default}
+style btn typo={type.ui} {color.accent.on}
+style btnSm typo={type.uiSm} {color.accent.on}
+style eyebrow typo={type.eyebrow} {color.accent.base}
+style pill typo={type.uiSm} {color.accent.base}
+style mono typo={type.mono} {color.term.fg}
+style monoS typo={type.monoS} {color.term.fg}
+
+page Landing
+board Desktop w=1440 h=hug {color.bg.default} layout=column
+  use Nav w=fill
+  use Hero w=fill
+  use Stats w=fill
+  use Features w=fill
+  use Pricing w=fill
+  use Cta w=fill
+  use Footer w=fill
+
+# The same page on a phone: the same copies, each with Device=Mobile.
+board Mobile w=390 h=hug {color.bg.default} layout=column
+  use Nav w=fill Device=Mobile
+  use Hero w=fill Device=Mobile
+  use Stats w=fill Device=Mobile
+  use Features w=fill Device=Mobile
+  use Pricing w=fill Device=Mobile
+  use Cta w=fill Device=Mobile
+  use Footer w=fill Device=Mobile
+
+page Components
+# Sections down the left (each a Desktop/Mobile set), parts on the right.
+
+# ---- Sections ------------------------------------------------------------
+
+# Desktop: logo, links, actions. Mobile: logo and a menu button, which only
+# the Mobile variant shows.
+component Nav 0,0 w=1440 h=72 {color.bg.default} layout=row justify-content=space-between align-items=center padding=0,{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 h=64 padding=0,{space.marginM} hide=Links,Actions show=Menu
+  use Logo
+  board Links w=hug h=hug none layout=row gap={space.xxl}
+    text Product "Product" style=nav
+    text Pricing "Pricing" style=nav
+    text Regions "Regions" style=nav
+    text Docs "Docs" style=nav
+  board Actions w=hug h=hug none layout=row align-items=center gap={space.md}
+    use Button name=SignIn Kind=Secondary Size=Small Label="Sign in"
+    use Button name=Start Size=Small Label="Get started"
+  # 24 box, three 20x2 bars at y 5, 11, 17 (5..19, centred on 12).
+  board Menu w=24 h=24 none hidden
+    rect Bar 2,5 20x2 {color.fg.default} r=1 repeat=3,0,6
+
+# Desktop: copy on the left (fills 1200 - 480 - 64 = 656), terminal on the
+# right. Mobile: one column, the terminal under the copy at full width,
+# the buttons stacked.
+component Hero 0,300 w=1440 h=hug {color.bg.default} layout=row align-items=center gap=64 padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 layout=column align-items=start gap={space.xxxl} padding={space.xxxl},{space.marginM},{space.sectionM},{space.marginM} Headline.style=displayM Lead.style=leadM Buttons.layout=column Buttons.w=fill Primary.w=fill Secondary.w=fill Shot.Size=Compact Shot.w=fill Divider.w=390
+  board Copy w=fill h=hug none layout=column gap={space.xl}
+    use Pill name=Eyebrow Label="New · ARM servers from $4/mo"
+    text Headline w=fill "Cloud servers\nready in seconds" style=display
+    text Lead w=fill "Fast VPS with dedicated vCPUs, NVMe storage and hourly billing, in 18 regions. Root access in under a minute." style=lead
+    board Buttons w=hug h=hug none layout=row gap={space.md}
+      use Button name=Primary Label="Deploy a server"
+      use Button name=Secondary Kind=Secondary Label="See pricing"
+    text Fineprint "No card needed · $100 credit for 60 days" style=small
+  use Terminal name=Shot
+  # The line under the nav, at the top edge, outside the layout.
+  rect Divider 0,0 1440x1 {color.line} absolute
+
+component Stats 0,1400 w=1440 h=hug {color.bg.subtle} layout=grid cols=4 gap={space.xxl} padding={space.xxxl},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 cols=2 gap={space.xl} padding={space.xxl},{space.marginM}
+  use Stat w=fill Value="99.99%" Label="Uptime SLA, credited if we miss it"
+  use Stat w=fill Value="18" Label="Regions on five continents"
+  use Stat w=fill Value="52 s" Label="Median time to first SSH login"
+  use Stat w=fill Value="7 GB/s" Label="NVMe Gen4 reads on every plan"
+
+# Six cards in 3 columns ((1200 - 2*24) / 3 = 384), one column on mobile.
+# Each card picks its icon variant.
+component Features 0,1900 w=1440 h=hug {color.bg.default} layout=column align-items=center gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Grid.cols=1 Grid.gap={space.lg}
+  use SectionHeader name=Header Eyebrow="Why Basalt" Title="Fast hardware, honest pricing" Lead="The same machines we run our own platform on, without the cloud-tax: no egress fees, no surprise line items."
+  board Grid w=fill h=hug none layout=grid cols=3 gap={space.xl}
+    use Feature w=fill Icon=Cpu Title="Dedicated vCPUs" Body="AMD EPYC cores reserved for your server, never shared or oversold."
+    use Feature w=fill Icon=Disk Title="NVMe on every plan" Body="Gen4 NVMe storage with daily snapshots included, not sold as an add-on."
+    use Feature w=fill Icon=Globe Title="18 regions" Body="Deploy close to your users, from Frankfurt and Ashburn to São Paulo and Tokyo."
+    use Feature w=fill Icon=Shield Title="DDoS protection" Body="Always-on filtering up to 1 Tbps on every server, at no extra cost."
+    use Feature w=fill Icon=Bolt Title="Up in under a minute" Body="Pick an image, add your SSH key and log in about 52 seconds later."
+    use Feature w=fill Icon=Term Title="API and CLI" Body="Script servers, firewalls, snapshots and DNS from your terminal or CI."
+
+# Four plans in 4 columns ((1200 - 3*24) / 4 = 282), one column on mobile.
+# Standard is the Featured variant of Plan.
+component Pricing 0,3800 w=1440 h=hug {color.bg.subtle} layout=column align-items=center gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Plans.cols=1 Plans.gap={space.lg} Note.w=fill
+  use SectionHeader name=Header Eyebrow="Pricing" Title="Simple, predictable pricing" Lead="Billed by the hour and capped at the monthly price. Bandwidth, IPv4 and snapshots included."
+  board Plans w=fill h=hug none layout=grid cols=4 gap={space.xl}
+    use Plan w=fill
+    use Plan w=fill Tier=Featured PlanName="Standard" Price="$12" Desc="For production apps, APIs and busy stores." SpecCpu/Label="2 vCPU" SpecRam/Label="4 GB RAM" SpecDisk/Label="80 GB NVMe" SpecNet/Label="3 TB transfer" Cta/Label="Deploy Standard"
+    use Plan w=fill PlanName="Performance" Price="$24" Desc="For databases, CI runners and game servers." SpecCpu/Label="4 vCPU" SpecRam/Label="8 GB RAM" SpecDisk/Label="160 GB NVMe" SpecNet/Label="5 TB transfer" Cta/Label="Deploy Performance"
+    use Plan w=fill PlanName="Pro" Price="$48" Desc="For heavy workloads that need room to grow." SpecCpu/Label="8 vCPU" SpecRam/Label="16 GB RAM" SpecDisk/Label="320 GB NVMe" SpecNet/Label="8 TB transfer" Cta/Label="Deploy Pro"
+  text Note w=720 "Prices exclude VAT. Need more? Dedicated CPU plans go up to 64 vCPU and 256 GB RAM." style=small align=center
+
+# A panel inside the section's margins: a row on desktop, a column on mobile.
+component Cta 0,6400 w=1440 h=hug {color.bg.default} layout=column padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 padding={space.sectionM},{space.marginM} Panel.layout=column Panel.align-items=start Panel.gap={space.xl} Panel.padding={space.xxl},{space.xl} CtaTitle.style=h2m CtaLead.style=leadM Actions.layout=column Actions.w=fill Primary.w=fill Secondary.w=fill
+  board Panel w=fill h=hug {color.accent.soft} r={radius.xl} layout=row justify-content=space-between align-items=center gap={space.xxl} padding={space.xxxl},{space.sectionM}
+    board Text w=fill h=hug none layout=column gap={space.md}
+      text CtaTitle w=fill "Your first server is on us" style=h2
+      text CtaLead w=fill "Get $100 in credit for 60 days, and free help moving your apps over." style=lead
+    board Actions w=hug h=hug none layout=row gap={space.md}
+      use Button name=Primary Label="Claim $100 credit"
+      use Button name=Secondary Kind=Secondary Label="Talk to an engineer"
+
+component Footer 0,7100 w=1440 h=hug {color.bg.default} layout=column gap={space.xxxl} padding={space.sectionM},{space.margin},{space.xxl},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.xxxl},{space.marginM},{space.xxl},{space.marginM} Top.layout=column Top.gap={space.xxl} Columns.w=fill Columns.gap={space.xl} Bottom.layout=column Bottom.align-items=start Bottom.gap={space.md} Divider.w=390
+  board Top w=fill h=hug none layout=row justify-content=space-between gap=64
+    board Brand w=hug h=hug none layout=column gap={space.lg}
+      use Logo
+      text Tagline w=260 "Fast, honest cloud servers. Built and run in Lisbon." style=small
+    board Columns w=hug h=hug none layout=row gap=80
+      use LinkColumn name=ProductLinks
+      use LinkColumn name=CompanyLinks Heading="Company" Link1="About" Link2="Blog" Link3="Careers" Link4="Press"
+      use LinkColumn name=ResourceLinks Heading="Resources" Link1="Docs" Link2="API" Link3="Status" Link4="Changelog"
+  rect Rule w=fill h=1 {color.line}
+  board Bottom w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text Copyright "© 2026 Basalt Cloud" style=small
+    board Status w=hug h=hug none layout=row align-items=center gap={space.sm}
+      ellipse Dot w=8 h=8 {color.success}
+      text StatusLabel "All systems operational" style=small
+  rect Divider 0,0 1440x1 {color.line} absolute
+
+# ---- Parts -----------------------------------------------------------------
+
+# A server rack in a rounded square: three 18x4 units at y 8, 14, 20
+# (8..24, centred on 16).
+component Logo 2200,0 w=hug h=hug none layout=row align-items=center gap={space.md}
+  board Mark w=32 h=32 {color.accent.base} r={radius.sm}
+    rect Unit 7,8 18x4 {color.accent.on} r=2 repeat=3,0,6
+  text Word "Basalt" style=logo
+
+# Two properties, four variants: Kind picks the colours, Size the padding
+# and type. `use Button Kind=Secondary` keeps the first Size (Large).
+component Button 2200,200 w=hug h=hug {color.accent.base} r={radius.md} layout=row justify-content=center align-items=center padding=14,22
+  variant Kind=Primary Size=Large
+  variant Kind=Secondary Size=Large {color.surface} stroke={color.line} Label.color={color.fg.default}
+  variant Kind=Primary Size=Small padding=9,14 Label.style=btnSm
+  variant Kind=Secondary Size=Small {color.surface} stroke={color.line} padding=9,14 Label.style=btnSm Label.color={color.fg.default}
+  text Label "Deploy a server" style=btn
+
+component Pill 2360,0 w=hug h=hug {color.accent.soft} r={radius.pill} layout=row align-items=center padding=4,12
+  text Label "Popular" style=pill
+
+# Centred over the content on desktop, left-aligned on a phone.
+component SectionHeader 2200,500 w=720 h=hug none layout=column align-items=center gap={space.md}
+  variant Device=Desktop
+  variant Device=Mobile w=350 align-items=start Title.style=h2m Title.align=left Lead.style=leadM Lead.align=left
+  text Eyebrow "Section" style=eyebrow
+  text Title w=fill "Section title" style=h2 align=center
+  text Lead w=fill "A sentence or two that says what the section is about." style=lead align=center
+
+# Large on desktop (480 wide, 14 px mono), Compact on a phone (12 px).
+# Every line is named Line so one variant change restyles them all (lint
+# allows the shared name inside a variant component).
+component Terminal 2200,900 w=480 h=hug {color.term.bg} r={radius.lg} stroke={color.term.line} layout=column shadow=0,24,48,-16,#0E132440
+  variant Size=Large
+  variant Size=Compact w=350 Line.style=monoS Host.style=monoS Body.padding={space.lg} Body.gap={space.xs}
+  board Bar w=fill h=40 {color.term.bar} layout=row align-items=center gap={space.sm} padding=0,{space.lg}
+    ellipse Close w=10 h=10 {color.term.close}
+    ellipse Min w=10 h=10 {color.term.min}
+    ellipse Max w=10 h=10 {color.term.max}
+    text Host "root@web-01: ~" style=mono {color.term.muted}
+  board Body w=fill h=hug none layout=column gap=6 padding={space.xl}
+    text Line "$ basalt deploy --plan s2 --region fra1" style=mono
+    text Line "Creating web-01 in Frankfurt …" style=mono {color.term.muted}
+    text Line "✓ 2 vCPU · 4 GB RAM · 80 GB NVMe" style=mono {color.term.green}
+    text Line "✓ IPv4 203.0.113.42 · IPv6 ready" style=mono {color.term.green}
+    text Line "✓ SSH key added (ed25519)" style=mono {color.term.green}
+    text Line "Ready in 52 s" style=mono {color.term.accent}
+    text Line "$ ssh root@203.0.113.42" style=mono
+
+component Stat 2200,1400 w=276 h=hug none layout=column gap={space.xs}
+  text Value "99.99%" style=stat
+  text Label w=fill "Uptime SLA" style=small
+
+# Six variants, one per icon: the icons are all hidden, and each variant
+# shows its own. They are 24 boxes at 12,12 (12..36) in a 48 tile.
+component Feature 2200,1900 w=384 h=hug {color.surface} r={radius.lg} stroke={color.line} layout=column gap={space.lg} padding={space.xl}
+  variant Icon=Cpu show=Cpu
+  variant Icon=Disk show=Disk
+  variant Icon=Globe show=Globe
+  variant Icon=Shield show=Shield
+  variant Icon=Bolt show=Bolt
+  variant Icon=Term show=Term
+  board Tile w=48 h=48 {color.accent.soft} r={radius.md}
+    group Cpu hidden
+      rect Chip 16,16 16x16 none stroke={color.accent.base}/2 r=3
+      rect Core 21,21 6x6 {color.accent.base} r=1
+      path Pins "M20,12 v3 M28,12 v3 M20,33 v3 M28,33 v3 M12,20 h3 M12,28 h3 M33,20 h3 M33,28 h3" stroke={color.accent.base}/2 cap=round
+    group Disk hidden
+      rect Drive 12,14 24x6 none stroke={color.accent.base}/2 r=2 repeat=3,0,7
+      circle Led 16.5,17 1.5 {color.accent.base} repeat=3,0,7
+    group Globe hidden
+      circle Earth 24,24 12 none stroke={color.accent.base}/2
+      ellipse Meridian 19,12 10x24 none stroke={color.accent.base}/2
+      line Equator 12,24 36,24 stroke={color.accent.base}/2
+    group Shield hidden
+      path Guard "M24,12 l9,3.5 v6.5 c0,6 -4,9.5 -9,12 c-5,-2.5 -9,-6 -9,-12 v-6.5 z" stroke={color.accent.base}/2
+      path Tick "M20,23.5 l3,3 l5.5,-6" stroke={color.accent.base}/2 cap=round
+    group Bolt hidden
+      path Flash "M26.5,12 l-10,14 h7 l-2,10 l10,-14 h-7 z" {color.accent.base}
+    group Term hidden
+      rect Window 12,14 24x20 none stroke={color.accent.base}/2 r=3
+      path Prompt "M17,21 l4,3 l-4,3" stroke={color.accent.base}/2 cap=round
+      line Cursor 23,28 29,28 stroke={color.accent.base}/2 cap=round
+  text Title w=fill "Feature" style=h3
+  text Body w=fill "What it does for you." style=body
+
+# Regular, or Featured: an accent border, the Popular pill and a primary
+# button. The first copy shows Starter, as written here.
+component Plan 2200,2300 w=282 h=hug {color.surface} r={radius.lg} stroke={color.line} layout=column gap={space.xl} padding=28
+  variant Tier=Regular
+  variant Tier=Featured stroke={color.accent.base}/2 Cta.Kind=Primary show=Popular
+  # A fixed 28 high, so the price lines up whether the pill shows or not.
+  board Top w=fill h=28 none layout=row justify-content=space-between align-items=center
+    text PlanName "Starter" style=h3
+    use Pill name=Popular hidden
+  board PriceRow w=hug h=hug none layout=row align-items=center gap={space.md}
+    text Price "$5" style=price
+    text Period "per month" style=body
+  text Desc w=fill "For side projects, bots and small sites." style=small
+  rect Rule w=fill h=1 {color.line}
+  board Specs w=fill h=hug none layout=column gap={space.md}
+    use Spec name=SpecCpu
+    use Spec name=SpecRam Label="1 GB RAM"
+    use Spec name=SpecDisk Label="25 GB NVMe"
+    use Spec name=SpecNet Label="1 TB transfer"
+  use Button name=Cta w=fill Kind=Secondary Label="Deploy Starter"
+
+# The check is 12x9 with its box's top-left at 2,3.5: centred in 16.
+component Spec 2600,1400 w=hug h=hug none layout=row align-items=center gap=10
+  board Tick w=16 h=16 none
+    path Check "M2,3.5 m0,5 l4,4 l8,-9" stroke={color.accent.base}/2 cap=round
+  text Label "1 vCPU" style=spec
+
+component LinkColumn 2900,1400 w=hug h=hug none layout=column gap={space.md}
+  text Heading "Product" style=nav
+  text Link1 "Cloud servers" style=small
+  text Link2 "Dedicated CPU" style=small
+  text Link3 "Object storage" style=small
+  text Link4 "Pricing" style=small

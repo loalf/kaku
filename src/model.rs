@@ -350,6 +350,12 @@ pub struct Shape {
     /// Set on the main of a component (the shape copies follow).
     #[serde(deserialize_with = "de::bool")]
     pub main_instance: bool,
+    /// On a variant's main: its property values (`Grid, Large`).
+    #[serde(deserialize_with = "de::opt_string")]
+    pub variant_name: Option<String>,
+    /// The board that holds a component's variants.
+    #[serde(deserialize_with = "de::bool")]
+    pub is_variant_container: bool,
     /// Design tokens linked to the shape: attribute -> token name.
     #[serde(deserialize_with = "de::map")]
     pub applied_tokens: Map<String, Value>,
@@ -544,17 +550,32 @@ impl Page {
         self.objects.get(id)
     }
 
-    /// Children of `id` in paint order (first = bottom-most).
+    /// Children of `id` in paint order (first = bottom-most). A board with
+    /// a flex or grid layout lists its children from the top layer down
+    /// (the order the layout places them in) and paints them by
+    /// `layoutItemZIndex`, then in layout order (`sort-layout-children-z-index`).
     pub fn children(&self, id: &str) -> Vec<&Shape> {
-        self.objects
-            .get(id)
-            .map(|s| {
-                s.shapes
-                    .iter()
-                    .filter_map(|c| self.objects.get(c))
-                    .collect()
-            })
-            .unwrap_or_default()
+        let Some(parent) = self.objects.get(id) else {
+            return Vec::new();
+        };
+        let children: Vec<&Shape> = parent
+            .shapes
+            .iter()
+            .filter_map(|c| self.objects.get(c))
+            .collect();
+        if !parent.has_layout() {
+            return children;
+        }
+        let reverse = parent.is_flex_reverse();
+        let mut indexed: Vec<(usize, &Shape)> = children.into_iter().enumerate().collect();
+        indexed.sort_by(|(ia, a), (ib, b)| {
+            let za = a.layout_item_z_index.unwrap_or(0.0);
+            let zb = b.layout_item_z_index.unwrap_or(0.0);
+            za.partial_cmp(&zb)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| if reverse { ia.cmp(ib) } else { ib.cmp(ia) })
+        });
+        indexed.into_iter().map(|(_, s)| s).collect()
     }
 
     /// Top-level shapes of the page (immediate children of the root frame).

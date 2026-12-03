@@ -7,8 +7,8 @@ use anyhow::{Result, bail};
 use image::RgbaImage;
 
 use crate::geom::Rect;
-use crate::model::{Page, Shape};
 use crate::kaku::Origin;
+use crate::model::{Page, Shape};
 
 /// Parse `X,Y,WxH` (or `X,Y,W,H`), in canvas coordinates.
 pub fn parse_crop(s: &str) -> std::result::Result<Rect, String> {
@@ -129,9 +129,16 @@ pub fn find_layer<'a, 'p>(layers: &'a [Layer<'p>], sel: &str) -> Result<&'a Laye
         return Ok(l);
     }
     let named: Vec<&Layer> = layers.iter().filter(|l| l.shape.name == sel).collect();
+    // Of several, the one board at the top level: a component's set of
+    // variants, whose mains have its name too.
+    let top: Vec<&&Layer> = named
+        .iter()
+        .filter(|l| l.shape.parent_id.as_deref() == Some(crate::model::ROOT_ID))
+        .collect();
     match named.as_slice() {
         [] => bail!("no visible layer with id, path or name '{sel}'"),
         [one] => Ok(one),
+        _ if top.len() == 1 => Ok(top[0]),
         many => {
             let mut lines: Vec<String> = many
                 .iter()

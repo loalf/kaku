@@ -92,8 +92,12 @@ in percent (0.5 becomes 50), as Figma's opacity variables are.
 Not yet carried over:
 
 - palette colours (they would become colour styles): layers get the values
-- flex and grid layouts in `.penpot` files: their children keep their
-  positions, but the frame is not an auto layout
+- flex and grid layouts (`layout=` in `.kaku`, or from `.penpot` files): their
+  children keep their positions, but the frame is not an auto layout, and
+  gap and padding tokens are not linked
+- component variants (`variant` lines in `.kaku`, or Penpot's variants): each
+  variant becomes its own component inside the frame that held the set, not
+  a Figma component set, so instances can't switch variant
 - several strokes with different widths or positions on one layer (Figma has
   one width and position per layer: the first stroke's is used)
 - image crops, and the square line end (a square cap is used)

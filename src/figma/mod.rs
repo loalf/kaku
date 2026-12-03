@@ -274,9 +274,14 @@ impl Cx<'_> {
                 };
                 m.insert(key.into(), json!(c));
             }
-            if s.has_layout() {
+            if s.is_variant_container {
                 self.warn(format!(
-                    "'{}': flex and grid layouts become fixed positions",
+                    "'{}': its variants become separate components in a frame (not a component set)",
+                    s.name
+                ));
+            } else if s.has_layout() {
+                self.warn(format!(
+                    "'{}': its flex or grid layout becomes fixed positions (every layer keeps its place)",
                     s.name
                 ));
             }
@@ -327,10 +332,14 @@ impl Cx<'_> {
                 "typography" if text => "textStyle",
                 "fontSize" | "fontFamily" | "fontWeight" | "letterSpacing" if text => attr,
                 "fill" | "strokeColor" | "strokeWidth" => continue,
-                "rotation" | "lineHeight" => {
+                "rotation" | "lineHeight" | "rowGap" | "columnGap" | "p1" | "p2" | "p3" | "p4"
+                | "width" | "height" => {
                     self.unlinked.insert(match attr.as_str() {
                         "rotation" => "rotation".into(),
-                        _ => "line height".into(),
+                        "lineHeight" => "line height".into(),
+                        "width" | "height" => "size".into(),
+                        // Layouts become fixed positions.
+                        _ => "gap and padding".into(),
                     });
                     continue;
                 }

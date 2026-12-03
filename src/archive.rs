@@ -243,6 +243,30 @@ impl Archive {
         })
     }
 
+    /// The ids of the components that are variants (their record has a
+    /// `variantId`), in every file.
+    pub fn variant_components(&self) -> std::collections::HashSet<String> {
+        let mut out = std::collections::HashSet::new();
+        for f in &self.files {
+            let prefix = format!("files/{}/components/", f.id);
+            for name in &self.names {
+                let Some(rest) = name.strip_prefix(&prefix) else {
+                    continue;
+                };
+                if rest.contains('/') || !rest.ends_with(".json") {
+                    continue;
+                }
+                if let Ok(v) = self.read_json(name)
+                    && v.get("variantId").is_some_and(|v| !v.is_null())
+                    && let Some(id) = v.get("id").and_then(|i| i.as_str())
+                {
+                    out.insert(id.to_string());
+                }
+            }
+        }
+        out
+    }
+
     /// The design tokens of the first file (`tokens.json`), if it has any.
     pub fn tokens(&self) -> Option<Value> {
         let file = self.files.first()?;

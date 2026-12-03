@@ -1,7 +1,9 @@
 # Playbook: screens for the web and for apps
 
 For websites, landing pages, dashboards, and iOS, iPadOS and Android app
-screens. See `examples/landing-page.kaku` (desktop web) and
+screens. See `examples/landing-page.kaku` (desktop web),
+`examples/responsive-landing.kaku` (the same page on desktop and mobile,
+from components with Desktop and Mobile variants) and
 `examples/ios-app-screen.kaku` (iPhone) for complete, lint-clean screens.
 Build the tokens and components first (`references/tokens.md`).
 
@@ -27,14 +29,26 @@ at a time.
 
 - **Desktop**: 12 columns, 24 px gutters, 120 px margins at 1440 (columns of
   78; column n starts at `120 + (n-1)*102`). Write that formula in a
-  comment and place everything on it.
+  comment and place everything on it. A section's content can be a board
+  with `layout=grid cols=12 gap=24` and `span=` per block, which keeps it on
+  the grid by construction.
+- **Lists and card grids**: a board with `layout=grid cols=N` (or
+  `layout=column` for a list) holding copies with `w=fill`, never copies
+  placed by hand. Content shown both as a grid and as a list is one
+  component with `variant View=Grid` and `variant View=List` lines
+  (`examples/product-list.kaku`).
 - **Tablet**: 8 columns, 24 px gutters, 32-48 px margins.
 - **Mobile**: 4 columns, 16 px gutters, 16-20 px margins.
 - Vertical rhythm on a 4 or 8 px scale. Section padding on the web: 64-128
   px; on phones: 24-32 px between groups, 16 px margins.
 - Responsive work: draw the key breakpoints (390, 768, 1440) as separate
   boards and keep the content and order the same; reflow columns, don't
-  shrink everything.
+  shrink everything. Make each section a component with a variant per
+  breakpoint (`variant Device=Desktop`, `variant Device=Mobile w=390
+  layout=column Grid.cols=1 Title.style=h2m`), and build each board from
+  the same copies (`use Hero w=fill Device=Mobile`): the content is
+  written once, and only what reflows is in the variant lines
+  (`examples/responsive-landing.kaku`).
 
 ## Web pages
 
@@ -110,12 +124,16 @@ Start from `examples/ios-app-screen.kaku` and swap the chrome:
 A screen is rarely one image. When it matters, draw the empty, loading,
 error and filled states, and the key steps of a flow, as boards side by side
 with the same frame size, named so they sort (`01 Sign in`, `02 Verify`,
-`03 Done`).
+`03 Done`). The states of a single part (an input with an error, a button
+that is disabled) are variants of its component, not separate drawings
+(`examples/design-system.kaku`).
 
 ## From mockup to code
 
 kaku produces the design; when the user also wants it built, use the
-mockup as the spec: the grid and spacing comments become layout code, the
+mockup as the spec: the boards with `layout=` map to flexbox and CSS grid
+(`gap`, `padding`, `justify-content` and `align-items` mean the same), the
+grid and spacing comments become layout code, the
 tokens become CSS variables or theme files (`references/tokens.md`), the
 components map to code components with the same names. Measure from the
 `.kaku` coordinates, not from the image.

@@ -378,10 +378,7 @@ impl<'a> Renderer<'a> {
     }
 
     fn frame_shape(&self, shape: &Shape, rid: &str) -> Vec<Node> {
-        let mut childs = self.page.children(&shape.id);
-        if shape.has_layout() {
-            childs = sort_layout_children_z_index(childs, shape.is_flex_reverse());
-        }
+        let childs = self.page.children(&shape.id);
         let children: Vec<Node> = childs
             .into_iter()
             .filter_map(|c| self.shape_wrapper(c))
@@ -559,17 +556,4 @@ fn fix_radius(w: f64, h: f64, rs: &[f64]) -> Vec<f64> {
     } else {
         rs.to_vec()
     }
-}
-
-/// `sort-layout-children-z-index`.
-fn sort_layout_children_z_index(children: Vec<&Shape>, reverse: bool) -> Vec<&Shape> {
-    let mut indexed: Vec<(usize, &Shape)> = children.into_iter().enumerate().collect();
-    indexed.sort_by(|(ia, a), (ib, b)| {
-        let za = a.layout_item_z_index.unwrap_or(0.0);
-        let zb = b.layout_item_z_index.unwrap_or(0.0);
-        za.partial_cmp(&zb)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| if reverse { ia.cmp(ib) } else { ib.cmp(ia) })
-    });
-    indexed.into_iter().map(|(_, s)| s).collect()
 }

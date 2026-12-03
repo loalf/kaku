@@ -52,7 +52,7 @@ board "Cooking pot" 400x400 cream
 
 | Shape | Arguments |
 |---|---|
-| `board NAME WxH [X,Y] [fill]` | An artboard. Default fill white. Boards without a position are placed left to right. |
+| `board NAME WxH [X,Y] [fill]` | An artboard. Default fill white. Boards without a position are placed left to right. `layout=` places its children (see Layouts). |
 | `group NAME` | Groups the indented shapes under it. |
 | `rect NAME X,Y WxH [fill]` | Rectangle. `r=` rounds corners. |
 | `ellipse NAME X,Y WxH [fill]` | Ellipse in that box. |
@@ -64,6 +64,7 @@ board "Cooking pot" 400x400 cream
 | `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. Embedded in the .penpot. |
 | `component NAME WxH [X,Y] [fill]` | A reusable component (top level only; see below). |
 | `use COMPONENT X,Y [overrides]` | A copy of a component. |
+| `variant PROPERTY=VALUE [changes]` | A version of the component it is in (see Variants). |
 
 Rectangles, ellipses, circles and polygons with neither fill nor stroke get
 Penpot's default grey.
@@ -124,6 +125,107 @@ board Home 600x380
   font options (`size= font= weight= lh= ls=`) become typographies; shapes
   and texts that use them stay linked to them.
 
+## Layouts
+
+A board or component with `layout=` places its children itself, like CSS
+flexbox and grid. Leave X,Y out of them: the layout works out the positions,
+and the sizes of the shapes that fill.
+
+```
+palette ink=#1B1F24 muted=#6B7280 line=#E5E7EB photo=#F3EDE4 accent=#E4572E
+style name size=16 weight=600 ink
+style price size=14 muted
+
+component ProductCard w=240 h=hug white r=12 stroke=line layout=column gap=8 padding=16
+  rect Photo w=fill h=180 photo r=8
+  text Name "Runner 2" style=name w=fill
+  text Price "€89" style=price
+  rect Badge 12,12 56x24 accent r=12 absolute
+
+board Shop w=1200 h=hug layout=column gap=32 padding=32
+  board Header w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text Title "New arrivals" size=28 weight=bold lh=1.4 ink
+    text Count "8 products" style=price
+  board Products w=fill h=hug none layout=grid cols=4 gap=24
+    use ProductCard w=fill repeat=3
+    use ProductCard w=fill Name="Trail X with a longer name" hide=Badge
+    use ProductCard w=fill span=2 Name="Feature"
+```
+
+- `layout=row` or `column` lines the shapes up; `layout=grid cols=4` puts
+  them in a grid (`cols=1fr,2fr,240,auto,25%` for uneven columns). The
+  order of the lines is the order in the layout.
+- On the board: `gap=N` (or `ROW,COLUMN`) and `padding=` (1 to 4 values in
+  CSS order) take numbers or spacing tokens. `align-items=start|center|end`
+  places shapes across the line (in a grid, up and down in the cell).
+  `justify-content=start|center|end|space-between|space-around|space-evenly`
+  shares out the space along a row or column. `justify-items=` places
+  shapes left and right in their grid cell. `wrap` lets a row break into
+  lines.
+- Sizes: `w=` and `h=` take a number, `fill` (the space the layout gives:
+  what's left in the row, the width of the column, the grid cell) or `hug`
+  (a board as big as its content plus padding). A board can leave out WxH
+  and give `w= h=` instead. A text with `w=fill` wraps to the space it
+  gets.
+- On a shape: `align-self=` overrides `align-items=`. In a grid, `col=` and
+  `row=` (from 1) pick the cell, `span=2` or `span=2x2` spans cells, and
+  `justify-self=` overrides `justify-items=`.
+- `absolute` keeps a shape's X,Y and takes it out of the layout (a badge on
+  a card). Hidden shapes, also those hidden with `use ... hide=`, take no
+  space.
+- Copies are laid out again with their overrides: a longer name makes that
+  card taller. `use` in a layout takes `w=fill` and the options above, and
+  `repeat=N` without offsets.
+- A shape that fills counts as nothing when its board hugs: `w=fill` in a
+  `w=hug` row gets no width (lint warns). Give one of them a size.
+- The .penpot file keeps the layout, so Penpot goes on laying the board out
+  when you edit it. `kaku figma` turns layouts into fixed positions.
+
+## Variants
+
+One component, several versions: a product list as a grid or as a list, a
+button enabled or disabled. Each `variant` line inside the component is a
+version, and says what changes; the shapes are written once.
+
+```
+component ProductList w=1200 h=hug none layout=grid cols=4 gap=24
+  variant View=Grid
+  variant View=List layout=column gap=16 Card.Shape=Row
+  use ProductCard name=Card w=fill
+  use ProductCard name=Card w=fill Name="Trail X" Price="€119"
+  use ProductCard name=Card w=fill Name="Court Classic" Price="€95"
+
+component ProductCard w=282 h=hug white r=16 layout=column gap=8 padding=16
+  variant Shape=Tall
+  variant Shape=Row w=640 layout=row align-items=center gap=24 Photo.w=96 Photo.h=96
+  rect Photo w=fill h=220 photo r=12
+  text Name "Runner 2" style=name w=fill
+  text Price "€89" style=price
+
+board Shop w=1440 h=hug layout=column padding=48,120
+  use ProductList w=fill View=List
+```
+
+- `View=Grid` is a **property** and its value: any `KEY=VALUE` that isn't an
+  option or a shape's name. Every variant gives every property (`Size=L
+  State=Disabled`), and no two have the same values.
+- The rest of the line changes the variant: a colour, flags and component
+  options (`w=`, `layout=`, `gap=`, ...) replace the component's; options
+  the new layout doesn't use (`cols=` in a column) are dropped.
+  `Shape=VALUE`, `Shape.option=VALUE`, `hide=A,B` and `show=A,B` change
+  shapes like `use` overrides do, but every shape with that name:
+  `Card.Shape=Row` turns all the `Card` copies into rows.
+- `use ProductList View=List` picks a variant; without properties a copy
+  is the first variant. `use ... hidden` hides a copy.
+- The component line draws the set: the variants side by side in a board
+  with a lilac border, as in Penpot. In the .penpot file it is a Penpot
+  component set, so copies can switch variant there. `kaku figma` makes
+  separate components in a frame.
+- A variant can't add shapes: write them all and `hide=` the extra ones.
+  A shape only some variants have is written `hidden` and shown with
+  `show=`: `variant Device=Mobile show=Menu` (`show=Btn/Icon` undoes a
+  copy's `hide=Icon`).
+
 ## Design tokens
 
 ```
@@ -181,8 +283,8 @@ board Home 1440x900 {color.bg}
   stand out against the backgrounds of both themes: a dark product on a
   dark panel disappears (lint warns: "nearly invisible"). If it can't,
   give it a light and a dark value in the theme sets instead.
-- Spacing and sizing tokens are written to the file, but Penpot applies
-  them only to flex/grid layouts, which .kaku doesn't make.
+- Spacing tokens go in a layout's `gap=` and `padding=`, sizing tokens in
+  `w=` and `h=` (see Layouts).
 
 ## Colours
 
@@ -218,12 +320,13 @@ board Home 1440x900 {color.bg}
 | `hidden` | Flag: hide the layer. |
 | `style=NAME[,NAME]` | Apply saved options. |
 | `clip=no` | Board only: let content show outside the board. |
+| `layout=row\|column\|grid` | Board only: place the children (see Layouts). |
 | `fit=cover\|stretch` | Image only (default cover). |
 
 Text options: `size=` (default 14), `font=` (Google Fonts family, default
 Source Sans Pro), `weight=` (100–900 or `bold`, `semibold`...), `lh=` line
 height (default 1.2), `ls=` letter spacing, `typo=` a typography token, `align=left|center|right|justify`,
-`valign=top|center|bottom` (fixed boxes), `w=` wrap width, `color=` and the
+`valign=top|center|bottom` (fixed boxes), `w=` wrap width (or `fill`, `hug`), `color=` and the
 flags `italic underline strike upper lower capitalize`.
 
 ## Styles, pages, file
@@ -254,6 +357,7 @@ warnings with `--strict`). Hints can be hidden with `--no-hints`.
 - a shape sticking out of the shape it sits on (e.g. a band past a rounded corner)
 - shapes clipped by their board, or completely outside it
 - shapes completely hidden behind an opaque rectangle
+- a shape with `w=fill` or `h=fill` that its layout gives no space
 - text overflowing a fixed box, or a word wider than its box
 - text contrast below WCAG (4.5:1, or 3:1 for large text)
 - a shape drawn across text, or a shape's edge running behind the letters
@@ -269,8 +373,9 @@ warnings with `--strict`). Hints can be hidden with `--no-hints`.
   (less than 0.3 × the larger font size)
 - hints: uneven spacing in a card or panel (one gap between rows much
   bigger than the others; space below the last row that doesn't match the
-  top or side margin); edges or centres 0.5–1px off alignment; duplicate
-  names
+  top or side margin); edges or centres 0.5–1px off alignment (not across
+  the thickness of a 1–2px rule); duplicate names among siblings (not in a
+  component with variants, whose lines change every shape with a name)
 
 For example, after lengthening the title of a recipe card so it
 wraps onto the line below:

@@ -105,6 +105,16 @@ pub struct Node {
     pub args: Vec<Arg>,
     pub props: Vec<(String, String)>,
     pub children: Vec<Node>,
+    /// A component's `variant` lines.
+    pub variants: Vec<VariantDef>,
+}
+
+/// A `variant` line: property values, and what the variant changes.
+#[derive(Debug, Clone)]
+pub struct VariantDef {
+    pub line: usize,
+    pub args: Vec<Arg>,
+    pub props: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -161,6 +171,9 @@ struct Builder {
     stack: Vec<(usize, Node)>,
     /// Inside a `tokens` block: indented lines define tokens of the last set.
     in_tokens: bool,
+    /// Indentation of the last `variant` line, until a line at most as
+    /// indented: lines indented under it are an error.
+    variant_indent: Option<usize>,
 }
 
 impl Builder {
@@ -191,7 +204,7 @@ impl Builder {
         let Tok::Word(keyword) = &l.toks[0] else {
             self.errors.push(Diag::error(
                 l.line,
-                "a line must start with a keyword (board, component, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file)",
+                "a line must start with a keyword (board, component, variant, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file)",
             ));
             return;
         };
@@ -200,6 +213,21 @@ impl Builder {
             self.in_tokens = false;
         } else if self.in_tokens {
             self.token_line(l.line, keyword, rest);
+            return;
+        }
+        match self.variant_indent {
+            Some(v) if l.indent > v => {
+                self.errors.push(Diag::error(
+                    l.line,
+                    "a 'variant' line has no shapes under it: indent the component's shapes at the level of its variant lines",
+                ));
+                return;
+            }
+            Some(_) => self.variant_indent = None,
+            None => {}
+        }
+        if keyword == "variant" {
+            self.variant(l.line, l.indent, rest);
             return;
         }
         let top_level = matches!(
@@ -377,7 +405,37 @@ impl Builder {
                         args,
                         props,
                         children: Vec::new(),
+                        variants: Vec::new(),
                     },
+                ));
+            }
+        }
+    }
+
+    /// `variant PROP=VALUE ... [options] [overrides]`, under a component.
+    fn variant(&mut self, line: usize, indent: usize, rest: &[Tok]) {
+        if indent == 0 {
+            self.errors.push(Diag::error(
+                line,
+                "'variant' goes under a component, indented like its shapes",
+            ));
+            return;
+        }
+        self.close_to(indent);
+        match self.stack.last_mut() {
+            Some((_, parent)) if parent.kind == Kind::Component => {
+                let (args, props) = split_args(rest);
+                parent.variants.push(VariantDef { line, args, props });
+                self.variant_indent = Some(indent);
+            }
+            other => {
+                let what = match other {
+                    Some((_, n)) => format!("{} '{}'", n.kind.keyword(), n.name),
+                    None => "nothing".to_string(),
+                };
+                self.errors.push(Diag::error(
+                    line,
+                    format!("'variant' goes directly under a component, not under {what}"),
                 ));
             }
         }
@@ -472,6 +530,7 @@ pub fn parse(src: &str) -> Result<Doc, Vec<Diag>> {
         errors: Vec::new(),
         stack: Vec::new(),
         in_tokens: false,
+        variant_indent: None,
     };
     for l in &lines {
         b.statement(l);

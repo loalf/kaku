@@ -2,9 +2,12 @@
 # reusable list row and the iOS chrome: status bar, large title, tab bar and
 # home indicator (the Dynamic Island is left out: it is hardware, and black
 # on Dark's black background). SF Pro is not on Google Fonts, so Inter stands in for it.
+# The tab bar is four copies of one Tab component, whose variants are its
+# icon and whether it is the selected tab (see the Components page).
 #
 #   kaku check ios-app-screen.kaku -e today.png -s 3 --full-size --strict
 #   kaku check ios-app-screen.kaku --theme Dark -e today-dark.png -s 3 --full-size --strict
+#   kaku ios-app-screen.kaku -n Components -e components.png -s 2
 #
 # Grid: 16 pt side margins (content 16..374), 8 pt rhythm, rows 88 pt high
 # with 12 pt between them, touch targets at least 44 pt.
@@ -40,6 +43,7 @@ style overline typo={type.caption} {color.fg.muted} upper
 style stat typo={type.stat} {color.fg.default}
 style tab typo={type.tab} {color.fg.muted} align=center
 style icon stroke={color.fg.muted}/2 cap=round
+style iconActive stroke={color.accent.base}/2 cap=round
 
 page Screens
 board Today 390x844 {color.bg}
@@ -53,9 +57,9 @@ board Today 390x844 {color.bg}
     rect Charge 332,22 19x8 {color.fg.default} r=2
     rect Cap 356,24 2x4 {color.fg.default} r=1
 
-  # Lint's three spacing hints here are deliberate: the space above the
+  # Lint's two spacing hints here are deliberate: the space above the
   # header and above the tab bar is iOS's own (nav bar area, scrolling
-  # content), and the tab bar sits flush with the bottom of the screen.
+  # content).
   group Header
     text Date 16,96 "Tuesday 2 December" style=overline
     text Title 16,114 "Today" style=largeTitle
@@ -80,19 +84,12 @@ board Today 390x844 {color.bg}
   group TabBar
     rect Bar 0,761 390x83 {color.surface}
     rect Separator 0,761 390x1 {color.separator}
-    # Four tabs, 97.5 pt each; icons 24 pt, centred over 10 pt labels
-    rect TodayIcon 37,772 24x21 none stroke={color.accent.base}/2 r=4
-    rect TodayHeader 37,772 24x7 {color.accent.base} r=4,4,0,0
-    rect TodayDot 42,783 5x5 {color.accent.base} r=1
-    text TodayLabel 0,797 97x12 "Today" style=tab color={color.accent.base}
-    circle SearchIcon 145,780 8 none style=icon
-    line SearchHandle 151,786 157,792 style=icon
-    text SearchLabel 97,797 98x12 "Search" style=tab
-    path InboxIcon "M232,772 h24 v20 h-24 z M232,784 h7 l2,3 h6 l2,-3 h7" none style=icon
-    text InboxLabel 195,797 98x12 "Inbox" style=tab
-    circle Head 341,777 5 none style=icon
-    path Shoulders "M331,793 c0,-6 4,-9 10,-9 c6,0 10,3 10,9" none style=icon
-    text ProfileLabel 292,797 98x12 "Profile" style=tab
+    # Four tabs of 97.5 pt (390 / 4), each an icon over its label.
+    board Tabs 0,772 390x37 none layout=row
+      use Tab name=TodayTab w=fill State=Active
+      use Tab name=SearchTab w=fill Icon=Search
+      use Tab name=InboxTab w=fill Icon=Inbox
+      use Tab name=ProfileTab w=fill Icon=Profile
     rect HomeIndicator 128,830 134x5 {color.fg.default} r=2.5
 
 page Components
@@ -107,3 +104,33 @@ component Row 358x88 0,0 {color.surface} r={radius.row}
 component Stat 171x92 0,120 {color.surface} r={radius.row}
   text Label 16,16 "Focus" style=overline
   text Value 16,42 "3 h 20 m" style=stat
+
+# A tab: a 24 pt icon over a 10 pt label, 1 pt apart (24 + 1 + 12 = 37).
+# Icon x State makes eight variants. Each shows its own icon and label;
+# the Active ones turn both to the accent colour. The icon's outlines
+# share the name Outline and its filled parts the name Solid, so one change
+# on the variant line recolours all of them.
+component Tab 0,260 w=97.5 h=hug none layout=column align-items=center gap=1
+  variant Icon=Today State=Inactive show=Today
+  variant Icon=Today State=Active show=Today Outline.style=iconActive Solid={color.accent.base} Label.color={color.accent.base}
+  variant Icon=Search State=Inactive show=Search Label="Search"
+  variant Icon=Search State=Active show=Search Label="Search" Outline.style=iconActive Label.color={color.accent.base}
+  variant Icon=Inbox State=Inactive show=Inbox Label="Inbox"
+  variant Icon=Inbox State=Active show=Inbox Label="Inbox" Outline.style=iconActive Label.color={color.accent.base}
+  variant Icon=Profile State=Inactive show=Profile Label="Profile"
+  variant Icon=Profile State=Active show=Profile Label="Profile" Outline.style=iconActive Label.color={color.accent.base}
+  # The icons, centred in 24 x 24 and all hidden: each variant shows one.
+  board Glyph w=24 h=24 none
+    group Today hidden
+      rect Outline 0,1.5 24x21 none style=icon r=4
+      rect Solid 0,1.5 24x7 {color.fg.muted} r=4,4,0,0
+      rect Solid 5,12.5 5x5 {color.fg.muted} r=1
+    group Search hidden
+      circle Outline 10,10 8 none style=icon
+      line Outline 16,16 22,22 style=icon
+    group Inbox hidden
+      path Outline "M0,2 h24 v20 h-24 z M0,14 h7 l2,3 h6 l2,-3 h7" none style=icon
+    group Profile hidden
+      circle Outline 12,6.5 5 none style=icon
+      path Outline "M2,22.5 c0,-6 4,-9 10,-9 c6,0 10,3 10,9" none style=icon
+  text Label "Today" style=tab
