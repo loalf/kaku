@@ -1,0 +1,35 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+page Shapes
+Shapes board 480x360 at 0,0  #FFFFFF  content l24 t11 r40 b24.5  (line 7)
+  Gradient rect 24,24 160x80  gradient  in Shapes l24 t24 r296 b256  (line 8)
+  Glow ellipse 208,24 80x80  gradient  in Shapes l208 t24 r192 b256  24 right of Gradient  (line 9)
+  Turned rect 311.7,11 116.6x102  rotated (box shown is its bounds)  #3B6FF6  stroke=#1B1B1F/2  in Shapes l311.7 t11 r51.7 b247  23.7 right of Glow  (line 10)
+  Dashed rect 24,128 160x60  stroke=#1B1B1F/2  in Shapes l24 t128 r296 b172  24 below Gradient  (line 11)
+  Soft rect 208,128 80x60  #3B6FF6  in Shapes l208 t128 r192 b172  24 below Glow  24 right of Dashed  (line 12)
+  Arrow path 320,140 120x50  stroke=#1B1B1F/3  in Shapes l320 t140 r40 b170  27 below Turned  32 right of Soft  (line 13)
+  Dot rect 24,212 64x64  image fill  in Shapes l24 t212 r392 b84  24 below Dashed  (line 14)
+  Pair group 116.5,207.7 102.5x60  in Shapes l116.5 t207.7 r261 b92.2  19.7 below Dashed  28.5 right of Dot  (line 15)
+    Left rect 116.5,207.7 49x49  rotated (box shown is its bounds)  #3B6FF6  in Shapes l116.5 t207.7 r314.5 b103.3  19.7 below Dashed  28.5 right of Dot  (line 16)
+    Right ellipse 179,227.8 40x40  rotated (box shown is its bounds)  #1B1B1F  opacity=0.5  in Shapes l179 t227.8 r261 b92.2  39.8 below Dashed  13.5 right of Left  (line 17)
+  Copy text 24,296 300x38.7  "Plain and bold text Second paragraph"  2 lines  sourcesanspro 16/400 #1B1B1F  contrast 17.2:1 on Shapes  text at 24,294.9 127x40.6  in Shapes l24 t294.9 r329 b24.5  18.9 below Dot  (line 19)
+page Library
+Badge component 120x40 at 0,0  #3B6FF6  content l41.1 t10.7 r41.1 b10.7  (line 22)
+  Label text 0,0 120x40  "Badge"  sourcesanspro 14/600 #FFFFFF  contrast 4.4:1 on Badge LOW, needs 4.5  text at 41.1,10.7 37.7x18.7  in Badge l41.1 t10.7 r41.1 b10.7 centred  (line 23)
+Card component 240x120 at 0,80  #FFFFFF  stroke=#1B1B1F/1  content l16 t14.4 r104 b16  (line 24)
+  Title text 16,16 75x21.6  "Card title"  sourcesanspro 18/700 #1B1B1F  contrast 17.2:1 on Card  text at 16,14.4 74.3x24.8  in Card l16 t14.4 r149.7 b80.8  (line 25)
+  Tag copy 16,64 120x40  #3B6FF6  content l41.1 t10.7 r41.1 b10.7  in Card l16 t64 r104 b16  24.8 below Title  (line 22)
+    Label text 0,0 120x40  "Badge"  sourcesanspro 14/600 #FFFFFF  contrast 4.4:1 on Tag LOW, needs 4.5  text at 41.1,10.7 37.7x18.7  in Tag l41.1 t10.7 r41.1 b10.7 centred  (line 23)
+page Uses
+Uses board 600x200 at 0,0  #F6F6F6  content l20 t20 r60 b0  (line 29)
+  Plain copy 20,20 240x120  #FFFFFF  stroke=#1B1B1F/1  content l16 t14.4 r104 b16  in Uses l20 t20 r340 b60  (line 24)
+    Title text 16,16 75x21.6  "Card title"  sourcesanspro 18/700 #1B1B1F  contrast 17.2:1 on Plain  text at 16,14.4 74.3x24.8  in Plain l16 t14.4 r149.7 b80.8  (line 25)
+    Tag copy 16,64 120x40  #3B6FF6  content l41.1 t10.7 r41.1 b10.7  in Plain l16 t64 r104 b16  24.8 below Title  (line 22)
+      Label text 0,0 120x40  "Badge"  sourcesanspro 14/600 #FFFFFF  contrast 4.4:1 on Tag LOW, needs 4.5  text at 41.1,10.7 37.7x18.7  in Tag l41.1 t10.7 r41.1 b10.7 centred  (line 23)
+  Custom copy 300,20 240x120  #FFFFFF  stroke=#1B1B1F/1  content l16 t14.4 r104 b16  in Uses l300 t20 r60 b60  40 right of Plain  (line 24)
+    Title text 16,16 102x21.6  "Another title"  sourcesanspro 18/700 #1B1B1F  contrast 17.2:1 on Custom  text at 16,14.4 101.2x24.8  in Custom l16 t14.4 r122.8 b80.8  (line 25)
+    Tag copy 16,64 120x40  #E4572E  content l46.6 t10.7 r46.6 b10.7  in Custom l16 t64 r104 b16  24.8 below Title  (line 22)
+      Label text 0,0 120x40  "New"  sourcesanspro 14/600 #FFFFFF  contrast 3.7:1 on Tag LOW, needs 4.5  text at 46.6,10.7 26.7x18.7  in Tag l46.6 t10.7 r46.6 b10.7 centred  (line 23)
+  Hidden copy 20,160 120x40  #3B6FF6  in Uses l20 t160 r460 b0  20 below Plain  (line 22)

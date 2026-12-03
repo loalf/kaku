@@ -1,0 +1,7 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+kaku icon board 240x240 at 0,0  #17171C  content l34 t73 r29.3 b67.9  (line 10)
+  Prompt path 34,73 54x90  stroke=#FBF7EF/24  in kaku icon l34 t73 r152 b77  (line 11)
+  Cursor path 104.9,134 105.8x38.1  #C8322A  in kaku icon l104.8 t134 r29.3 b67.9  16.8 right of Prompt  (line 12)

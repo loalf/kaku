@@ -1,0 +1,5 @@
+figma/test/fixtures/features.kaku:23: warning: Badge/Label: low contrast 4.4:1 against 'Badge' (aim for 4.5:1)
+figma/test/fixtures/features.kaku:23: warning: Card/Tag/Label: low contrast 4.4:1 against 'Tag' (aim for 4.5:1)
+figma/test/fixtures/features.kaku:23: warning: Uses/Custom/Tag/Label: low contrast 3.7:1 against 'Tag' (aim for 4.5:1)
+0 errors, 3 warnings, 0 hints
+exit: 0

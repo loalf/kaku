@@ -1,0 +1,7 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+B board 200x100 at 0,0  #FFFFFF  content l10 t10 r90 b23.2  (line 1)
+  Panel rect 10,10 100x40  #222222  in B l10 t10 r90 b50  (line 2)
+  Faint text 20,60 27x16.8  "faint"  sourcesanspro 14/400 #EEEEEE  contrast 1.2:1 on B LOW, needs 4.5  in B l20 t60 r153 b23.2  10 below Panel  (line 3)

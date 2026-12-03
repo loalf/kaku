@@ -1,0 +1,12 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+Cooking pot board 400x400 at 0,0  #FFF3E2  content l52 t20 r52 b76  (line 4)
+  Pot group 52,158 296x166  in Cooking pot l52 t158 r52 b76 centred-x  98 below Dot  (line 5)
+    Handle rect 52,196 50x20  #3B3B45  in Cooking pot l52 t196 r298 b184  14 below Rim  (line 6)
+    Handle (mirrored) rect 298,196 50x20  #3B3B45  in Cooking pot l298 t196 r52 b184  14 below Rim  196 right of Handle  (line 6)
+    Body rect 90,172 220x152  #E4572E  in Cooking pot l90 t172 r90 b76 centred-x  112 below Dot  overlaps Handle, Handle (mirrored)  (line 7)
+    Rim rect 76,158 248x24  #C2411D  in Cooking pot l76 t158 r76 b218 centred-x  98 below Dot  overlaps Body  (line 8)
+  Dot rect 300,20 40x40  image fill  in Cooking pot l300 t20 r60 b340  (line 9)
+Second board 200x100 at 500,0  #FFFFFF  (line 10)

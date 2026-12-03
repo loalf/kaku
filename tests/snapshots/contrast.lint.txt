@@ -1,0 +1,3 @@
+vscode/test/fixtures/contrast.kaku:3: warning: B/Faint: low contrast 1.2:1 against 'B' (aim for 4.5:1)
+0 errors, 1 warning, 0 hints
+exit: 0
