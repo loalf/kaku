@@ -43,13 +43,17 @@ drawings in VS Code. You get:
 
 ## Install
 
-Download `kaku-vscode.vsix` from the
-[latest release](https://github.com/loalf/kaku/releases/latest) and install
-it with *Extensions › … › Install from VSIX…*, or:
+Search for *Kaku* in the Extensions view, or install it from the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=loalf.kaku):
 
 ```sh
-code --install-extension kaku-vscode.vsix
+code --install-extension loalf.kaku
 ```
+
+VSCodium, Cursor and other editors find it on
+[Open VSX](https://open-vsx.org/extension/loalf/kaku). Each
+[release](https://github.com/loalf/kaku/releases/latest) also has it as
+`kaku-vscode.vsix`, to install with *Extensions › … › Install from VSIX…*.
 
 The extension runs the `kaku` command-line tool, so install that too, with
 Homebrew or from the same release
