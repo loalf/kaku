@@ -53,6 +53,24 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # kaku still builds with the oldest Rust that Cargo.toml promises
+  # (rust-version); a dependency update that needs a newer one fails here.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: msrv
+        run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - run: cargo check --locked --all-targets
+
   vscode:
     needs: rust
     runs-on: ubuntu-latest
