@@ -12,6 +12,9 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
+use anyhow::Result;
+
+use crate::archive::{Archive, PageInfo};
 use crate::geom::{Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::lint::{self, Item};
@@ -693,6 +696,27 @@ pub fn variants(pages: &[Page]) -> HashMap<String, String> {
     out
 }
 
+/// The pages `describe` looks at, and the layer to find on them. As when
+/// rendering, a page id or name given to `-n` (without `--page`) selects
+/// that whole page.
+pub fn scope<'a, 's>(
+    archive: &'a Archive,
+    page: Option<&str>,
+    node: Option<&'s str>,
+) -> Result<(Vec<&'a PageInfo>, Option<&'s str>)> {
+    if page.is_none()
+        && let Some(sel) = node
+        && let Ok(info) = archive.find_page(sel)
+    {
+        return Ok((vec![info], None));
+    }
+    let pages = match page {
+        Some(sel) => vec![archive.find_page(sel)?],
+        None => archive.pages().collect(),
+    };
+    Ok((pages, node))
+}
+
 pub fn describe(
     page: &Page,
     root: Option<&str>,
@@ -728,7 +752,6 @@ pub fn describe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::archive::Archive;
     use crate::kaku::tests_support::{FakeRes, build};
 
     fn describe_src(src: &str, opts: Options) -> String {
@@ -815,5 +838,27 @@ board Other 200x100 500,0
         assert!(out.contains("map of Home (20x8"), "{out}");
         assert!(out.contains("=Card"), "{out}");
         assert!(out.contains("=Label") || out.contains("=Button"), "{out}");
+    }
+
+    #[test]
+    fn describe_node_can_be_a_page() {
+        let built = build(
+            "page Screens\nboard Home 100x100\n  rect Card 0,0 50x50\npage Components\ncomponent Card 50x50\n  rect Box 0,0 10x10\n",
+        )
+        .unwrap();
+        let archive = Archive::from_bytes(crate::kaku::to_zip(&built).unwrap()).unwrap();
+        let names = |pages: &[&PageInfo]| pages.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        // A page name selects the page, and no layer.
+        let (pages, node) = scope(&archive, None, Some("Components")).unwrap();
+        assert_eq!(names(&pages), ["Components"]);
+        assert_eq!(node, None);
+        // Any other name is a layer, looked for on every page.
+        let (pages, node) = scope(&archive, None, Some("Home/Card")).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(node, Some("Home/Card"));
+        // With --page, -n is a layer on that page, even if a page has its name.
+        let (pages, node) = scope(&archive, Some("Screens"), Some("Components")).unwrap();
+        assert_eq!(names(&pages), ["Screens"]);
+        assert_eq!(node, Some("Components"));
     }
 }

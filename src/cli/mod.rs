@@ -1,0 +1,9 @@
+//! The `kaku` command line, one module per command. `main.rs` parses the
+//! arguments and hands them to these.
+
+pub mod args;
+pub mod build;
+pub mod describe;
+pub mod input;
+pub mod lint;
+pub mod render;

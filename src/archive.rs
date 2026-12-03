@@ -214,6 +214,27 @@ impl Archive {
         self.files.iter().flat_map(|f| f.pages.iter())
     }
 
+    /// The page with this id (any case) or exact name, which must be the
+    /// only one with it.
+    pub fn find_page(&self, sel: &str) -> Result<&PageInfo> {
+        let found: Vec<&PageInfo> = self
+            .pages()
+            .filter(|p| p.id.eq_ignore_ascii_case(sel) || p.name == sel)
+            .collect();
+        match found.len() {
+            0 => bail!("no page with id or name '{sel}' (use --list to see them)"),
+            1 => Ok(found[0]),
+            _ => bail!(
+                "several pages are named '{sel}'; use the page id instead:\n{}",
+                found
+                    .iter()
+                    .map(|p| format!("  {}  {}", p.id, p.name))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        }
+    }
+
     pub fn load_page(&self, info: &PageInfo) -> Result<Page> {
         let prefix = format!("files/{}/pages/{}/", info.file_id, info.id);
         let mut objects = HashMap::new();
