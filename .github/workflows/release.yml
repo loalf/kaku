@@ -1,7 +1,7 @@
 # Pushing a version tag (v0.1.3, ...) releases kaku:
 #
 # - a GitHub Release with kaku built for Linux, macOS and Windows, the
-#   VS Code extension as a .vsix, and SHA256SUMS;
+#   VS Code extension as a .vsix, the Figma plugin as a .zip, and SHA256SUMS;
 # - the extension on the VS Code Marketplace;
 # - the Homebrew formula in loalf/homebrew-tap pointed at the tag, so
 #   `brew upgrade kaku` picks it up.
@@ -136,9 +136,42 @@ jobs:
           path: vscode/kaku-vscode.vsix
           if-no-files-found: error
 
+  # The Figma plugin, ready to import as a development plugin: unzip it and
+  # pick its manifest.json in Figma (see figma/README.md).
+  figma:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: figma
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: figma/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Package
+        run: |
+          mkdir -p kaku-figma/dist
+          cp manifest.json ui.html README.md ../LICENSE kaku-figma/
+          cp dist/code.js kaku-figma/dist/
+          zip -r kaku-figma.zip kaku-figma
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kaku-figma
+          path: figma/kaku-figma.zip
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [binaries, vscode]
+    needs: [binaries, vscode, figma]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "kaku",
-      "source": "./plugin",
+      "source": "./claude-plugin",
       "description": "Design with kaku: brand identities, design token systems, web and app screens, icons and graphics, rendered to PNG, SVG, PDF or Penpot files.",
       "version": "0.1.5",
       "license": "MIT"

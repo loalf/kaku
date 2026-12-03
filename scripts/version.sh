@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PACKAGES=(vscode/package.json vscode/package-lock.json figma/package.json figma/package-lock.json)
-PLUGIN=plugin/.claude-plugin/plugin.json
+PLUGIN=claude-plugin/.claude-plugin/plugin.json
 MARKETPLACE=.claude-plugin/marketplace.json
 
 crate_version() {

@@ -1,4 +1,4 @@
-plugin/skills/kaku/examples/ios-app-screen.kaku:64: hint: Today/Header/Date: the gap above it is 59px, while the other gaps between rows in 'Today' are about 16px
-plugin/skills/kaku/examples/ios-app-screen.kaku:85: hint: Today/TabBar/Bar: the gap above it is 54px, while the other gaps between rows in 'Today' are about 16px
+claude-plugin/skills/kaku/examples/ios-app-screen.kaku:64: hint: Today/Header/Date: the gap above it is 59px, while the other gaps between rows in 'Today' are about 16px
+claude-plugin/skills/kaku/examples/ios-app-screen.kaku:85: hint: Today/TabBar/Bar: the gap above it is 54px, while the other gaps between rows in 'Today' are about 16px
 0 errors, 0 warnings, 2 hints
 exit: 0

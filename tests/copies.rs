@@ -1,16 +1,31 @@
-//! The Claude Code skill in plugin/ ships its own copy of the format docs, so
-//! it works wherever it is installed. Keep the copies in step with docs/.
+//! Some files are kept in two places, because each place must work on its
+//! own: the Claude Code skill in claude-plugin/ ships its own copy of the
+//! format docs, so it works wherever it is installed, and the VS Code
+//! extension is packaged from vscode/ with its own LICENSE.
+//! `scripts/sync-docs.sh` copies them; this test checks that it was run.
+
+const COPIES: &[(&str, &str)] = &[
+    (
+        "docs/kaku.md",
+        "claude-plugin/skills/kaku/references/kaku.md",
+    ),
+    (
+        "docs/spec.md",
+        "claude-plugin/skills/kaku/references/spec.md",
+    ),
+    ("LICENSE", "vscode/LICENSE"),
+];
 
 #[test]
-fn skill_carries_the_current_format_docs() {
-    for name in ["kaku.md", "spec.md"] {
-        let doc = std::fs::read_to_string(format!("docs/{name}")).unwrap();
-        let copy =
-            std::fs::read_to_string(format!("plugin/skills/kaku/references/{name}")).unwrap();
-        assert!(
-            doc == copy,
-            "plugin/skills/kaku/references/{name} differs from docs/{name}: \
-             run `cp docs/{name} plugin/skills/kaku/references/`"
-        );
-    }
+fn copies_match_their_sources() {
+    let stale: Vec<String> = COPIES
+        .iter()
+        .filter(|(source, copy)| std::fs::read(source).unwrap() != std::fs::read(copy).unwrap())
+        .map(|(source, copy)| format!("{copy} differs from {source}"))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "{}\nrun scripts/sync-docs.sh to copy them",
+        stale.join("\n")
+    );
 }

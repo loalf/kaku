@@ -14,8 +14,10 @@ kaku figma design.penpot -o design.json # .penpot files work too
 
 ## Install
 
-The plugin isn't published yet, so it runs as a development plugin in the
-Figma desktop app:
+The plugin isn't published in the Figma Community yet, so it runs as a
+development plugin in the Figma desktop app. Download `kaku-figma.zip` from
+the [latest release](https://github.com/loalf/kaku/releases/latest) and unzip
+it, or build it from this repository:
 
 ```sh
 cd figma
@@ -24,8 +26,10 @@ npm run build
 ```
 
 Then, in Figma: **Plugins → Development → Import plugin from manifest…** and
-pick `figma/manifest.json`. Run it from **Plugins → Development → kaku
-import**, and drop a `.figma.json` file on its panel.
+pick `manifest.json` (in the unzipped `kaku-figma` folder, or `figma/`). Run
+it from **Plugins → Development → kaku import**, and drop a `.figma.json`
+file on its panel. Use the plugin of the same release as your `kaku`: it
+reads the JSON that version writes.
 
 The first page goes on the current page if it is empty; every other page gets
 a new Figma page. If the Figma plan allows no more pages, they go on the

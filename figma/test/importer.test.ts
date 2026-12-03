@@ -53,7 +53,7 @@ const features = kaku('figma/test/fixtures/features.kaku')
 
 test('every example drawing imports without failures', async () => {
   for (const name of ['brand-sheet', 'design-system', 'ios-app-screen', 'landing-page']) {
-    const { result } = await run(kaku(`plugin/skills/kaku/examples/${name}.kaku`))
+    const { result } = await run(kaku(`claude-plugin/skills/kaku/examples/${name}.kaku`))
     assert.deepEqual(failures(result), [], name)
     assert.ok(result.layers > 10, name)
   }
@@ -195,7 +195,7 @@ test('style names give weights and slants', () => {
   assert.deepEqual(styleWeight('Display Black'), { weight: 900, italic: false })
 })
 
-const designSystem = kaku('plugin/skills/kaku/examples/design-system.kaku')
+const designSystem = kaku('claude-plugin/skills/kaku/examples/design-system.kaku')
 
 /** The variable `name` (Figma's name) in collection `collection`. */
 function variable(fake: FakeFigma, collection: string, name: string): FakeVariable {
@@ -281,7 +281,7 @@ test('layers are linked to the variables and text styles of their tokens', async
 })
 
 test('pages show the active theme', async () => {
-  const dark = kaku('plugin/skills/kaku/examples/design-system.kaku', '--theme', 'Dark')
+  const dark = kaku('claude-plugin/skills/kaku/examples/design-system.kaku', '--theme', 'Dark')
   const { fake } = await run(dark)
   const mode = fake.collections.find((c) => c.name === 'Mode')
   assert.ok(mode)
@@ -314,7 +314,7 @@ test('a plan with fewer modes keeps the first theme', async () => {
 
 test('a plan with fewer modes keeps the active theme', async () => {
   const fake = new FakeFigma(undefined, Infinity, 1)
-  const { result } = await run(kaku('plugin/skills/kaku/examples/design-system.kaku', '--theme', 'Dark'), fake)
+  const { result } = await run(kaku('claude-plugin/skills/kaku/examples/design-system.kaku', '--theme', 'Dark'), fake)
   assert.ok(result.warnings.some((w) => w.includes('has "Dark" but not "Light"')))
   const mode = fake.collections[1]
   assert.deepEqual(

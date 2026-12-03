@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 
 /// Where the drawings are.
 const SOURCES: &[&str] = &[
-    "plugin/skills/kaku/examples",
+    "claude-plugin/skills/kaku/examples",
     "docs/logo",
     "figma/test/fixtures",
     "vscode/test/fixtures",
