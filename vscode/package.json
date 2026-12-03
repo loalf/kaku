@@ -2,7 +2,7 @@
   "name": "kaku-lang",
   "displayName": "Kaku",
   "description": "Syntax highlighting, live preview and lint for .kaku drawings",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "loalf",
   "license": "MIT",
   "repository": {
