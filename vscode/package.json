@@ -181,7 +181,7 @@
     "test:unit": "npm run compile && node --test out/test/unit/*.test.js",
     "test:integration": "npm run compile && node out/test/runIntegration.js",
     "test": "npm run test:unit && npm run test:integration",
-    "package": "vsce package",
+    "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {

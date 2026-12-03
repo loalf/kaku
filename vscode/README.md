@@ -41,15 +41,26 @@ drawings in VS Code. You get:
 - **Colour swatches.** A swatch and a colour picker next to every `#hex`
   colour.
 
-The extension runs the `kaku` command-line tool, so install that first:
+## Install
+
+Download `kaku-vscode.vsix` from the
+[latest release](https://github.com/loalf/kaku/releases/latest) and install
+it with *Extensions › … › Install from VSIX…*, or:
+
+```sh
+code --install-extension kaku-vscode.vsix
+```
+
+The extension runs the `kaku` command-line tool, so install that too, with
+Homebrew or from the same release
+([how](https://github.com/loalf/kaku#install)):
 
 ```sh
 brew install loalf/tap/kaku
 ```
 
-It needs a kaku newer than 0.1.1, which reads drawings from standard input
-(`--stdin-filename`), prints lint findings as JSON (`lint --format json`)
-and maps layers to source lines (`--layers`).
+The extension and kaku are released together and share version numbers:
+use a kaku at least as new as the extension.
 
 ## Settings
 
@@ -79,5 +90,5 @@ npm run package          # kaku-<version>.vsix
 ```
 
 To try it out, open this folder in VS Code and press <kbd>F5</kbd>, or
-install the `.vsix` with `code --install-extension kaku-0.1.0.vsix`.
+install the `.vsix` with `code --install-extension kaku-<version>.vsix`.
 `KAKU_PATH` sets the kaku executable that the integration tests use.

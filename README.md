@@ -24,6 +24,19 @@ With [Homebrew](https://brew.sh) (macOS and Linux):
 brew install loalf/tap/kaku
 ```
 
+Or download it from the
+[latest release](https://github.com/loalf/kaku/releases/latest), built for
+Linux (x86_64 and arm64, static), macOS (Apple silicon and Intel) and
+Windows (x86_64). Unpack it and put `kaku` on your `PATH`:
+
+```sh
+curl -L https://github.com/loalf/kaku/releases/latest/download/kaku-aarch64-apple-darwin.tar.gz | tar xz
+sudo mv kaku-aarch64-apple-darwin/kaku /usr/local/bin/
+```
+
+The binaries are not signed: if macOS refuses to open one you downloaded
+with a browser, run `xattr -d com.apple.quarantine kaku`.
+
 Or from source, with a Rust toolchain:
 
 ```sh
