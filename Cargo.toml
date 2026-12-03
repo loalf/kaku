@@ -9,7 +9,7 @@ repository = "https://github.com/loalf/kaku"
 [dependencies]
 anyhow = "1.0.105"
 base64 = "0.23.1"
-blake2 = "0.10"
+blake2 = "0.11"
 clap = { version = "4.6.10", features = ["derive"] }
 dirs = "7.0.0"
 i_overlay = "9.2.1"
