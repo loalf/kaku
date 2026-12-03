@@ -169,6 +169,16 @@ export async function run(): Promise<void> {
     } catch (e) {
       failed++;
       console.log(`  ✖ ${name}\n    ${e instanceof Error ? e.stack : e}`);
+    } finally {
+      // Each test starts with no editors open: a preview left by an earlier
+      // test would also render the drawing, and its renders could satisfy
+      // the waits of the next test. Unsaved edits are reverted first, so
+      // closing never asks to save.
+      for (const doc of vscode.workspace.textDocuments.filter((d) => d.isDirty)) {
+        await vscode.window.showTextDocument(doc);
+        await vscode.commands.executeCommand('workbench.action.files.revert');
+      }
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     }
   }
   if (failed) {

@@ -1,0 +1,39 @@
+# Weekly dependency updates, one pull request per ecosystem and directory
+# for the minor and patch updates, so they don't pile up. CI checks each one.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /vscode
+    schedule:
+      interval: weekly
+    groups:
+      vscode:
+        update-types: [minor, patch]
+    ignore:
+      # The extension declares the oldest VS Code it supports with
+      # engines.vscode; its typings must not be newer.
+      - dependency-name: "@types/vscode"
+
+  - package-ecosystem: npm
+    directory: /figma
+    schedule:
+      interval: weekly
+    groups:
+      figma:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]

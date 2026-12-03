@@ -1,0 +1,115 @@
+# Contributing to kaku
+
+kaku is one repository with four parts: the `kaku` command line (Rust), a
+VS Code extension, a Figma plugin and a Claude Code plugin. This page covers
+how they fit together, how to check a change and how to release.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `src/lib.rs` | The library: everything kaku does |
+| `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to Penpot shapes) |
+| `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
+| `src/archive.rs`, `src/model.rs` | Reading `.penpot` archives |
+| `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
+| `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
+| `src/main.rs`, `src/cli/` | The command line: one module per command, over the library |
+| `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
+| `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), and the logo |
+| `vscode/` | The VS Code extension (TypeScript) |
+| `figma/` | The Figma plugin (TypeScript) |
+| `claude-plugin/` | The Claude Code plugin with the `kaku` skill; `.claude-plugin/marketplace.json` lists it |
+| `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
+| `.github/workflows/` | `ci.yml` (every push and pull request) and `release.yml` (version tags) |
+
+## Setting up
+
+You need a stable Rust toolchain (at least the `rust-version` in
+`Cargo.toml`) and Node.js 22 or later.
+[just](https://github.com/casey/just) is optional: it runs the same commands
+as below with less typing. The scripts need `jq`.
+
+## Checking a change
+
+`just check` runs everything CI runs. The parts:
+
+```sh
+# The CLI: formatting, lints (warnings are errors) and tests
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+
+# The VS Code extension (the integration tests download VS Code)
+cd vscode && npm ci && npm run test:unit
+KAKU_PATH=../target/debug/kaku npm run test:integration
+
+# The Figma plugin
+cd figma && npm ci && npm run typecheck
+KAKU=../target/debug/kaku npm test
+```
+
+### Snapshot tests
+
+`tests/snapshots.rs` renders, describes and lints every `.kaku` drawing in
+the repository (the skill's examples, the logo, and the extension's and the
+plugin's fixtures) and compares the results with `tests/snapshots/`. They
+run with the fonts in `tests/fonts/` only, so they give the same results on
+every machine.
+
+When a change is meant to alter what kaku draws or reports, rewrite the
+snapshots and review the difference before committing it:
+
+```sh
+just snapshots     # KAKU_UPDATE_SNAPSHOTS=1 cargo test --test snapshots
+git diff tests/snapshots
+```
+
+A new drawing that uses a font the others don't fails until its font is in
+`tests/fonts/` (see its README).
+
+## Documentation
+
+`docs/kaku.md` and `docs/spec.md` describe the format. The Claude Code skill
+ships its own copy of both in `claude-plugin/skills/kaku/references/`, so it
+works wherever it is installed. Edit the files in `docs/`, then copy them
+over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
+copy of `LICENSE` in the same way. `cargo test` fails when a copy is out of
+date.
+
+## Versions and releases
+
+Every part states the same version: `Cargo.toml`, the `package.json` of the
+extension and of the Figma plugin, and the Claude Code plugin's
+`plugin.json` and marketplace entry. Don't edit them by hand;
+`scripts/version.sh` sets and checks them all.
+
+To release version 1.2.3:
+
+1. Move the "Unreleased" notes in `CHANGELOG.md` under a heading for 1.2.3.
+2. Set the version everywhere: `just set-version 1.2.3`.
+3. Commit ("Release 1.2.3") and push to `master`, and wait for CI to pass.
+4. Tag and push the tag: `git tag v1.2.3 && git push origin v1.2.3`.
+
+The tag starts `release.yml`. It runs CI again, checks that the tag matches
+every version, then:
+
+- builds kaku for Linux (x86_64 and arm64, static), macOS (Apple silicon and
+  Intel) and Windows, packages the extension as a `.vsix` and the Figma
+  plugin as a `.zip`, and publishes them in a GitHub Release with
+  `SHA256SUMS`;
+- publishes the extension on the VS Code Marketplace (through trusted
+  publishing, with no stored token);
+- points the Homebrew formula in `loalf/homebrew-tap` at the tag (this needs
+  the `HOMEBREW_TAP_TOKEN` secret).
+
+Running the workflow by hand (Actions › Release › Run workflow) builds
+everything without releasing; given a release's tag, it publishes that
+release's extension to the Marketplace again, for instance after a failed
+publish.
+
+## Commits
+
+Commit messages start with a short summary in the imperative ("Add …",
+"Fix …"). When the reason for a change isn't obvious from the summary, the
+body explains it.

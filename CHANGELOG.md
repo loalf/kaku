@@ -1,0 +1,60 @@
+# Changelog
+
+What changed in each release of kaku: the command line, the VS Code
+extension, the Figma plugin and the Claude Code plugin, which share a version
+number.
+
+## Unreleased
+
+- Releases include the Figma plugin, built, as `kaku-figma.zip`: unzip it and
+  import its `manifest.json` in Figma, with no need to build it from a clone.
+- The Claude Code plugin moved from `plugin/` to `claude-plugin/` in the
+  repository. Installs through the marketplace pick up the new path; copies of
+  `plugin/skills/kaku` should be replaced with `claude-plugin/skills/kaku`.
+- The Claude Code plugin and the Figma plugin now carry kaku's version
+  (0.1.5), like the extension.
+- Every push and pull request is checked: formatting, lints, the Rust, VS Code
+  and Figma tests, and new snapshot tests of every drawing in the repository.
+
+## 0.1.5 — 2026-12-03
+
+- The VS Code extension shows the kaku logo and its name in lower case.
+
+## 0.1.4 — 2026-12-03
+
+- The VS Code extension is renamed `kaku-lang` and published on the VS Code
+  Marketplace.
+
+## 0.1.3 — 2026-12-03
+
+- Boards and components lay out their contents like CSS flexbox and grid
+  (`layout=row|column|grid`, `gap=`, `padding=`, `w=fill`), and components can
+  have variants.
+- The VS Code preview is redesigned, and `.kaku` files open in it.
+- Releases carry kaku built for Linux, macOS and Windows, and the VS Code
+  extension.
+
+## 0.1.2 — 2026-12-03
+
+- `kaku describe` describes a drawing as text: boxes, gaps, measured text,
+  colours and contrast.
+- `--layers` writes where each layer is in an image, and the `.kaku` line it
+  came from.
+- `kaku figma` writes drawings for the new Figma plugin, which turns them into
+  layers, components, variables and text styles.
+- kaku reads drawings from standard input, and `lint --format json` prints
+  findings as JSON.
+- A VS Code extension for `.kaku` drawings: highlighting, a live preview
+  where a click shows the source, and lint findings as problems.
+- The `kaku` skill for Claude Code, installable as a plugin.
+- The Homebrew formula follows each release.
+
+## 0.1.1 — 2026-12-02
+
+- kaku is released under the MIT license.
+
+## 0.1.0 — 2026-12-02
+
+- First release: renders `.penpot` files to PNG, JPEG, WebP, PDF and SVG,
+  builds `.penpot` files from `.kaku` drawings, and checks drawings with
+  `lint`.
