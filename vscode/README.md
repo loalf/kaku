@@ -1,4 +1,4 @@
-# Kaku for VS Code
+# kaku for VS Code
 
 Write [`.kaku`](https://github.com/loalf/kaku/blob/master/docs/kaku.md)
 drawings in VS Code. You get:
@@ -10,7 +10,7 @@ drawings in VS Code. You get:
   in the preview's toolbar opens the code beside it, and so does clicking a
   layer. To open a file as code, use *Reopen Editor With… › Text Editor*;
   to make that the default, set `workbench.editorAssociations` to
-  `{"*.kaku": "default"}`. From the code, *Kaku: Open Preview to the Side*
+  `{"*.kaku": "default"}`. From the code, *kaku: Open Preview to the Side*
   (<kbd>⌘K V</kbd>, or the preview button in the editor title bar) brings
   the preview back. The drawing re-renders as
   you type, even before you save. The toolbar has a page / board picker,
@@ -43,7 +43,7 @@ drawings in VS Code. You get:
 
 ## Install
 
-Search for *Kaku* in the Extensions view, or install it from the
+Search for *kaku* in the Extensions view, or install it from the
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=loalf.kaku-lang):
 
 ```sh
@@ -79,7 +79,7 @@ use a kaku at least as new as the extension.
 | `kaku.fonts.download` | `true` | Let kaku download fonts it cannot find |
 
 Fonts that kaku downloads, and any warnings about them, are logged in the
-*Kaku* output channel.
+*kaku* output channel.
 
 ## Development
 

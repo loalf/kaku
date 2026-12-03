@@ -9,7 +9,7 @@ export interface KakuApi {
 }
 
 export function activate(context: vscode.ExtensionContext): KakuApi {
-  const log = vscode.window.createOutputChannel('Kaku');
+  const log = vscode.window.createOutputChannel('kaku');
   const previews = new PreviewManager(context.extensionUri, log);
   const linter = new Linter(log, (doc) => previews.themesFor(doc));
   previews.onThemeChanged((uri) => {

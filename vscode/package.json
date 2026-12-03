@@ -1,7 +1,12 @@
 {
   "name": "kaku-lang",
-  "displayName": "Kaku",
+  "displayName": "kaku",
   "description": "Syntax highlighting, live preview and lint for .kaku drawings",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#17171C",
+    "theme": "dark"
+  },
   "version": "0.1.4",
   "publisher": "loalf",
   "license": "MIT",
@@ -33,7 +38,7 @@
     "customEditors": [
       {
         "viewType": "kaku.previewEditor",
-        "displayName": "Kaku Preview",
+        "displayName": "kaku Preview",
         "selector": [
           {
             "filenamePattern": "*.kaku"
@@ -46,7 +51,6 @@
       {
         "id": "kaku",
         "aliases": [
-          "Kaku",
           "kaku"
         ],
         "extensions": [
@@ -66,13 +70,13 @@
       {
         "command": "kaku.showPreview",
         "title": "Open Preview",
-        "category": "Kaku",
+        "category": "kaku",
         "icon": "$(open-preview)"
       },
       {
         "command": "kaku.showPreviewToSide",
         "title": "Open Preview to the Side",
-        "category": "Kaku",
+        "category": "kaku",
         "icon": "$(open-preview)"
       }
     ],
@@ -117,7 +121,7 @@
       }
     ],
     "configuration": {
-      "title": "Kaku",
+      "title": "kaku",
       "properties": {
         "kaku.path": {
           "type": "string",

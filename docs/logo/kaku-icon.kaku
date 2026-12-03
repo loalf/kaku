@@ -4,6 +4,7 @@
 # transparent; the scale is the size in px / 240):
 #   kaku docs/logo/kaku-icon.kaku -b none -e docs/logo/kaku-icon.svg
 #   kaku docs/logo/kaku-icon.kaku -b none -s 2.1333 -e docs/logo/kaku-icon-512.png
+#   cp docs/logo/kaku-icon-512.png vscode/media/icon.png   # the VS Code extension's icon
 palette paper=#FBF7EF seal=#C8322A night=#17171C
 
 board "kaku icon" 240x240 night r=54
