@@ -910,6 +910,10 @@ mod tests {
             verbose: false,
         };
         let mut fonts = Fonts::load(&[], &[], &opts);
+        // Without Source Sans Pro in the font cache (a fresh machine, CI),
+        // loading already brought in the system fonts. Start from a set
+        // that has not.
+        fonts.system_loaded = false;
         fonts.unavailable.push("missing family".into());
         assert!(fonts.needs_system_fonts(r#"<text font-family="No Such Font Here">a</text>"#));
         assert!(!fonts.needs_system_fonts(r#"<text font-family="Missing Family, serif">a</text>"#));
