@@ -4,8 +4,10 @@
 
 *Kaku* (描く, "to draw"; 画, the stroke of a written character) is a
 command-line tool for drawings. It renders [Penpot](https://penpot.app)
-`.penpot` files to PNG, JPEG, WebP, PDF or SVG, entirely offline: no Penpot
-instance, browser or account needed.
+`.penpot` files to PNG, JPEG, WebP, PDF or SVG on your machine: no Penpot
+instance, browser or account needed. Its only use of the network is to
+download fonts a drawing uses that you don't have, which `--no-font-download`
+turns off (see [Fonts](#fonts)).
 
 It can also create `.penpot` files from `.kaku`, a compact text format for
 drawings meant to be written by people or language models, and check
