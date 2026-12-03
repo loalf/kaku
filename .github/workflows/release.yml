@@ -6,8 +6,9 @@
 # - the Homebrew formula in loalf/homebrew-tap pointed at the tag, so
 #   `brew upgrade kaku` picks it up.
 #
-# The tag must match the version in Cargo.toml and in vscode/package.json,
-# so bump both before tagging.
+# The tag must match the version that Cargo.toml, the VS Code extension, the
+# Figma plugin and the Claude Code plugin all state: set it with
+# `scripts/version.sh set 1.2.3` and commit before tagging.
 #
 # Running the workflow by hand (Actions › Release › Run workflow) builds
 # everything and keeps the files as workflow artifacts, without releasing.
@@ -46,22 +47,9 @@ jobs:
       # The formula's test runs `kaku --version` and expects the tag's
       # version, so a tag that disagrees with Cargo.toml would ship a
       # formula that fails `brew test`.
-      - name: Check that the tag matches Cargo.toml and vscode/package.json
+      - name: Check that the tag matches every component's version
         if: github.ref_type == 'tag'
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          crate="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
-          extension="$(jq -r .version vscode/package.json)"
-          ok=true
-          if [ "$tag" != "$crate" ]; then
-            echo "::error::Tag v$tag does not match Cargo.toml version $crate"
-            ok=false
-          fi
-          if [ "$tag" != "$extension" ]; then
-            echo "::error::Tag v$tag does not match vscode/package.json version $extension"
-            ok=false
-          fi
-          $ok
+        run: scripts/version.sh check "$GITHUB_REF_NAME"
 
   binaries:
     needs: check

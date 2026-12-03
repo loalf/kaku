@@ -1,7 +1,7 @@
 {
   "name": "kaku-figma",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.5",
   "description": "Figma plugin that imports drawings written by `kaku figma`",
   "license": "MIT",
   "scripts": {

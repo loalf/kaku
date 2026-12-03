@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# kaku's version, kept the same in every place that states it: the CLI
+# (Cargo.toml), the VS Code extension and the Figma plugin (package.json and
+# their lockfiles) and the Claude Code plugin (plugin.json and the
+# marketplace entry).
+#
+#   scripts/version.sh              print the version, fail if the places differ
+#   scripts/version.sh check [TAG]  the same, and fail if TAG (v1.2.3) differs
+#   scripts/version.sh set 1.2.3    write 1.2.3 everywhere
+#
+# Needs jq.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+PACKAGES=(vscode/package.json vscode/package-lock.json figma/package.json figma/package-lock.json)
+PLUGIN=plugin/.claude-plugin/plugin.json
+MARKETPLACE=.claude-plugin/marketplace.json
+
+crate_version() {
+  sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1
+}
+
+# Every place and the version it states, one per line.
+versions() {
+  echo "Cargo.toml $(crate_version)"
+  echo "Cargo.lock $(awk '/^name = "kaku"$/ { getline; print $3 }' Cargo.lock | tr -d '"')"
+  for f in "${PACKAGES[@]}"; do
+    echo "$f $(jq -r .version "$f")"
+  done
+  # A lockfile states its own package's version a second time.
+  for f in vscode/package-lock.json figma/package-lock.json; do
+    echo "$f(packages) $(jq -r '.packages[""].version' "$f")"
+  done
+  echo "$PLUGIN $(jq -r .version "$PLUGIN")"
+  echo "$MARKETPLACE $(jq -r '.plugins[] | select(.name == "kaku") | .version' "$MARKETPLACE")"
+}
+
+check() {
+  local want="${1:-$(crate_version)}" ok=true
+  while read -r place version; do
+    if [ "$version" != "$want" ]; then
+      echo "error: $place has version $version, expected $want" >&2
+      ok=false
+    fi
+  done < <(versions)
+  $ok || {
+    echo "Run scripts/version.sh set $want to put every place in step." >&2
+    exit 1
+  }
+  echo "$want"
+}
+
+set_version() {
+  local v="$1"
+  if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    echo "error: '$v' is not a version like 1.2.3" >&2
+    exit 1
+  fi
+  # Only the package's own version line, the first one in the file.
+  sed -i.bak "1,/^version = \".*\"/ s/^version = \".*\"/version = \"$v\"/" Cargo.toml
+  rm Cargo.toml.bak
+  cargo update --quiet --offline --workspace 2>/dev/null || cargo update --quiet --workspace
+  for f in "${PACKAGES[@]}"; do
+    case "$f" in
+      *-lock.json) jq --arg v "$v" '.version = $v | .packages[""].version = $v' "$f" > "$f.tmp" ;;
+      *) jq --arg v "$v" '.version = $v' "$f" > "$f.tmp" ;;
+    esac
+    mv "$f.tmp" "$f"
+  done
+  jq --arg v "$v" '.version = $v' "$PLUGIN" > "$PLUGIN.tmp" && mv "$PLUGIN.tmp" "$PLUGIN"
+  jq --arg v "$v" '(.plugins[] | select(.name == "kaku") | .version) = $v' "$MARKETPLACE" \
+    > "$MARKETPLACE.tmp" && mv "$MARKETPLACE.tmp" "$MARKETPLACE"
+  check "$v"
+}
+
+case "${1:-}" in
+  "") check ;;
+  check) check "${2:+${2#v}}" ;;
+  set) set_version "${2:?usage: scripts/version.sh set 1.2.3}" ;;
+  *)
+    echo "usage: scripts/version.sh [check [TAG] | set VERSION]" >&2
+    exit 2
+    ;;
+esac
