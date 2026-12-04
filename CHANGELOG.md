@@ -6,6 +6,8 @@ number.
 
 ## Unreleased
 
+## 0.1.8 — 2026-12-04
+
 - The Claude Code plugin's pane has pickers for the page or board shown and
   the theme, as the VS Code preview does, on every surface. The choice stays
   while the drawing is edited and starts again on another drawing.
