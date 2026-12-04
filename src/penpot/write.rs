@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
-use super::compile::Built;
+use crate::kaku::{Built, make_id};
 
 const FEATURES: &[&str] = &[
     "fdata/path-data",
@@ -160,8 +160,8 @@ pub fn to_zip(b: &Built) -> Result<Vec<u8>> {
         "id": b.file_id,
         "name": b.file_name,
         "features": FEATURES,
-        "teamId": super::compile::make_id(&format!("team|{}", b.file_id)),
-        "projectId": super::compile::make_id(&format!("project|{}", b.file_id)),
+        "teamId": make_id(&format!("team|{}", b.file_id)),
+        "projectId": make_id(&format!("project|{}", b.file_id)),
         "hasMediaTrimmed": false,
         "revn": 1,
         "vern": 0,

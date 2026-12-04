@@ -5,8 +5,8 @@ use std::process::ExitCode;
 
 use anyhow::{Result, bail};
 
-use ::kaku::archive::Archive;
 use ::kaku::diag::{Diag, Level};
+use ::kaku::penpot::Archive;
 use ::kaku::{diag, lint};
 
 use super::args::{DEFAULT_PREVIEW, FontArgs, LintFormat, OutputArgs};

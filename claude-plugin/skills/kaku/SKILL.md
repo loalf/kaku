@@ -1,13 +1,13 @@
 ---
 name: kaku
-description: Visual design with the kaku CLI, which turns .kaku text drawings into PNG, SVG, PDF and Penpot files. Use whenever someone wants something designed, drawn or mocked up as an image or a design file - brand identities, logos and style guides; design token systems with light and dark themes; UI for websites, landing pages, dashboards, iPhone, iPad and Android apps; component libraries; icons, illustrations, social posts, banners and other graphics - or asks to work with .kaku or .penpot files.
+description: Visual design with the kaku CLI, which renders .kaku text drawings to PNG, SVG and PDF, and exports them to Penpot and Figma. Use whenever someone wants something designed, drawn or mocked up as an image or a design file - brand identities, logos and style guides; design token systems with light and dark themes; UI for websites, landing pages, dashboards, iPhone, iPad and Android apps; component libraries; icons, illustrations, social posts, banners and other graphics - or asks to work with .kaku files (or .penpot files).
 ---
 
 # Designing with kaku
 
-`kaku` compiles `.kaku` drawings (one line per shape, indentation for nesting,
-design tokens, components) into real Penpot files and renders them to PNG,
-JPEG, WebP, SVG or PDF, offline. Its `lint` catches the mistakes that are hard
+`kaku` renders `.kaku` drawings (one line per shape, indentation for nesting,
+design tokens, components) to PNG, JPEG, WebP, SVG or PDF, offline, and
+exports them to Penpot and Figma for editing there. Its `lint` catches the mistakes that are hard
 to see in an image: low contrast, clipped or overflowing text, shapes that
 disappear in one theme, uneven spacing, near-miss alignment. Its `describe`
 prints the drawing as text: every layer's box, how its text came out with
@@ -174,12 +174,12 @@ rather than hoping no one notices.
 | Vector, for print or handoff | `-e out.pdf` (fonts embedded) |
 | SVG | `-e out.svg`; text stays live `<text>` naming the font, so it only renders right where the font is installed: draw logo wordmarks as paths, or hand off PDF |
 | Exact pixel sizes | `-s` = target px / frame size (a 1024 px icon from a 240 board: `-s 4.2667`) |
-| Editable design file | `kaku build F.kaku -o F.penpot` (imports into Penpot with components, library colours, typographies and tokens) |
+| Editable in Penpot | `kaku build F.kaku -o F.penpot` (imports into Penpot with components, library colours, typographies and tokens) |
 | Editable in Figma | `kaku figma F.kaku` writes `F.figma.json`; the kaku import plugin (`figma/` in the kaku repository, a development plugin in the Figma desktop app) turns it into layers, components and instances, variables and text styles |
 
 Export by name needs a unique name across the file: give copies inside
 other shapes their own `name=` (see `examples/brand-sheet.kaku`), or use the
-id from `kaku F.penpot --list`.
+id from `kaku F.kaku --list`.
 
 When the design will be built in code, translate the tokens one to one, same
 names, into the target: CSS custom properties, a Tailwind theme, Swift

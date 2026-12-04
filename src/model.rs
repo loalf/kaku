@@ -1,7 +1,10 @@
-//! Data model for the parts of the Penpot file format the renderer needs.
+//! The shape model: pages and shapes, as the renderer, `lint`, `describe`
+//! and the Figma export see them.
 //!
-//! Field names follow the JSON produced by the v3 `.penpot` exporter
-//! (camelCase). Deserialization is deliberately lenient: unknown fields are
+//! It is Penpot's shape model, the parts of it kaku needs: the `.kaku`
+//! compiler writes shapes in this form, and `.penpot` files already hold
+//! them, so both go through the same code. Field names follow the JSON of
+//! the v3 `.penpot` exporter (camelCase). Deserialization is deliberately lenient: unknown fields are
 //! ignored, `null` becomes the default value and malformed list entries are
 //! skipped, so a slightly unexpected file still renders.
 

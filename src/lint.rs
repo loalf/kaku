@@ -10,11 +10,11 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
-use crate::archive::Archive;
 use crate::diag::{Diag, Level};
 use crate::geom::{Point, Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::model::{Fill, Page, ROOT_ID, Shape};
+use crate::penpot::Archive;
 use crate::render::{Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
@@ -1347,7 +1347,7 @@ mod tests {
 
     fn lint_src(src: &str) -> Vec<String> {
         let built = build(src).unwrap();
-        let bytes = crate::kaku::to_zip(&built).unwrap();
+        let bytes = crate::penpot::to_zip(&built).unwrap();
         let archive = Archive::from_bytes(bytes).unwrap();
         lint(&archive, &built.origins, &FakeRes)
             .unwrap()
@@ -1359,7 +1359,7 @@ mod tests {
 
     fn lint_all(src: &str) -> Vec<String> {
         let built = build(src).unwrap();
-        let bytes = crate::kaku::to_zip(&built).unwrap();
+        let bytes = crate::penpot::to_zip(&built).unwrap();
         let archive = Archive::from_bytes(bytes).unwrap();
         lint(&archive, &built.origins, &FakeRes)
             .unwrap()

@@ -2,7 +2,7 @@
 //!
 //! Figma's own file format is private and changes without notice, so
 //! drawings reach Figma through its plugin API instead. This module writes
-//! every page of a `.penpot` file (or of a compiled `.kaku` drawing) as a tree
+//! every page of a compiled `.kaku` drawing (or of a `.penpot` file) as a tree
 //! of nodes whose properties are already in Figma's terms: transforms
 //! relative to the containing frame, paints with Figma's gradient
 //! transforms, effects, vector path data in the node's own coordinates, and
@@ -36,11 +36,11 @@ use anyhow::Result;
 use base64::Engine;
 use serde_json::{Map, Value, json};
 
-use crate::archive::Archive;
 use crate::geom::{Matrix, Point};
 use crate::kaku::pathd::{self, Seg};
 use crate::model::de::value_f64;
 use crate::model::{Fill, Gradient, ImageRef, Page, Shadow, Shape, Stroke};
+use crate::penpot::Archive;
 use crate::render::{Renderer, Resources, boolean, path};
 
 pub const FORMAT: &str = "kaku-figma";
@@ -944,7 +944,7 @@ mod tests {
 
     fn convert_src(src: &str) -> Converted {
         let built = build(src).unwrap();
-        let archive = Archive::from_bytes(crate::kaku::to_zip(&built).unwrap()).unwrap();
+        let archive = Archive::from_bytes(crate::penpot::to_zip(&built).unwrap()).unwrap();
         convert(&archive, "test", &FakeRes).unwrap()
     }
 

@@ -14,11 +14,11 @@ use std::fmt::Write;
 
 use anyhow::Result;
 
-use crate::archive::{Archive, PageInfo};
 use crate::geom::{Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::lint::{self, Item};
 use crate::model::{Page, ROOT_ID, Shape};
+use crate::penpot::{Archive, PageInfo};
 use crate::render::Resources;
 
 pub struct Options {
@@ -756,7 +756,7 @@ mod tests {
 
     fn describe_src(src: &str, opts: Options) -> String {
         let built = build(src).unwrap_or_else(|e| panic!("{e:?}"));
-        let bytes = crate::kaku::to_zip(&built).unwrap();
+        let bytes = crate::penpot::to_zip(&built).unwrap();
         let archive = Archive::from_bytes(bytes).unwrap();
         let info = archive.pages().next().unwrap();
         let page = archive.load_page(info).unwrap();
@@ -846,7 +846,7 @@ board Other 200x100 500,0
             "page Screens\nboard Home 100x100\n  rect Card 0,0 50x50\npage Components\ncomponent Card 50x50\n  rect Box 0,0 10x10\n",
         )
         .unwrap();
-        let archive = Archive::from_bytes(crate::kaku::to_zip(&built).unwrap()).unwrap();
+        let archive = Archive::from_bytes(crate::penpot::to_zip(&built).unwrap()).unwrap();
         let names = |pages: &[&PageInfo]| pages.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
         // A page name selects the page, and no layer.
         let (pages, node) = scope(&archive, None, Some("Components")).unwrap();

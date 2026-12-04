@@ -6,6 +6,10 @@ number.
 
 ## Unreleased
 
+- The documentation and `kaku --help` present `.kaku` as the format at the
+  centre, with Penpot and Figma as places to export a drawing to. The help's
+  examples use `.kaku` drawings; `.penpot` files work as before.
+
 ## 0.1.6 — 2026-12-04
 
 - Fonts are looked up by family. kaku asks Google Fonts once which weights a

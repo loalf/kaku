@@ -1,5 +1,5 @@
-//! Reading the input: a .penpot file or a .kaku drawing (compiled on the
-//! fly), from a file or standard input, and the fonts it needs.
+//! Reading the input: a .kaku drawing (compiled on the fly) or a .penpot
+//! file, from a file or standard input, and the fonts it needs.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use base64::Engine;
 
-use ::kaku::archive::Archive;
 use ::kaku::diag::Diag;
 use ::kaku::fonts::Fonts;
 use ::kaku::model::{Page, Shape};
+use ::kaku::penpot::Archive;
 use ::kaku::render::Resources;
-use ::kaku::{diag, fonts, kaku, render};
+use ::kaku::{diag, fonts, kaku, penpot, render};
 
 use super::args::{FontArgs, StdinArgs};
 
@@ -245,7 +245,7 @@ pub(crate) fn build_kaku(
         Ok(b) => b,
         Err(e) => return Ok(Err(e)),
     };
-    let bytes = kaku::to_zip(&built)?;
+    let bytes = penpot::to_zip(&built)?;
     Ok(Ok((bytes, built.origins, loaded, built.notes)))
 }
 

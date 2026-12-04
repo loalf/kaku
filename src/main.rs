@@ -1,5 +1,5 @@
-//! kaku: write `.kaku` drawings, check them, and render them or `.penpot`
-//! files to PNG, JPEG, WebP, PDF or SVG.
+//! kaku: write `.kaku` drawings, check them, render them to PNG, JPEG, WebP,
+//! PDF or SVG, and take them to Penpot and Figma.
 //!
 //! This is the command line; the work is done by the library (`src/lib.rs`).
 

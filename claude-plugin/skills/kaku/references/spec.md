@@ -24,7 +24,7 @@ of the format.
 10. [Components](#10-components)
 11. [Design tokens](#11-design-tokens)
 12. [Validity and diagnostics](#12-validity-and-diagnostics)
-13. [Compiling to Penpot (informative)](#13-compiling-to-penpot-informative)
+13. [Exporting to Penpot and Figma (informative)](#13-exporting-to-penpot-and-figma-informative)
 14. [Grammar summary](#14-grammar-summary)
 15. [Known limitations and open questions](#15-known-limitations-and-open-questions)
 
@@ -43,7 +43,7 @@ board "Cooking pot" 400x400 #FFF3E2
     rect Handle 52,196 50x20 metal r=10 mirror=center
 ```
 
-Every value the target format stores redundantly (ids, bounding boxes,
+Every value a design file stores redundantly (ids, bounding boxes,
 transform matrices, text box sizes) is derived by the compiler and MUST NOT
 be written in the file.
 
@@ -255,7 +255,7 @@ inscribed in the box); outside it, the last colour continues.
 file NAME
 ```
 
-The name of the Penpot file. Default: the `.kaku` file's name without its
+The document's name, which a Penpot export gives the file. Default: the `.kaku` file's name without its
 extension. If several `file` statements are given, the last one wins.
 
 ### 6.2 `page`
@@ -827,7 +827,7 @@ has is an error, and the message lists the variants.
 
 ## 11. Design tokens
 
-Tokens follow Penpot's design tokens (the W3C draft layout): named values in
+Tokens follow the W3C design tokens draft, as Penpot's do: named values in
 **sets**, which **themes** switch on and off.
 
 ### 11.1 Token sets
@@ -975,7 +975,10 @@ low contrast, edges behind text, uneven spacing and near-misses in
 alignment. These are not part of validity: a document with warnings is
 still valid. The list of checks is in [kaku.md](kaku.md#what-lint-checks).
 
-## 13. Compiling to Penpot (informative)
+## 13. Exporting to Penpot and Figma (informative)
+
+The format does not depend on any design tool, and a document is complete
+without one. `kaku` exports it to two of them.
 
 `kaku build` turns a document into a Penpot file (binfile v3: a zip of JSON
 and media).

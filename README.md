@@ -2,20 +2,24 @@
 
 # kaku
 
-*Kaku* (描く, "to draw"; 画, the stroke of a written character) is a
-command-line tool for drawings. It renders [Penpot](https://penpot.app)
-`.penpot` files to PNG, JPEG, WebP, PDF or SVG on your machine: no Penpot
-instance, browser or account needed. Its only use of the network is to
-download fonts a drawing uses that you don't have, which `--no-font-download`
-turns off (see [Fonts](#fonts)).
+*Kaku* (描く, "to draw"; 画, the stroke of a written character) is a text
+format for drawings, and the command-line tool that draws them. A `.kaku`
+file has one line per shape, indentation for nesting and palette names for
+colours, so people and language models can write it by hand; components,
+flex and grid layouts, variants and design tokens make it fit for real
+design work (see [Drawing with .kaku](#drawing-with-kaku)).
 
-It can also create `.penpot` files from `.kaku`, a compact text format for
-drawings meant to be written by people or language models, and check
-drawings for likely mistakes (see [Drawing with .kaku](#drawing-with-kaku)).
-Drawings and `.penpot` files also open in Figma, through a plugin (see
-[Opening drawings in Figma](#opening-drawings-in-figma)).
+The `kaku` tool renders drawings to PNG, JPEG, WebP, PDF or SVG on your
+machine, checks them for likely mistakes, and describes them as text for a
+language model to read. Drawings also go to the design tools people edit
+in: `kaku build` makes a [Penpot](https://penpot.app) file, and a plugin
+opens them in Figma (see [Penpot and Figma](#penpot-and-figma)). kaku
+renders existing `.penpot` files too, with no Penpot instance, browser or
+account.
 
-Its export flags mirror the `--export*` options of the
+Its only use of the network is to download fonts a drawing uses that you
+don't have, which `--no-font-download` turns off (see [Fonts](#fonts)). Its
+export flags mirror the `--export*` options of the
 [pen CLI](https://docs.pen.dev/for-developers/pen-cli).
 
 ## Examples
@@ -171,23 +175,25 @@ cargo install --git https://github.com/loalf/kaku   # or, in a clone: cargo inst
 ## Usage
 
 ```sh
-# First page with content, as PNG next to you (design.png)
-kaku design.penpot
+# First page with content, as PNG next to you (drawing.png)
+kaku drawing.kaku
 
 # Explicit output; the format follows the extension
-kaku --in design.penpot --export hero.png --export-scale 2
+kaku --in drawing.kaku --export hero.png --export-scale 2
 
 # See what's inside: pages and their top-level boards, with ids
-kaku design.penpot --list
+kaku drawing.kaku --list
 
 # A quick look: fit within 800px (or --preview=PX)
-kaku design.penpot --preview -e quick.png
+kaku drawing.kaku --preview -e quick.png
 
-# One board (by id or exact name) or one page
-kaku design.penpot --export-node "Login screen" --export login.pdf
-kaku design.penpot --export-node 813f5a49-092a-80c8-8005-a64ccf49b25a -e board.webp
-kaku design.penpot --page "Cover" -e cover.jpg
+# One board (by exact name or id) or one page
+kaku drawing.kaku --export-node "Login screen" --export login.pdf
+kaku drawing.kaku --page "Cover" -e cover.jpg
 ```
+
+Everything here works the same on `.penpot` files (see
+[Penpot](#penpot)).
 
 | Option | Description |
 | --- | --- |
@@ -215,11 +221,11 @@ font that could not be found, go to stderr.
 
 ### What gets exported
 
-- **A page** is rendered like Penpot's page export: every top-level shape, over
-  the page's canvas color.
-- **A node** is rendered like Penpot's *Export* of that shape: its bounds
-  include shadows, blur and strokes, and the background is transparent unless
-  the shape has a fill.
+- **A page**: every top-level shape, over the page's canvas color.
+- **A node**: its bounds include shadows, blur and strokes, and the
+  background is transparent unless the shape has a fill.
+
+Both match what Penpot's own export produces.
 
 ## Drawing with .kaku
 
@@ -227,11 +233,10 @@ font that could not be found, go to stderr.
 kaku lint drawing.kaku                    # check for mistakes
 kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no errors
 kaku drawing.kaku -e drawing.png          # render directly
-kaku build drawing.kaku -o drawing.penpot # create a .penpot file
 kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
-kaku figma drawing.kaku                   # for the Figma plugin
-kaku lint design.penpot                   # lint works on .penpot files too
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
+kaku build drawing.kaku -o drawing.penpot # a Penpot file
+kaku figma drawing.kaku                   # for the Figma plugin
 ```
 
 Every command also reads standard input and writes standard output, for
@@ -248,28 +253,26 @@ and `message`; `line` and `layer` may be null) and the `errors`, `warnings`
 and `hints` counts.
 
 A `.kaku` file has one line per shape, indentation for nesting and palette
-names for colours, as in the [examples](#examples) above. The compiler
-derives everything Penpot stores redundantly (ids, selection boxes, corner
-points, transforms, group bounds, text box sizes, embedded image entries),
-so a drawing is about 30 times smaller than the JSON it produces. Built
-files follow the structure of a Penpot 2.18 export and import into Penpot.
+names for colours, as in the [examples](#examples) above. Everything else a
+design file stores (ids, selection boxes, corner points, transforms, group
+bounds, text box sizes, embedded image entries) is derived by the compiler,
+so a drawing is about 30 times smaller than the same drawing as a Penpot
+file.
 
 Beyond shapes, `.kaku` has:
 
 - **Components**: `component` and `use`, with overrides of texts, colours
-  and hidden layers. The palette and text styles become the file's library
-  colours and typographies.
+  and hidden layers.
 - **Layouts**: boards and components lay out their contents like CSS
   flexbox and grid (`layout=row|column|grid`, with `gap=`, `padding=` and
   `w=fill`).
 - **Variants**: a component can have versions
-  (`variant View=List layout=column ...`), which become a Penpot component
-  set: one product list shown as a grid or a list, a button in its kinds
-  and sizes, a page section on desktop and on mobile.
+  (`variant View=List layout=column ...`): one product list shown as a grid
+  or a list, a button in its kinds and sizes, a page section on desktop and
+  on mobile.
 - **Design tokens**: `tokens` sets, `theme`s, `{color.red}` references and
-  maths such as `"{font.size.base} * 1.5"`. Shapes get the resolved values
-  and stay linked to the tokens in Penpot, and `--theme Dark` builds,
-  renders or lints another theme.
+  maths such as `"{font.size.base} * 1.5"`. Shapes get the resolved values,
+  and `--theme Dark` renders, lints or builds another theme.
 
 The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
 precisely in [docs/spec.md](docs/spec.md).
@@ -321,6 +324,50 @@ diff: 2 changed areas from lighthouse.png (0.2% of the pixels); as --crop values
 wrote lighthouse.diff.png (before | after, one row per area, 70x73 px)
 ```
 
+## Penpot and Figma
+
+A drawing is its own source of truth, and kaku needs no design tool to
+render or check it. When a design has to be edited by hand, or handed to
+people who work in a design tool, kaku takes it to Penpot or Figma.
+
+### Penpot
+
+```sh
+kaku build drawing.kaku -o drawing.penpot
+```
+
+writes a `.penpot` file that follows the structure of a Penpot 2.18 export
+and imports into Penpot with everything linked: components and their copies,
+variants as component sets, layouts that Penpot goes on applying, the
+palette and text styles as library colours and typographies, and design
+tokens with their themes, the shapes staying linked to them.
+
+kaku reads `.penpot` files as well. Rendering, `--list`, `lint`, `describe`
+and `kaku figma` all take one in place of a drawing:
+
+```sh
+kaku design.penpot -e design.png
+kaku design.penpot --export-node 813f5a49-092a-80c8-8005-a64ccf49b25a -e board.webp
+kaku lint design.penpot
+```
+
+The renders match Penpot's own (see [How it works](#how-it-works)).
+
+### Figma
+
+```sh
+kaku figma drawing.kaku    # writes drawing.figma.json
+```
+
+The Figma plugin in [figma/](figma/) turns that file into editable Figma
+layers: frames, shapes, vectors, styled text, images, effects, components
+with their instances and overrides, and design tokens as variables (a mode
+per theme) and text styles. Each release has it, built, as
+`kaku-figma.zip`: unzip it and, in the Figma desktop app, import its
+`manifest.json` from *Plugins › Development › Import plugin from
+manifest…*. Use the plugin from the same release as your `kaku`. Its README
+says what carries over.
+
 ## Editors and tools
 
 ### VS Code
@@ -336,21 +383,6 @@ code --install-extension loalf.kaku-lang
 ```
 
 Its source and full description are in [vscode/](vscode/).
-
-### Opening drawings in Figma
-
-```sh
-kaku figma drawing.kaku    # writes drawing.figma.json (.penpot files work too)
-```
-
-The Figma plugin in [figma/](figma/) turns that file into editable Figma
-layers: frames, shapes, vectors, styled text, images, effects, components
-with their instances and overrides, and design tokens as variables (a mode
-per theme) and text styles. Each release has it, built, as
-`kaku-figma.zip`: unzip it and, in the Figma desktop app, import its
-`manifest.json` from *Plugins › Development › Import plugin from
-manifest…*. Use the plugin from the same release as your `kaku`. Its README
-says what carries over.
 
 ### Claude Code
 
@@ -394,7 +426,9 @@ the family, Source Sans Pro is used and a warning is printed.
 
 ## How it works
 
-The tool produces the same SVG that Penpot's own renderer produces. Each
+A `.kaku` drawing compiles to shapes in Penpot's shape model, the same shapes
+a `.penpot` file holds, so drawings and Penpot files go through one renderer.
+That renderer produces the same SVG as Penpot's own. Each
 shape renderer under `frontend/src/app/main/ui/shapes` in the Penpot source has
 a counterpart here: fills (including multiple fills, gradients and image fills),
 inner, outer and center strokes with caps and markers, shadows and layer blur

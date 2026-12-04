@@ -19,21 +19,20 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
 #[command(
     name = "kaku",
     version,
-    about = "Render .kaku drawings and .penpot files (or one of their boards) to PNG, JPEG, WebP, PDF or SVG; check drawings for mistakes and build them into .penpot files",
+    about = "Render .kaku drawings (or one of their boards) to PNG, JPEG, WebP, PDF or SVG, check them for mistakes, and take them to Penpot and Figma. Renders .penpot files too",
     after_help = "Examples:\n  \
-        kaku design.penpot --export design.png\n  \
-        kaku --in design.penpot --export hero.png --export-scale 2\n  \
-        kaku design.penpot --list\n  \
-        kaku design.penpot --export-node \"Login screen\" --export login.pdf\n  \
-        kaku design.penpot --export-node 813f5a49-092a-80c8-8005-a64ccf49b25a -e board.webp\n  \
-        kaku drawing.kaku -e drawing.png        (render a .kaku drawing directly)\n  \
-        kaku build drawing.kaku -o drawing.penpot\n  \
+        kaku drawing.kaku                       (writes drawing.png)\n  \
+        kaku drawing.kaku -e hero.png -s 2\n  \
+        kaku drawing.kaku --list\n  \
+        kaku drawing.kaku -n \"Login screen\" -e login.pdf\n  \
+        kaku drawing.kaku --around Board/Logo -s 4 -e logo.png  (zoom in on a layer)\n  \
         kaku lint drawing.kaku\n  \
-        kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
-        kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
-        kaku drawing.kaku --around Board/Logo -s 4 -e logo.png  (zoom in on a layer)",
+        kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
+        kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
+        kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
+        kaku design.penpot -e design.png        (.penpot files render too)",
     args_conflicts_with_subcommands = true,
     subcommand_negates_reqs = true
 )]
@@ -41,8 +40,8 @@ pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
 
-    /// Input .penpot file (or a .kaku drawing, compiled on the fly); `-`
-    /// reads it from standard input.
+    /// Input .kaku drawing or .penpot file; `-` reads it from standard
+    /// input.
     #[arg(
         value_name = "INPUT",
         required_unless_present = "input_flag",
@@ -50,7 +49,8 @@ pub(crate) struct Cli {
     )]
     pub(crate) input: Option<PathBuf>,
 
-    /// Input .penpot file (alternative to the positional argument).
+    /// Input .kaku drawing or .penpot file (alternative to the positional
+    /// argument).
     #[arg(short = 'i', long = "in", value_name = "PATH")]
     pub(crate) input_flag: Option<PathBuf>,
 
@@ -256,7 +256,7 @@ impl FontArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum Command {
-    /// Compile a .kaku drawing into a .penpot file (see docs/kaku.md).
+    /// Compile a .kaku drawing into a .penpot file, to open in Penpot.
     Build {
         /// The .kaku drawing, or `-` for standard input.
         input: PathBuf,

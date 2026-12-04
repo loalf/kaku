@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 
-use ::kaku::archive::{Archive, PageInfo};
 use ::kaku::export::{self, Format};
 use ::kaku::model::Page;
+use ::kaku::penpot::{Archive, PageInfo};
 use ::kaku::render::Renderer;
 use ::kaku::{geom, kaku, model, render, view};
 

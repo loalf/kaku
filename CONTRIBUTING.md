@@ -1,7 +1,9 @@
 # Contributing to kaku
 
 kaku is one repository with four parts: the `kaku` command line (Rust), a
-VS Code extension, a Figma plugin and a Claude Code plugin. This page covers
+VS Code extension, a Figma plugin and a Claude Code plugin. At their centre
+is the `.kaku` format, defined in `docs/spec.md`; Penpot and Figma are
+places a drawing can be exported to. This page covers
 how they fit together, how to check a change and how to release.
 
 ## Layout
@@ -9,10 +11,11 @@ how they fit together, how to check a change and how to release.
 | Path | What it is |
 | --- | --- |
 | `src/lib.rs` | The library: everything kaku does |
-| `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to Penpot shapes) |
+| `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to shapes) |
+| `src/model.rs` | The shape model everything below works on: Penpot's, so compiled drawings and `.penpot` files share one code path |
 | `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
-| `src/archive.rs`, `src/model.rs` | Reading `.penpot` archives |
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
+| `src/penpot/` | Penpot's file format: reading `.penpot` archives, and writing drawings as them (`kaku build`) |
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
 | `src/main.rs`, `src/cli/` | The command line: one module per command, over the library |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |

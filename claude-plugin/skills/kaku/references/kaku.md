@@ -3,17 +3,18 @@
 This is the guide: it teaches the format by example. The precise rules are
 in the specification, [spec.md](spec.md).
 
-`.kaku` is a compact text format for drawings that `kaku` compiles
-into a real `.penpot` file. Write one line per shape; the compiler works out
-everything Penpot stores redundantly (ids, selection boxes, corner points,
-transform matrices, group bounds, text box sizes, image entries).
+`.kaku` is a compact text format for drawings. Write one line per shape;
+the compiler works out everything a design file stores redundantly (ids,
+selection boxes, corner points, transform matrices, group bounds, text box
+sizes, image entries). `kaku` renders a drawing, checks it and describes it
+as text, and exports it to Penpot and Figma when it has to be edited there.
 
 ```sh
 kaku lint drawing.kaku           # find mistakes (fast, text only)
 kaku describe drawing.kaku       # the drawing as text: boxes, gaps, contrast
 kaku check drawing.kaku -e d.png # lint; if no errors, an 800px preview
 kaku drawing.kaku -e drawing.png # render it at full size
-kaku build drawing.kaku -o drawing.penpot
+kaku build drawing.kaku -o drawing.penpot  # for Penpot
 kaku figma drawing.kaku          # for Figma, through the kaku import plugin
 ```
 
@@ -61,13 +62,13 @@ board "Cooking pot" 400x400 cream
 | `line NAME X1,Y1 X2,Y2` | Straight line; default stroke black 1px. |
 | `path NAME "d" [fill]` | SVG path data (M L H V C S Q T A Z, absolute or relative). No fill unless given. |
 | `text NAME X,Y [WxH] "content" [colour]` | Text. `\n` breaks lines. Without a size the box fits the text; with `w=` it wraps and grows down; with `WxH` it is fixed. |
-| `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. Embedded in the .penpot. |
+| `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. Embedded in exports. |
 | `component NAME WxH [X,Y] [fill]` | A reusable component (top level only; see below). |
 | `use COMPONENT X,Y [overrides]` | A copy of a component. |
 | `variant PROPERTY=VALUE [changes]` | A version of the component it is in (see Variants). |
 
 Rectangles, ellipses, circles and polygons with neither fill nor stroke get
-Penpot's default grey.
+a default grey, `#B1B2B5` (Penpot's).
 
 In text content, `**bold**` makes that part bold (`"💡 **Tipp:** text"`).
 
