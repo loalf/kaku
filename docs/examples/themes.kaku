@@ -1,0 +1,23 @@
+# One drawing, two themes: shapes use design
+# tokens, and --theme Dark renders the other.
+tokens Base
+  color color brand=#16A34A
+  radius radius md=14
+tokens Light
+  color color bg=#F3F4F6 card=#FFFFFF
+  color color text=#111827 muted=#6B7280
+tokens Dark
+  color color bg=#0B0F14 card=#1A1F27
+  color color text=#F3F4F6 muted=#9CA3AF
+theme Light sets=Base,Light
+theme Dark sets=Base,Dark
+
+style title size=16 weight=600 {color.text} font=Inter
+style body size=13 {color.muted} font=Inter lh=1.4
+
+board Toast 300x118 {color.bg}
+  rect Card 20,20 260x78 {color.card} r={radius.md}
+  circle Dot 50,59 12 {color.brand}
+  path Tick "M44,59 l4,4 l8,-9" stroke=white/2 cap=round
+  text Title 74,38 "Build passed" style=title
+  text Body 74,62 w=190 "214 tests in 38 s" style=body

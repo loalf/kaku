@@ -18,6 +18,129 @@ Drawings and `.penpot` files also open in Figma, through a plugin (see
 Its export flags mirror the `--export*` options of the
 [pen CLI](https://docs.pen.dev/for-developers/pen-cli).
 
+## Examples
+
+Each drawing below is in [docs/examples/](docs/examples/), and the image
+beside it is what kaku renders from it.
+
+**An illustration.** One line per shape, colours from a palette,
+`mirror=` for the second handle and `repeat=` for the steam.
+`kaku cooking-pot.kaku`:
+
+<table>
+<tr>
+<td>
+
+```
+palette cream=#FFF3E2 pot=#E4572E dark=#C2411D
+palette lid=#EE6B43 metal=#3B3B45 steam=#C9BFB3
+style steam stroke=steam/6 cap=round repeat=3,44,0
+
+board "Cooking pot" 400x400 cream
+  ellipse Shadow 92,318 216x22 black@0.1
+  group Pot
+    rect Handle 52,196 50x20 metal r=10 mirror=center
+    rect Body 90,172 220x152 pot r=0,0,44,44
+    rect Band 90,258 220x14 dark@0.35
+    rect Shine 110,194 14x50 white@0.28 r=7
+    rect Rim 76,158 248x24 dark r=12
+  group Lid
+    path Dome "M96,160 C96,98 304,98 304,160 Z" lid
+    rect Knob 184,100 32x18 metal r=9,9,4,4
+  path Steam "M156,84 c-14,-12 14,-24 0,-36 s14,-20 0,-30" style=steam
+```
+
+</td>
+<td width="280">
+<img src="docs/examples/cooking-pot.png" width="260" alt="A flat orange cooking pot with a lid and three wisps of steam, on a cream background">
+</td>
+</tr>
+</table>
+
+**A component with a layout.** `Plan` lays out its contents like a flexbox
+row and sizes itself to them. The board stacks three copies, each with its
+own texts, and colours one price with the brand colour.
+`kaku pricing.kaku -n Plans -s 2`:
+
+<table>
+<tr>
+<td>
+
+```
+palette ink=#1B1F24 muted=#6B7280 line=#E5E7EB
+palette brand=#4F46E5 tint=#EEF2FF
+style row layout=row justify-content=space-between
+style card white r=12 stroke=line align-items=center padding=16
+style stack layout=column gap=12 padding=20
+style head size=18 weight=700 ink font=Inter
+style tier size=15 weight=600 ink font=Inter
+style perk size=13 muted font=Inter
+style price size=22 weight=700 ink font=Inter
+
+component Plan w=280 h=hug style=row,card
+  board Info w=hug h=hug none layout=column gap=2
+    text Tier "Starter" style=tier
+    text Perk "For trying it out" style=perk
+  text Price "$0" style=price
+
+board Plans w=hug h=hug tint style=stack
+  text Heading "Choose a plan" style=head
+  use Plan
+  use Plan Tier="Pro" Perk="For teams" Price="$12" Price.color=brand
+  use Plan Tier="Business" Perk="For companies" Price="$49"
+```
+
+</td>
+<td width="280">
+<img src="docs/examples/pricing.png" width="260" alt="A plan picker titled Choose a plan, with three white cards: Starter $0, Pro $12 in indigo, Business $49">
+</td>
+</tr>
+</table>
+
+**Design tokens and themes.** The colours and the corner radius are tokens,
+and each theme gives them other values. `kaku themes.kaku -s 2` renders the
+first theme; `--theme Dark` renders the other:
+
+<table>
+<tr>
+<td>
+
+```
+tokens Base
+  color color brand=#16A34A
+  radius radius md=14
+tokens Light
+  color color bg=#F3F4F6 card=#FFFFFF
+  color color text=#111827 muted=#6B7280
+tokens Dark
+  color color bg=#0B0F14 card=#1A1F27
+  color color text=#F3F4F6 muted=#9CA3AF
+theme Light sets=Base,Light
+theme Dark sets=Base,Dark
+
+style title size=16 weight=600 {color.text} font=Inter
+style body size=13 {color.muted} font=Inter lh=1.4
+
+board Toast 300x118 {color.bg}
+  rect Card 20,20 260x78 {color.card} r={radius.md}
+  circle Dot 50,59 12 {color.brand}
+  path Tick "M44,59 l4,4 l8,-9" stroke=white/2 cap=round
+  text Title 74,38 "Build passed" style=title
+  text Body 74,62 w=190 "214 tests in 38 s" style=body
+```
+
+</td>
+<td width="280">
+<img src="docs/examples/themes-light.png" width="260" alt="A light notification card: a green tick, Build passed, 214 tests in 38 s">
+<br>
+<img src="docs/examples/themes-dark.png" width="260" alt="The same notification card in the dark theme">
+</td>
+</tr>
+</table>
+
+More, from brand sheets to whole landing pages, are in the Claude Code
+skill's [examples](claude-plugin/skills/kaku/examples/).
+
 ## Install
 
 With [Homebrew](https://brew.sh) (macOS and Linux):
@@ -39,10 +162,10 @@ sudo mv kaku-aarch64-apple-darwin/kaku /usr/local/bin/
 The binaries are not signed: if macOS refuses to open one you downloaded
 with a browser, run `xattr -d com.apple.quarantine kaku`.
 
-Or from source, with a Rust toolchain:
+Or build it from source, with Rust 1.89 or later:
 
 ```sh
-cargo install --path .
+cargo install --git https://github.com/loalf/kaku   # or, in a clone: cargo install --path .
 ```
 
 ## Usage
@@ -106,6 +229,7 @@ kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no er
 kaku drawing.kaku -e drawing.png          # render directly
 kaku build drawing.kaku -o drawing.penpot # create a .penpot file
 kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
+kaku figma drawing.kaku                   # for the Figma plugin
 kaku lint design.penpot                   # lint works on .penpot files too
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 ```
@@ -124,28 +248,44 @@ and `message`; `line` and `layer` may be null) and the `errors`, `warnings`
 and `hints` counts.
 
 A `.kaku` file has one line per shape, indentation for nesting and palette
-names for colours:
+names for colours, as in the [examples](#examples) above. The compiler
+derives everything Penpot stores redundantly (ids, selection boxes, corner
+points, transforms, group bounds, text box sizes, embedded image entries),
+so a drawing is about 30 times smaller than the JSON it produces. Built
+files follow the structure of a Penpot 2.18 export and import into Penpot.
 
-```
-palette cream=#FFF3E2 pot=#E4572E dark=#C2411D metal=#3B3B45
-board "Cooking pot" 400x400 cream
-  group Pot
-    rect Handle 52,196 50x20 metal r=10 mirror=center
-    rect Body 90,172 220x152 pot r=0,0,44,44
-    rect Rim 76,158 248x24 dark r=12
-```
+Beyond shapes, `.kaku` has:
 
-The compiler derives everything Penpot stores redundantly (ids, selection
-boxes, corner points, transforms, group bounds, text box sizes, embedded image
-entries), so a drawing is about 30 times smaller than the JSON it
-produces. `lint` reports findings as `file:line: level: layer: message`: shapes
-sticking out of the shape they sit on, shapes clipped by their board or hidden
-behind others, overflowing text, low text contrast, shapes drawn across text,
-text running into or crowding other text, invisible shapes, uneven
-spacing in cards, and 1px alignment slips.
-`check` runs the same lint and, only when it finds no errors (no warnings
-either, with `--strict`), renders a preview in the same run; it takes the
-render options above, and `--full-size` skips the preview sizing.
+- **Components**: `component` and `use`, with overrides of texts, colours
+  and hidden layers. The palette and text styles become the file's library
+  colours and typographies.
+- **Layouts**: boards and components lay out their contents like CSS
+  flexbox and grid (`layout=row|column|grid`, with `gap=`, `padding=` and
+  `w=fill`).
+- **Variants**: a component can have versions
+  (`variant View=List layout=column ...`), which become a Penpot component
+  set: one product list shown as a grid or a list, a button in its kinds
+  and sizes, a page section on desktop and on mobile.
+- **Design tokens**: `tokens` sets, `theme`s, `{color.red}` references and
+  maths such as `"{font.size.base} * 1.5"`. Shapes get the resolved values
+  and stay linked to the tokens in Penpot, and `--theme Dark` builds,
+  renders or lints another theme.
+
+The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
+precisely in [docs/spec.md](docs/spec.md).
+
+### Checking a drawing
+
+`lint` reports findings as `file:line: level: layer: message`: syntax and
+design token mistakes, shapes sticking out of the shape they sit on, shapes
+clipped by their board or hidden behind others, overflowing text, low text
+contrast, shapes drawn across text, text running into or crowding other
+text, invisible shapes and shapes nearly the colour of what they sit on,
+uneven spacing in cards, and 1px alignment slips. With design tokens, every
+theme is checked. `check` runs the same lint and, only when it finds no
+errors (no warnings either, with `--strict`), renders a preview in the same
+run; it takes the render options above, and `--full-size` skips the preview
+sizing.
 
 `describe` prints the drawing as text, for whoever would rather not render
 it to see how it came out, a language model above all: every layer's box in
@@ -181,13 +321,23 @@ diff: 2 changed areas from lighthouse.png (0.2% of the pixels); as --crop values
 wrote lighthouse.diff.png (before | after, one row per area, 70x73 px)
 ```
 
-The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
-precisely in [docs/spec.md](docs/spec.md).
+## Editors and tools
 
-For VS Code, the extension in [vscode/](vscode/) adds highlighting, a live
-preview that follows unsaved edits, and lint findings as problems.
+### VS Code
 
-## Opening drawings in Figma
+The [kaku extension](https://marketplace.visualstudio.com/items?itemName=loalf.kaku-lang)
+opens `.kaku` files as a live preview that follows unsaved edits, where a
+click on a layer selects its line, and adds highlighting and lint findings
+as problems. Install it from the Marketplace (or from the
+`kaku-vscode.vsix` in each release), along with the `kaku` command it runs:
+
+```sh
+code --install-extension loalf.kaku-lang
+```
+
+Its source and full description are in [vscode/](vscode/).
+
+### Opening drawings in Figma
 
 ```sh
 kaku figma drawing.kaku    # writes drawing.figma.json (.penpot files work too)
@@ -196,8 +346,13 @@ kaku figma drawing.kaku    # writes drawing.figma.json (.penpot files work too)
 The Figma plugin in [figma/](figma/) turns that file into editable Figma
 layers: frames, shapes, vectors, styled text, images, effects, components
 with their instances and overrides, and design tokens as variables (a mode
-per theme) and text styles. See its README for how to install it and
-what carries over.
+per theme) and text styles. Each release has it, built, as
+`kaku-figma.zip`: unzip it and, in the Figma desktop app, import its
+`manifest.json` from *Plugins › Development › Import plugin from
+manifest…*. Use the plugin from the same release as your `kaku`. Its README
+says what carries over.
+
+### Claude Code
 
 For [Claude Code](https://claude.com/claude-code), the `kaku` skill in
 [claude-plugin/](claude-plugin/skills/kaku/SKILL.md) teaches Claude to design
@@ -211,23 +366,7 @@ renders. Install it from this repository:
 ```
 
 or copy `claude-plugin/skills/kaku` into `~/.claude/skills/`. The skill
-carries its own copy of the format docs; `scripts/sync-docs.sh` updates it,
-and `cargo test` checks that it matches `docs/`.
-
-Built files follow the structure of a Penpot 2.18 export and import into
-Penpot.
-
-`.kaku` also has components (`component` / `use` with overrides), and the
-palette and text styles become the file's library colours and typographies.
-It also has design tokens (`tokens` sets, `theme`s, `{color.red}`
-references, maths such as `"{font.size.base} * 1.5"`): shapes get the
-resolved values and stay linked to the tokens in Penpot, and `--theme Dark`
-builds, renders or lints another theme. Boards and components can lay out
-their contents like CSS flexbox and grid (`layout=row|column|grid`, with
-`gap=`, `padding=` and `w=fill`), and a component can have variants
-(`variant View=List layout=column ...`), which become a Penpot component
-set: one product list shown as a grid or a list, a button in its kinds and
-sizes, a page section on desktop and on mobile.
+carries its own copy of the format docs.
 
 ## Fonts
 
@@ -274,8 +413,12 @@ or converted with [svg2pdf](https://github.com/typst/svg2pdf) for PDF.
 
 ## Development
 
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the repository, how to check a
+change and how to release; [CHANGELOG.md](CHANGELOG.md) lists what changed
+in each release.
+
 ```sh
-cargo test
+just check   # everything CI runs; `just rust` (or `cargo test`) for the CLI alone
 # Check the built-in text layout against Penpot's stored layouts:
 KAKU_RELAYOUT=1 kaku file.penpot -e out.png
 ```

@@ -1,0 +1,23 @@
+# A plan picker: one component, laid out like
+# flexbox, placed three times with overrides.
+palette ink=#1B1F24 muted=#6B7280 line=#E5E7EB
+palette brand=#4F46E5 tint=#EEF2FF
+style row layout=row justify-content=space-between
+style card white r=12 stroke=line align-items=center padding=16
+style stack layout=column gap=12 padding=20
+style head size=18 weight=700 ink font=Inter
+style tier size=15 weight=600 ink font=Inter
+style perk size=13 muted font=Inter
+style price size=22 weight=700 ink font=Inter
+
+component Plan w=280 h=hug style=row,card
+  board Info w=hug h=hug none layout=column gap=2
+    text Tier "Starter" style=tier
+    text Perk "For trying it out" style=perk
+  text Price "$0" style=price
+
+board Plans w=hug h=hug tint style=stack
+  text Heading "Choose a plan" style=head
+  use Plan
+  use Plan Tier="Pro" Perk="For teams" Price="$12" Price.color=brand
+  use Plan Tier="Business" Perk="For companies" Price="$49"

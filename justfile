@@ -34,6 +34,13 @@ snapshots:
     KAKU_UPDATE_SNAPSHOTS=1 cargo test --test snapshots
     git status --short tests/snapshots
 
+# Render the README's example images from the drawings in docs/examples.
+readme-images: build
+    cd docs/examples && ../../target/debug/kaku cooking-pot.kaku -e cooking-pot.png
+    cd docs/examples && ../../target/debug/kaku pricing.kaku -n Plans -s 2 -e pricing.png
+    cd docs/examples && ../../target/debug/kaku themes.kaku -s 2 -e themes-light.png
+    cd docs/examples && ../../target/debug/kaku themes.kaku --theme Dark -s 2 -e themes-dark.png
+
 # Copy the files kept in two places (format docs into the skill, LICENSE into vscode/).
 sync-docs:
     scripts/sync-docs.sh

@@ -1,0 +1,17 @@
+# A flat cooking pot with steam.
+palette cream=#FFF3E2 pot=#E4572E dark=#C2411D
+palette lid=#EE6B43 metal=#3B3B45 steam=#C9BFB3
+style steam stroke=steam/6 cap=round repeat=3,44,0
+
+board "Cooking pot" 400x400 cream
+  ellipse Shadow 92,318 216x22 black@0.1
+  group Pot
+    rect Handle 52,196 50x20 metal r=10 mirror=center
+    rect Body 90,172 220x152 pot r=0,0,44,44
+    rect Band 90,258 220x14 dark@0.35
+    rect Shine 110,194 14x50 white@0.28 r=7
+    rect Rim 76,158 248x24 dark r=12
+  group Lid
+    path Dome "M96,160 C96,98 304,98 304,160 Z" lid
+    rect Knob 184,100 32x18 metal r=9,9,4,4
+  path Steam "M156,84 c-14,-12 14,-24 0,-36 s14,-20 0,-30" style=steam

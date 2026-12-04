@@ -1,0 +1,19 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+Cooking pot board 400x400 at 0,0  #FFF3E2  content l52 t18 r52 b60  (line 6)
+  Shadow ellipse 92,318 216x22  #000000@0.1  in Cooking pot l92 t318 r92 b60 centred-x  102 below Handle  (line 7)
+  Pot group 52,158 296x166  in Cooking pot l52 t158 r52 b76 centred-x  40 below Knob  overlaps Shadow  (line 8)
+    Handle rect 52,196 50x20  #3B3B45  in Cooking pot l52 t196 r298 b184  14 below Rim  (line 9)
+    Handle (mirrored) rect 298,196 50x20  #3B3B45  in Cooking pot l298 t196 r52 b184  14 below Rim  196 right of Handle  (line 9)
+    Body rect 90,172 220x152  #E4572E  in Cooking pot l90 t172 r90 b76 centred-x  12 below Dome  overlaps Shadow, Handle, Handle (mirrored)  (line 10)
+    Band rect 90,258 220x14  #C2411D@0.35  in Body l0 t86 r0 b52  14 below Shine  (line 11)
+    Shine rect 110,194 14x50  #FFFFFF@0.28  in Body l20 t22 r186 b80  (line 12)
+    Rim rect 76,158 248x24  #C2411D  in Cooking pot l76 t158 r76 b218 centred-x  40 below Knob  overlaps Body  (line 13)
+  Lid group 96,100 208x60  in Cooking pot l96 t100 r96 b240 centred-x  16 below Steam  overlaps Rim  (line 14)
+    Dome path 96,113.5 208x46.5  #EE6B43  in Cooking pot l96 t113.5 r96 b240 centred-x  29.5 below Steam  overlaps Rim  (line 15)
+    Knob rect 184,100 32x18  #3B3B45  in Cooking pot l184 t100 r184 b282 centred-x  16 below Steam 2  overlaps Dome  (line 16)
+  Steam path 152,18 8.1x66  stroke=#C9BFB3/6  in Cooking pot l152 t18 r240 b316  (line 17)
+  Steam 2 path 196,18 8.1x66  stroke=#C9BFB3/6  in Cooking pot l196 t18 r196 b316 centred-x  35.9 right of Steam  (line 17)
+  Steam 3 path 240,18 8.1x66  stroke=#C9BFB3/6  in Cooking pot l240 t18 r152 b316  35.9 right of Steam 2  (line 17)

@@ -16,7 +16,7 @@ how they fit together, how to check a change and how to release.
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
 | `src/main.rs`, `src/cli/` | The command line: one module per command, over the library |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
-| `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), and the logo |
+| `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin with the `kaku` skill; `.claude-plugin/marketplace.json` lists it |
@@ -76,6 +76,10 @@ works wherever it is installed. Edit the files in `docs/`, then copy them
 over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
 copy of `LICENSE` in the same way. `cargo test` fails when a copy is out of
 date.
+
+The examples in `README.md` are the drawings in `docs/examples/`, shown
+beside their images. After changing one, or anything that changes how they
+render, update the README's copy of its source and run `just readme-images`.
 
 ## Versions and releases
 

@@ -117,7 +117,7 @@ pub(crate) struct OutputArgs {
     #[arg(short = 'n', long = "export-node", value_name = "ID|NAME")]
     pub(crate) export_node: Option<String>,
 
-    /// Restrict --export-node name lookups to this page (id or name).
+    /// Export this page (id or name), or restrict --export-node name lookups to it.
     #[arg(short = 'p', long = "page", value_name = "ID|NAME")]
     pub(crate) page: Option<String>,
 

@@ -1,0 +1,10 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+Toast board 300x118 at 0,0  #F3F4F6  content l20 t20 r20 b20  (line 18)
+  Card rect 20,20 260x78  #FFFFFF  in Toast l20 t20 r20 b20 centred  (line 19)
+  Dot ellipse 38,47 24x24  #16A34A  in Card l18 t27 r218 b27 centred-y  (line 20)
+  Tick path 44,54 12x9  stroke=#FFFFFF/2  in Dot l6 t7 r6 b8 centred-x  (line 21)
+  Title text 74,38 100x19.2  "Build passed"  Inter 16/600 #111827  contrast 17.7:1 on Card  in Card l54 t18 r106 b40.8  12 right of Dot  (line 22)
+  Body text 74,62 190x18.2  "214 tests in 38 s"  Inter 13/400 #6B7280  contrast 4.8:1 on Card  text at 74,63.2 99.6x15.7  in Card l54 t43.2 r106.4 b19  6 below Title  12 right of Dot  (line 23)
