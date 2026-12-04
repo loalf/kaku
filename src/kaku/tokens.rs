@@ -228,6 +228,25 @@ impl ThemeDef {
     }
 }
 
+/// The theme names as `--theme` takes them (`Group/Name`), each once, and
+/// the one applied when none is chosen: the first marked `active`, else the
+/// first.
+pub fn theme_names(themes: &[ThemeDef]) -> (Vec<String>, Option<String>) {
+    let mut names: Vec<String> = Vec::new();
+    for t in themes {
+        let path = t.path();
+        if !names.contains(&path) {
+            names.push(path);
+        }
+    }
+    let active = themes
+        .iter()
+        .find(|t| t.active)
+        .or(themes.first())
+        .map(|t| t.path());
+    (names, active)
+}
+
 /// Penpot's token name rule: dot-separated parts of letters, digits, `_`,
 /// `-` and `$` (not leading).
 pub fn valid_name(name: &str) -> bool {
@@ -1013,6 +1032,28 @@ pub fn from_json(root: &Value) -> (Vec<TokenSet>, Vec<ThemeDef>, Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theme_names_in_order_with_the_active_one() {
+        let theme = |group: &str, name: &str, active| ThemeDef {
+            group: group.into(),
+            name: name.into(),
+            sets: Vec::new(),
+            active,
+            line: 1,
+        };
+        let themes = [
+            theme("Mode", "Light", false),
+            theme("Mode", "Dark", true),
+            theme("", "Plain", false),
+        ];
+        let (names, active) = theme_names(&themes);
+        assert_eq!(names, ["Mode/Light", "Mode/Dark", "Plain"]);
+        assert_eq!(active.as_deref(), Some("Mode/Dark"));
+        let (_, first) = theme_names(&themes[2..]);
+        assert_eq!(first.as_deref(), Some("Plain"));
+        assert_eq!(theme_names(&[]), (Vec::new(), None));
+    }
 
     fn def(name: &str, ty: &str, v: &str, line: usize) -> TokenDef {
         TokenDef {

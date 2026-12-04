@@ -10,11 +10,12 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::Result;
 
-use crate::diag::{Diag, Level};
+use crate::diag::{self, Diag, Level};
 use crate::document::Document;
 use crate::geom::{Point, Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::model::{Fill, Page, ROOT_ID, Shape};
+use crate::open::{self, Input, Opened, Res};
 use crate::render::{Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
@@ -1302,6 +1303,76 @@ fn tree_order<'p>(page: &'p Page, s: &'p Shape, out: &mut Vec<&'p Shape>) {
     for c in kids {
         tree_order(page, c, out);
     }
+}
+
+/// What linting a file found.
+pub struct Linted {
+    /// The findings, sorted; without hints when they were left out.
+    pub diags: Vec<Diag>,
+    /// The file and its fonts, ready to render; `None` when it did not
+    /// compile, and then the findings are the errors that stopped it.
+    pub opened: Option<Opened>,
+}
+
+/// Open `input` and lint it. Font warnings go to `warn`.
+pub fn lint_file(
+    input: &Input,
+    opts: &open::Options,
+    no_hints: bool,
+    warn: &mut dyn FnMut(&str),
+) -> Result<Linted> {
+    let (
+        Opened {
+            doc,
+            fonts: compiled_fonts,
+            origins,
+        },
+        notes,
+    ) = if input.is_kaku() {
+        match open::compile(input, opts, warn)? {
+            Ok(drawing) => drawing.open(),
+            Err(mut diags) => {
+                diag::sort(&mut diags);
+                return Ok(Linted {
+                    diags,
+                    opened: None,
+                });
+            }
+        }
+    } else {
+        let opened = Opened {
+            doc: input.open_penpot()?,
+            fonts: None,
+            origins: HashMap::new(),
+        };
+        (opened, Vec::new())
+    };
+
+    let (used, fallbacks) = open::document_fonts(&doc)?;
+    let (loaded, fresh) = open::fonts_for(input, compiled_fonts, &used, &fallbacks, opts);
+    if fresh && !input.is_kaku() {
+        for w in &loaded.warnings {
+            warn(w);
+        }
+    }
+    let res = Res {
+        doc: Some(&doc),
+        fonts: &loaded,
+    };
+    let mut diags = lint(&doc, &origins, &res)?;
+    diags.extend(notes);
+    diag::sort(&mut diags);
+    if no_hints {
+        diags.retain(|d| d.level != Level::Hint);
+    }
+    Ok(Linted {
+        diags,
+        opened: Some(Opened {
+            doc,
+            fonts: Some(loaded),
+            origins,
+        }),
+    })
 }
 
 pub fn lint(

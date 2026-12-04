@@ -11,6 +11,10 @@
 //!   [`document::Document`] in memory, and so does a `.penpot` file once
 //!   read. The shapes follow Penpot's shape model field for field, so both
 //!   go through the same code.
+//! - [`open`]: a file to work on, a `.kaku` drawing compiled or a `.penpot`
+//!   file opened, with the fonts its text needs.
+//! - [`picture`]: a page or board of it as an image, with the map of its
+//!   layers, and the pages and boards there are to pick from.
 //! - [`render`] and [`export`]: shapes to SVG, then to PNG, JPEG, WebP or PDF,
 //!   with [`fonts`] for finding and measuring fonts.
 //! - [`lint`], [`describe`] and [`view`]: checking a drawing, describing it
@@ -29,7 +33,9 @@ pub mod geom;
 pub mod kaku;
 pub mod lint;
 pub mod model;
+pub mod open;
 pub mod penpot;
+pub mod picture;
 pub mod render;
 pub mod view;
 pub mod xml;

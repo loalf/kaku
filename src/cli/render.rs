@@ -1,117 +1,19 @@
-//! The default command: render a page or a board to an image, PDF or SVG,
-//! with --crop, --around, --diff and --layers; and --list.
+//! The default command: render a page or a board to an image, PDF or SVG
+//! and write it, with --diff and --layers; and --list. The drawing is the
+//! library's ([`kaku::picture`]).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 
-use ::kaku::document::{Document, PageInfo};
+use ::kaku::document::Document;
 use ::kaku::export::{self, Format};
-use ::kaku::model::Page;
-use ::kaku::render::Renderer;
-use ::kaku::{geom, kaku, model, render, view};
+use ::kaku::open::{Input, Opened};
+use ::kaku::{kaku, picture, view};
 
 use super::args::{Cli, FontArgs, OutputArgs};
-use super::input::{
-    Input, Opened, Res, collect_fonts, fonts_for, is_dash, open_input, write_output,
-};
-
-/// Penpot's default canvas color, used behind page exports.
-pub(crate) const DEFAULT_PAGE_BACKGROUND: &str = "#E8E9EA";
-
-pub(crate) enum Target {
-    Page(Page),
-    Node(Page, String),
-}
-
-pub(crate) fn select_target(doc: &Document, cli: &OutputArgs) -> Result<Target> {
-    let pages: Vec<&PageInfo> = match &cli.page {
-        Some(sel) => vec![doc.find_page(sel)?],
-        None => doc.pages().collect(),
-    };
-
-    let Some(sel) = &cli.export_node else {
-        if let Some(info) = pages.first().filter(|_| cli.page.is_some()) {
-            return Ok(Target::Page(doc.load_page(info)?));
-        }
-        for info in &pages {
-            let page = doc.load_page(info)?;
-            if page.has_content() {
-                return Ok(Target::Page(page));
-            }
-        }
-        bail!("the file has no page with content");
-    };
-
-    // A page id/name selects the whole page.
-    if cli.page.is_none()
-        && let Ok(info) = doc.find_page(sel)
-    {
-        return Ok(Target::Page(doc.load_page(info)?));
-    }
-
-    let mut by_name: Vec<(String, String, String, String)> = Vec::new();
-    // Of several layers with the name, the one board at the top level: a
-    // component's set of variants, whose mains have its name too.
-    let mut top: Vec<(String, String)> = Vec::new();
-    for info in &pages {
-        let page = doc.load_page(info)?;
-        if let Some(s) = page.get(sel).or_else(|| {
-            page.objects
-                .values()
-                .find(|s| s.id.eq_ignore_ascii_case(sel))
-        }) {
-            let id = s.id.clone();
-            return Ok(Target::Node(page, id));
-        }
-        for s in page
-            .objects
-            .values()
-            .filter(|s| s.name == *sel && !s.is_root())
-        {
-            if s.parent_id.as_deref() == Some(model::ROOT_ID) {
-                top.push((page.id.clone(), s.id.clone()));
-            }
-            by_name.push((
-                page.id.clone(),
-                page.name.clone(),
-                s.id.clone(),
-                s.kind.clone(),
-            ));
-        }
-        if by_name.len() == 1 && cli.page.is_some() {
-            break;
-        }
-    }
-    match by_name.len() {
-        0 => bail!("no node or page with id or name '{sel}' (use --list to see boards and pages)"),
-        1 => {
-            let (page_id, _, shape_id, _) = by_name.remove(0);
-            let info = doc.pages().find(|p| p.id == page_id).unwrap();
-            Ok(Target::Node(doc.load_page(info)?, shape_id))
-        }
-        _ if top.len() == 1 => {
-            let (page_id, shape_id) = top.remove(0);
-            let info = doc.pages().find(|p| p.id == page_id).unwrap();
-            Ok(Target::Node(doc.load_page(info)?, shape_id))
-        }
-        n => {
-            let mut lines: Vec<String> = by_name
-                .iter()
-                .take(10)
-                .map(|(_, pname, id, kind)| format!("  {id}  {kind:<6} on page '{pname}'"))
-                .collect();
-            if n > 10 {
-                lines.push(format!("  ... and {} more", n - 10));
-            }
-            bail!(
-                "{n} nodes are named '{sel}'; use an id instead (or narrow with --page):\n{}",
-                lines.join("\n")
-            )
-        }
-    }
-}
+use super::input::{default_output, is_dash, open_input, read_input, warn, write_output};
 
 pub(crate) fn list(doc: &Document) -> Result<()> {
     use std::io::Write;
@@ -134,7 +36,7 @@ pub(crate) fn list(doc: &Document) -> Result<()> {
             for s in page.root_shapes() {
                 let b = s.selrect();
                 line!(
-                    "  {:<6} {}  {}  ({}x{})",
+                    "  {:<6} {}  {}  ({})",
                     if s.is_frame() {
                         "board"
                     } else {
@@ -142,30 +44,12 @@ pub(crate) fn list(doc: &Document) -> Result<()> {
                     },
                     s.id,
                     s.name,
-                    geom::fmt_num(b.width.round()),
-                    geom::fmt_num(b.height.round())
+                    picture::size_label(&b)
                 );
             }
         }
     }
     Ok(())
-}
-
-pub(crate) fn background_for(cli: &OutputArgs, page: &Page, is_page: bool) -> Option<String> {
-    match cli.background.as_deref() {
-        Some("none") | Some("transparent") => None,
-        Some(c) => Some(c.to_string()),
-        None if is_page => Some(
-            page.background
-                .clone()
-                .unwrap_or_else(|| DEFAULT_PAGE_BACKGROUND.into()),
-        ),
-        None => None,
-    }
-}
-
-pub(crate) fn default_output(input: &Input, format: Format) -> PathBuf {
-    PathBuf::from(format!("{}.{}", input.stem(), format.extension()))
 }
 
 /// What `render` wrote.
@@ -188,181 +72,9 @@ impl std::fmt::Display for Written {
     }
 }
 
-/// Scale that fits `width` x `height` (already at `scale`) within `max_px`
-/// pixels on the longest side. Only ever shrinks.
-pub(crate) fn preview_scale(width: f64, height: f64, scale: f64, max_px: u32) -> f64 {
-    let longest = width.max(height) * scale;
-    if longest > max_px as f64 {
-        // A hair under, so that rounding up lands on `max_px`, not above it.
-        scale * max_px as f64 / longest * (1.0 - 1e-9)
-    } else {
-        scale
-    }
-}
-
-/// A target rendered and encoded, before it is written anywhere.
-pub(crate) struct Drawn {
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) page: Page,
-    /// The board or layer drawn; `None` for the whole page.
-    pub(crate) root: Option<String>,
-    pub(crate) origins: HashMap<String, kaku::Origin>,
-    /// The canvas area the image shows.
-    pub(crate) area: geom::Rect,
-    /// Image pixels per canvas unit.
-    pub(crate) scale: f64,
-}
-
-impl Drawn {
-    /// The image's size in pixels.
-    pub(crate) fn size(&self) -> (f64, f64) {
-        (
-            (self.area.width * self.scale).ceil(),
-            (self.area.height * self.scale).ceil(),
-        )
-    }
-
-    /// `--layers`: the rendered view and its visible layers, topmost last,
-    /// with their boxes in canvas coordinates. A canvas point (cx, cy) is at
-    /// image pixel ((cx - x) * scale, (cy - y) * scale).
-    pub(crate) fn layer_map(&self) -> serde_json::Value {
-        let layers: Vec<serde_json::Value> = view::paint_order(&self.page, self.root.as_deref())
-            .iter()
-            .map(|l| {
-                let b = l.shape.points_rect();
-                serde_json::json!({
-                    "id": l.shape.id,
-                    "path": l.path,
-                    "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
-                    "line": self.origins.get(&l.shape.id).map(|o| o.line),
-                    "x": b.x,
-                    "y": b.y,
-                    "width": b.width,
-                    "height": b.height,
-                })
-            })
-            .collect();
-        serde_json::json!({
-            "x": self.area.x,
-            "y": self.area.y,
-            "width": self.area.width,
-            "height": self.area.height,
-            "scale": self.scale,
-            "layers": layers,
-        })
-    }
-}
-
-/// The format `out` asks for: --export-type, else the --export file's
-/// extension, else PNG.
-pub(crate) fn format_of(out: &OutputArgs) -> Format {
-    out.export_type
-        .or_else(|| out.export.as_deref().and_then(Format::from_path))
-        .unwrap_or(Format::Png)
-}
-
-/// Render the target `out` selects from the opened file, in the format
-/// [`format_of`] gives. Its fonts are reused when they cover what the target needs; their warnings
-/// go to `warn` unless `font_warnings_shown`, and the renderer's always do.
-pub(crate) fn draw(
-    input: &Input,
-    opened: Opened,
-    font_warnings_shown: bool,
-    out: &OutputArgs,
-    preview: Option<u32>,
-    font_args: &FontArgs,
-    warn: &mut dyn FnMut(&str),
-) -> Result<Drawn> {
-    let format = format_of(out);
-    let raster = matches!(format, Format::Png | Format::Jpeg | Format::Webp);
-    let Opened {
-        doc,
-        fonts: loaded,
-        origins,
-    } = opened;
-    let doc = &doc;
-
-    let (page, node_id) = match select_target(doc, out)? {
-        Target::Page(p) => (p, None),
-        Target::Node(p, id) => (p, Some(id)),
-    };
-    let node = node_id
-        .as_deref()
-        .and_then(|id| page.get(id))
-        .filter(|n| !n.is_root());
-    if font_args.verbose {
-        match node {
-            Some(n) => eprintln!(
-                "rendering {} '{}' ({}) from page '{}'",
-                n.kind, n.name, n.id, page.name
-            ),
-            None => eprintln!("rendering page '{}'", page.name),
-        }
-    }
-
-    let (used, fallbacks) = collect_fonts(&page, node);
-    let (fonts, fresh) = fonts_for(input, loaded, &used, &fallbacks, font_args);
-    if fresh || !font_warnings_shown {
-        for w in &fonts.warnings {
-            warn(w);
-        }
-    }
-
-    let res = Res {
-        doc: Some(doc),
-        fonts: &fonts,
-    };
-    let crop = match &out.around {
-        Some(sel) => {
-            let layers = view::layers(&page);
-            let layer = view::find_layer(&layers, sel)?;
-            Some(
-                render::bounds::get_object_bounds(&page, layer.shape, false)
-                    .expand(out.pad, out.pad),
-            )
-        }
-        None => out.crop,
-    };
-    let renderer = Renderer::new(&page, &res);
-    let background = background_for(out, &page, node.is_none());
-    let rendered = match node {
-        Some(n) => renderer.render_object(n, background.as_deref(), crop),
-        None => renderer.render_page(background.as_deref(), crop),
-    };
-    for w in renderer.take_warnings() {
-        warn(&w);
-    }
-    drop(renderer);
-
-    // A preview only changes raster output: PDF and SVG keep their size.
-    let preview = preview.filter(|_| raster);
-    let scale = match preview {
-        Some(px) => preview_scale(rendered.width, rendered.height, out.export_scale, px),
-        None => out.export_scale,
-    };
-    let bytes = if out.outline_text {
-        export::outline_text(&rendered.svg, fonts)?.into_bytes()
-    } else {
-        export::encode(&rendered.svg, format, scale, preview.is_some(), fonts)?
-    };
-    let root = node.map(|n| n.id.clone());
-    Ok(Drawn {
-        bytes,
-        page,
-        root,
-        origins,
-        area: geom::Rect {
-            x: rendered.x,
-            y: rendered.y,
-            width: rendered.width,
-            height: rendered.height,
-        },
-        scale,
-    })
-}
-
-/// Render the target `out` selects from the opened file and write it, as
-/// [`draw`] does, with its warnings printed.
+/// Render the target `out` selects from the opened file and write it, with
+/// its warnings printed. Its fonts are reused when they cover what the
+/// target needs; their warnings are printed unless `font_warnings_shown`.
 pub(crate) fn render(
     input: &Input,
     opened: Opened,
@@ -371,11 +83,11 @@ pub(crate) fn render(
     preview: Option<u32>,
     font_args: &FontArgs,
 ) -> Result<Written> {
-    let format = format_of(out);
+    let format = out.format();
     let output = out
         .export
         .clone()
-        .unwrap_or_else(|| default_output(input, format));
+        .unwrap_or_else(|| default_output(input, format.extension()));
     let raster = matches!(format, Format::Png | Format::Jpeg | Format::Webp);
     if out.outline_text && format != Format::Svg {
         bail!("--outline-text applies to SVG output: export with -t svg");
@@ -389,14 +101,13 @@ pub(crate) fn render(
     if is_dash(&output) && out.layers.as_deref().is_some_and(is_dash) {
         bail!("the image and --layers cannot both go to standard output");
     }
-    let drawn = draw(
+    let drawn = picture::draw(
         input,
         opened,
+        &out.picture(preview),
+        &font_args.open_options(),
         font_warnings_shown,
-        out,
-        preview,
-        font_args,
-        &mut |w| eprintln!("warning: {w}"),
+        &mut |w| warn(w),
     )?;
     // Read the earlier image before the new one may overwrite it.
     let old = match &out.diff {
@@ -519,8 +230,8 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
         .ok_or_else(|| anyhow!("no input file"))?;
     cli.out.check()?;
     cli.fonts.check()?;
-    let input = Input::new(&input, &cli.stdin)?;
-    let opened = open_input(&input, &cli.fonts)?;
+    let input = read_input(&input, &cli.stdin)?;
+    let opened = open_input(&input, &cli.fonts.open_options())?;
 
     if cli.list {
         return list(&opened.doc);
@@ -534,23 +245,4 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
         println!("{line}");
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn preview_scale_only_shrinks_to_the_limit() {
-        // 1390x724 at 1x into 800 px: the long side becomes exactly 800.
-        let s = preview_scale(1390.0, 724.0, 1.0, 800);
-        assert_eq!((1390.0 * s).ceil(), 800.0);
-        assert_eq!((724.0 * s).ceil(), 417.0);
-        // Portrait, and an export scale that is applied first.
-        let s = preview_scale(360.0, 450.0, 4.0, 800);
-        assert_eq!((450.0 * s).ceil(), 800.0);
-        // Already small enough: unchanged.
-        assert_eq!(preview_scale(480.0, 360.0, 1.0, 800), 1.0);
-        assert_eq!(preview_scale(400.0, 400.0, 2.0, 800), 2.0);
-    }
 }

@@ -1,16 +1,13 @@
 //! The command line: commands, options and their checks.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Result, bail};
-use clap::{Args, FromArgMatches, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 
 use ::kaku::export::Format;
-use ::kaku::fonts::{self, FontOptions};
 use ::kaku::geom::Rect;
-use ::kaku::view;
-
-use super::input::Input;
+use ::kaku::{open, picture, view};
 
 /// Longest side, in pixels, of a preview (`--preview`, and `check`).
 pub(crate) const DEFAULT_PREVIEW: u32 = 800;
@@ -191,15 +188,32 @@ pub(crate) struct OutputArgs {
     pub(crate) layers: Option<PathBuf>,
 }
 
-impl Default for OutputArgs {
-    /// The options when none are given: their defaults on the command line.
-    fn default() -> Self {
-        let cmd = OutputArgs::augment_args(clap::Command::new("kaku"));
-        OutputArgs::from_arg_matches(&cmd.get_matches_from(["kaku"])).expect("no options parse")
-    }
-}
-
 impl OutputArgs {
+    /// The format asked for: --export-type, else the --export file's
+    /// extension, else PNG.
+    pub(crate) fn format(&self) -> Format {
+        self.export_type
+            .or_else(|| self.export.as_deref().and_then(Format::from_path))
+            .unwrap_or(Format::Png)
+    }
+
+    /// What to draw, as these options say, with `preview` in place of
+    /// --preview.
+    pub(crate) fn picture(&self, preview: Option<u32>) -> picture::Options {
+        picture::Options {
+            format: self.format(),
+            scale: self.export_scale,
+            preview,
+            page: self.page.clone(),
+            node: self.export_node.clone(),
+            background: self.background.clone(),
+            crop: self.crop,
+            around: self.around.clone(),
+            pad: self.pad,
+            outline_text: self.outline_text,
+        }
+    }
+
     pub(crate) fn check(&self) -> Result<()> {
         if !(self.export_scale.is_finite() && self.export_scale > 0.0) {
             bail!("--export-scale must be a positive number");
@@ -232,29 +246,14 @@ pub(crate) struct FontArgs {
     pub(crate) theme: Vec<String>,
 }
 
-/// Whether two paths name the same folder.
-fn same_dir(a: &Path, b: &Path) -> bool {
-    match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    }
-}
-
 impl FontArgs {
-    /// The font options for `input`: the font folders are the --fonts-dir
-    /// ones and the `fonts` folder that goes with the drawing.
-    pub(crate) fn options(&self, input: &Input) -> FontOptions {
-        let mut extra_dirs = self.fonts_dir.clone();
-        if let Some(dir) = fonts::project_fonts_dir(input.base_dir())
-            && !extra_dirs.iter().any(|d| same_dir(d, &dir))
-        {
-            extra_dirs.push(dir);
-        }
-        FontOptions {
+    /// How to open the input, as these options say.
+    pub(crate) fn open_options(&self) -> open::Options {
+        open::Options {
+            themes: self.theme.clone(),
+            fonts_dirs: self.fonts_dir.clone(),
             download: !self.no_font_download,
-            extra_dirs,
             verbose: self.verbose,
-            cache: None,
         }
     }
 

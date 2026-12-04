@@ -13,11 +13,12 @@ how they fit together, how to check a change and how to release.
 | `src/lib.rs` | The library: everything kaku does |
 | `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to shapes) |
 | `src/document.rs`, `src/model.rs` | A drawing's pages and shapes, which everything below works on. A compiled drawing becomes a `Document` in memory (`src/kaku/document.rs`), as does a `.penpot` file once read. The shapes are Penpot's, so both share one code path |
+| `src/open.rs`, `src/picture.rs` | Opening a file (a drawing compiled, or a `.penpot` file read) with the fonts it needs, and drawing a page or board of it as an image with its layer map: what the CLI's commands, `kaku serve` and an app build on |
 | `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
 | `src/penpot/` | Penpot's file format, used only by `kaku build` and for `.penpot` input: writing drawings as `.penpot` archives, and reading them |
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
-| `src/main.rs`, `src/cli/` | The command line: one module per command, over the library |
+| `src/main.rs`, `src/cli/` | The command line: one module per command, over the library: arguments, standard input and output, and printing. `src/cli/serve/` is `kaku serve`, with the preview page in `web/` |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
 | `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |

@@ -12,7 +12,7 @@ use clap::Parser;
 use cli::args::{Cli, Command};
 use cli::build::{build_cmd, figma_cmd};
 use cli::describe::{DescribeArgs, describe_cmd};
-use cli::input::Input;
+use cli::input::read_input;
 use cli::lint::{check_cmd, lint_cmd};
 use cli::render::run;
 use cli::serve::serve_cmd;
@@ -26,7 +26,7 @@ fn main() -> ExitCode {
             output,
             stdin,
             fonts,
-        }) => Input::new(&input, &stdin)
+        }) => read_input(&input, &stdin)
             .and_then(|input| build_cmd(&input, output, &fonts))
             .map(|_| ExitCode::SUCCESS),
         Some(Command::Figma {
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
             output,
             stdin,
             fonts,
-        }) => Input::new(&input, &stdin)
+        }) => read_input(&input, &stdin)
             .and_then(|input| figma_cmd(&input, output, &fonts))
             .map(|_| ExitCode::SUCCESS),
         Some(Command::Lint {
@@ -44,7 +44,7 @@ fn main() -> ExitCode {
             format,
             stdin,
             fonts,
-        }) => Input::new(&input, &stdin)
+        }) => read_input(&input, &stdin)
             .and_then(|input| lint_cmd(&input, strict, no_hints, format, &fonts)),
         Some(Command::Describe {
             input,
@@ -65,7 +65,7 @@ fn main() -> ExitCode {
                     map: map.map(usize::from),
                 },
             };
-            Input::new(&input, &stdin)
+            read_input(&input, &stdin)
                 .and_then(|input| describe_cmd(&input, &args, &fonts))
                 .map(|_| ExitCode::SUCCESS)
         }
@@ -77,7 +77,7 @@ fn main() -> ExitCode {
             out,
             stdin,
             fonts,
-        }) => Input::new(&input, &stdin)
+        }) => read_input(&input, &stdin)
             .and_then(|input| check_cmd(&input, strict, no_hints, full_size, &out, &fonts)),
         Some(Command::Serve {
             input,

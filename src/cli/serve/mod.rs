@@ -18,14 +18,12 @@ use anyhow::{Context, Result, bail};
 use base64::Engine;
 
 use ::kaku::diag::{self, Diag, Level};
-use ::kaku::document::Document;
-use ::kaku::export::Format;
-use ::kaku::kaku;
+use ::kaku::lint::{self, Linted};
+use ::kaku::open::{self, Input};
+use ::kaku::picture;
 
-use super::args::{FontArgs, OutputArgs, StdinArgs};
-use super::input::{Input, Opened, build_kaku, is_dash, open_input};
-use super::lint::{Linted, lint_input};
-use super::render::draw;
+use super::args::FontArgs;
+use super::input::is_dash;
 use http::{Request, Response};
 
 /// Image pixels per canvas unit, and the longest side in pixels: the
@@ -53,7 +51,8 @@ const BODY: &str = include_str!("web/preview.html");
 
 struct Server {
     path: PathBuf,
-    fonts: FontArgs,
+    /// How to open the file; the page picks the theme.
+    opts: open::Options,
     /// The `Host` values the page is asked for under: others are refused,
     /// so that no web site can read the drawing through a rebound name.
     hosts: [String; 2],
@@ -79,7 +78,7 @@ pub(crate) fn serve_cmd(path: &Path, port: u16, no_open: bool, fonts: &FontArgs)
     let port = listener.local_addr()?.port();
     let server = Arc::new(Server {
         path: path.to_path_buf(),
-        fonts: fonts.clone(),
+        opts: fonts.open_options(),
         hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
         version: Mutex::new(0),
         changed: Condvar::new(),
@@ -203,7 +202,7 @@ impl Server {
         let config = serde_json::json!({
             "file": name,
             "path": path.display().to_string(),
-            "theme": self.fonts.theme.first(),
+            "theme": self.opts.themes.first(),
         });
         // Inside <script>: a `</script>` in a name mustn't end it.
         let config = config.to_string().replace('<', "\\u003c");
@@ -231,15 +230,16 @@ impl Server {
         )
     }
 
-    fn input(&self) -> Result<Input> {
-        Input::new(&self.path, &StdinArgs::default())
+    fn input(&self) -> Input {
+        Input::file(&self.path)
     }
 
-    /// The font options, with the page's theme in place of `--theme`.
-    fn fonts(&self, theme: Option<&str>) -> FontArgs {
-        let mut fonts = self.fonts.clone();
-        fonts.theme = theme.map(String::from).into_iter().collect();
-        fonts
+    /// How to open the file, with the page's theme in place of `--theme`.
+    fn opts(&self, theme: Option<&str>) -> open::Options {
+        open::Options {
+            themes: theme.map(String::from).into_iter().collect(),
+            ..self.opts.clone()
+        }
     }
 
     /// Print a warning the first time it comes up.
@@ -249,41 +249,26 @@ impl Server {
         }
     }
 
-    /// Compile or open the file; a drawing's errors come back as `Err`.
-    fn open(&self, fonts: &FontArgs) -> Result<std::result::Result<Opened, Vec<Diag>>> {
-        let input = self.input()?;
-        if !input.is_kaku() {
-            return Ok(Ok(open_input(&input, fonts)?));
-        }
-        Ok(build_kaku(&input, fonts, false)?.map(|d| d.open().0))
-    }
-
     /// The page or board `target` (the first page with content when
     /// `None`), as a PNG and its layer map, as `kaku -e - --layers` gives
     /// the extension.
     fn render(&self, target: Option<&str>, theme: Option<&str>) -> serde_json::Value {
-        let fonts = self.fonts(theme);
-        let out = OutputArgs {
-            export_type: Some(Format::Png),
-            export_scale: SCALE,
-            export_node: target.map(String::from),
-            ..OutputArgs::default()
+        let opts = self.opts(theme);
+        let picture = picture::Options {
+            scale: SCALE,
+            preview: Some(MAX_SIZE),
+            node: target.map(String::from),
+            ..picture::Options::default()
         };
-        let drawn = self.open(&fonts).and_then(|opened| {
+        let input = self.input();
+        let drawn = open::open(&input, &opts).and_then(|opened| {
             let opened = match opened {
                 Ok(o) => o,
                 Err(diags) => return Ok(Err(diags)),
             };
-            let input = self.input()?;
-            let drawn = draw(
-                &input,
-                opened,
-                false,
-                &out,
-                Some(MAX_SIZE),
-                &fonts,
-                &mut |w| self.warn(w),
-            )?;
+            let drawn = picture::draw(&input, opened, &picture, &opts, false, &mut |w| {
+                self.warn(w)
+            })?;
             Ok(Ok(drawn))
         });
         match drawn {
@@ -300,7 +285,7 @@ impl Server {
     /// A drawing's compile errors, as the preview's error strip shows them.
     fn compile_error(&self, mut diags: Vec<Diag>) -> serde_json::Value {
         diag::sort(&mut diags);
-        let name = self.input().map(|i| i.label()).unwrap_or_default();
+        let name = self.input().label();
         let text: Vec<String> = diags.iter().map(|d| d.format(&name)).collect();
         let errors: Vec<&Diag> = diags.iter().filter(|d| d.level == Level::Error).collect();
         let place = errors.first().and_then(|d| {
@@ -317,29 +302,32 @@ impl Server {
     /// The pages and boards when the drawing compiles, and its themes when
     /// it parses: `null` otherwise, for the page to keep the last ones.
     fn lists(&self, theme: Option<&str>) -> serde_json::Value {
-        let (themes, active) = self.themes().unzip();
-        let targets = match self.open(&self.fonts(theme)) {
-            Ok(Ok(opened)) => targets(&opened.doc).ok(),
+        let input = self.input();
+        let (themes, active) = open::theme_names(&input).unzip();
+        let targets = match open::open(&input, &self.opts(theme)) {
+            Ok(Ok(opened)) => picture::choices(&opened.doc).ok().map(|choices| {
+                choices
+                    .into_iter()
+                    .map(|c| {
+                        serde_json::json!({
+                            "kind": if c.is_page { "page" } else { "board" },
+                            "id": c.id,
+                            "name": c.name,
+                            "page": c.page,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            }),
             _ => None,
         };
         serde_json::json!({ "targets": targets, "themes": themes, "active": active.flatten() })
     }
 
-    /// The drawing's themes and the one applied when none is chosen.
-    fn themes(&self) -> Option<(Vec<String>, Option<String>)> {
-        let input = self.input().ok()?;
-        if !input.is_kaku() {
-            return Some((Vec::new(), None));
-        }
-        let doc = kaku::parse(&input.read_text().ok()?).ok()?;
-        Some(kaku_themes(&doc.themes))
-    }
-
     /// Lint's findings and their counts.
     fn lint(&self, theme: Option<&str>) -> serde_json::Value {
-        let linted = self
-            .input()
-            .and_then(|input| lint_input(&input, false, &self.fonts(theme), false));
+        let linted = lint::lint_file(&self.input(), &self.opts(theme), false, &mut |w| {
+            self.warn(w)
+        });
         match linted {
             Ok(Linted { diags, opened }) => {
                 let count = |l: Level| diags.iter().filter(|d| d.level == l).count();
@@ -397,43 +385,6 @@ impl Server {
     }
 }
 
-/// Every page, and the boards at its top level, as the page picker lists
-/// them.
-fn targets(doc: &Document) -> Result<Vec<serde_json::Value>> {
-    let mut out = Vec::new();
-    for info in doc.pages() {
-        out.push(serde_json::json!({ "kind": "page", "id": info.id, "name": info.name }));
-        let page = doc.load_page(info)?;
-        for s in page.root_shapes().into_iter().filter(|s| s.is_frame()) {
-            out.push(serde_json::json!({
-                "kind": "board",
-                "id": s.id,
-                "name": s.name,
-                "page": info.name,
-            }));
-        }
-    }
-    Ok(out)
-}
-
-/// Theme names as `--theme` takes them, and the one kaku applies when none
-/// is chosen: the first marked `active`, else the first.
-fn kaku_themes(themes: &[kaku::tokens::ThemeDef]) -> (Vec<String>, Option<String>) {
-    let mut names: Vec<String> = Vec::new();
-    for t in themes {
-        let path = t.path();
-        if !names.contains(&path) {
-            names.push(path);
-        }
-    }
-    let active = themes
-        .iter()
-        .find(|t| t.active)
-        .or(themes.first())
-        .map(|t| t.path());
-    (names, active)
-}
-
 fn escape_html(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -444,20 +395,6 @@ fn escape_html(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn themes_in_order_with_the_active_one() {
-        let doc = kaku::parse(
-            "tokens Base\n  color color bg=#FFFFFF\ntokens Night\n  color color bg=#000000\n\
-             theme Mode/Light sets=Base\ntheme Mode/Dark sets=Base,Night active\n\
-             board B 10x10 {color.bg}\n",
-        )
-        .unwrap();
-        let (names, active) = kaku_themes(&doc.themes);
-        assert_eq!(names, ["Mode/Light", "Mode/Dark"]);
-        assert_eq!(active.as_deref(), Some("Mode/Dark"));
-        assert_eq!(kaku_themes(&[]), (Vec::new(), None));
-    }
 
     #[test]
     fn the_page_escapes_what_it_shows() {

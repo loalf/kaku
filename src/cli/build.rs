@@ -6,17 +6,18 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 
 use ::kaku::fonts::Fonts;
+use ::kaku::open::{Input, Res};
 use ::kaku::{figma, penpot};
 
 use super::args::FontArgs;
-use super::input::{Input, Res, build_kaku_or_fail, open_input, write_output};
+use super::input::{build_kaku_or_fail, open_input, write_output};
 
 pub(crate) fn build_cmd(input: &Input, output: Option<PathBuf>, fonts: &FontArgs) -> Result<()> {
     fonts.check()?;
     if !input.is_kaku() {
         bail!("build takes a .kaku drawing, not {}", input.label());
     }
-    let drawing = build_kaku_or_fail(input, fonts, true)?;
+    let drawing = build_kaku_or_fail(input, &fonts.open_options(), true)?;
     let bytes = penpot::to_zip(&drawing.built)?;
     let output = output.unwrap_or_else(|| PathBuf::from(format!("{}.penpot", input.stem())));
     write_output(&output, &bytes)?;
@@ -32,11 +33,12 @@ pub(crate) fn figma_cmd(
     font_args: &FontArgs,
 ) -> Result<()> {
     font_args.check()?;
-    let opened = open_input(input, font_args)?;
+    let opts = font_args.open_options();
+    let opened = open_input(input, &opts)?;
     // Fonts only matter for layers drawn as SVG (imported SVG content).
     let fonts = match opened.fonts {
         Some(f) => f,
-        None => Fonts::load(&[], &[], &font_args.options(input)),
+        None => Fonts::load(&[], &[], &opts.font_options(input)),
     };
     let res = Res {
         doc: Some(&opened.doc),

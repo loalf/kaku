@@ -2,10 +2,11 @@
 
 use anyhow::{Result, bail};
 
+use ::kaku::open::{Input, Res, collect_fonts, fonts_for};
 use ::kaku::{describe, view};
 
 use super::args::FontArgs;
-use super::input::{Input, Res, collect_fonts, fonts_for, open_input};
+use super::input::{open_input, warn};
 
 pub(crate) struct DescribeArgs {
     pub(crate) page: Option<String>,
@@ -16,7 +17,8 @@ pub(crate) struct DescribeArgs {
 
 pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Result<()> {
     font_args.check()?;
-    let opened = open_input(input, font_args)?;
+    let opts = font_args.open_options();
+    let opened = open_input(input, &opts)?;
     let doc = &opened.doc;
     let (pages, node) = describe::scope(doc, args.page.as_deref(), args.node.as_deref())?;
     let mut loaded_pages = Vec::new();
@@ -37,10 +39,10 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
     }
     used.sort();
     used.dedup();
-    let (fonts, fresh) = fonts_for(input, opened.fonts, &used, &fallbacks, font_args);
+    let (fonts, fresh) = fonts_for(input, opened.fonts, &used, &fallbacks, &opts);
     if fresh {
         for w in &fonts.warnings {
-            eprintln!("warning: {w}");
+            warn(w);
         }
     }
     let res = Res {

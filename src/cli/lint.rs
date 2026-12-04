@@ -1,100 +1,16 @@
 //! `kaku lint` and `kaku check`.
 
-use std::collections::HashMap;
 use std::process::ExitCode;
 
 use anyhow::{Result, bail};
 
 use ::kaku::diag::{Diag, Level};
-use ::kaku::{diag, lint};
+use ::kaku::lint::{self, Linted};
+use ::kaku::open::{Input, Opened};
 
 use super::args::{DEFAULT_PREVIEW, FontArgs, LintFormat, OutputArgs};
-use super::input::{Input, Opened, Res, build_kaku, collect_fonts, fonts_for, is_dash};
+use super::input::{is_dash, warn};
 use super::render::render;
-
-/// What linting a file found.
-pub(crate) struct Linted {
-    /// The findings, sorted; without hints when they were left out.
-    pub(crate) diags: Vec<Diag>,
-    /// The file and its fonts, ready to render; `None` when it did not
-    /// compile, and then the findings are the errors that stopped it.
-    pub(crate) opened: Option<Opened>,
-}
-
-/// Lint `input`. Font warnings are printed when `show_font_warnings`.
-pub(crate) fn lint_input(
-    input: &Input,
-    no_hints: bool,
-    fonts: &FontArgs,
-    show_font_warnings: bool,
-) -> Result<Linted> {
-    fonts.check()?;
-    let (
-        Opened {
-            doc,
-            fonts: compiled_fonts,
-            origins,
-        },
-        notes,
-    ) = if input.is_kaku() {
-        match build_kaku(input, fonts, show_font_warnings)? {
-            Ok(drawing) => drawing.open(),
-            Err(mut diags) => {
-                diag::sort(&mut diags);
-                return Ok(Linted {
-                    diags,
-                    opened: None,
-                });
-            }
-        }
-    } else {
-        let opened = Opened {
-            doc: input.open_penpot()?,
-            fonts: None,
-            origins: HashMap::new(),
-        };
-        (opened, Vec::new())
-    };
-
-    let mut used = Vec::new();
-    let mut fallbacks: Vec<&'static str> = Vec::new();
-    for info in doc.pages() {
-        let page = doc.load_page(info)?;
-        let (u, f) = collect_fonts(&page, None);
-        used.extend(u);
-        for f in f {
-            if !fallbacks.contains(&f) {
-                fallbacks.push(f);
-            }
-        }
-    }
-    used.sort();
-    used.dedup();
-    let (loaded, fresh) = fonts_for(input, compiled_fonts, &used, &fallbacks, fonts);
-    if show_font_warnings && fresh && !input.is_kaku() {
-        for w in &loaded.warnings {
-            eprintln!("warning: {w}");
-        }
-    }
-    let res = Res {
-        doc: Some(&doc),
-        fonts: &loaded,
-    };
-    let mut diags = lint::lint(&doc, &origins, &res)?;
-    diags.extend(notes);
-    diag::sort(&mut diags);
-    if no_hints {
-        diags.retain(|d| d.level != Level::Hint);
-    }
-    Ok(Linted {
-        diags,
-        opened: Some(Opened {
-            doc,
-            fonts: Some(loaded),
-            origins,
-        }),
-    })
-}
 
 /// Lint `input` and print the findings and a summary. Returns whether it
 /// passed (no errors; no warnings either with `strict`) and, when it
@@ -106,7 +22,9 @@ pub(crate) fn lint_report(
     format: LintFormat,
     fonts: &FontArgs,
 ) -> Result<(bool, Option<Opened>)> {
-    let Linted { diags, opened } = lint_input(input, no_hints, fonts, true)?;
+    fonts.check()?;
+    let Linted { diags, opened } =
+        lint::lint_file(input, &fonts.open_options(), no_hints, &mut |w| warn(w))?;
     let compiled = opened.is_some();
     print_lint(
         &diags,
