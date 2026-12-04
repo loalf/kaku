@@ -323,8 +323,8 @@ board Home 1440x900 {color.bg}
 | `layout=row\|column\|grid` | Board only: place the children (see Layouts). |
 | `fit=cover\|stretch` | Image only (default cover). |
 
-Text options: `size=` (default 14), `font=` (Google Fonts family, default
-Source Sans Pro), `weight=` (100–900 or `bold`, `semibold`...), `lh=` line
+Text options: `size=` (default 14), `font=` (Google Fonts family, or one in
+a `fonts` folder next to the drawing; default Source Sans Pro), `weight=` (100–900 or `bold`, `semibold`...), `lh=` line
 height (default 1.2), `ls=` letter spacing, `typo=` a typography token, `align=left|center|right|justify`,
 `valign=top|center|bottom` (fixed boxes), `w=` wrap width (or `fill`, `hug`), `color=` and the
 flags `italic underline strike upper lower capitalize`.

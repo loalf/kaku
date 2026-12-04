@@ -1,14 +1,16 @@
 //! The command line: commands, options and their checks.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand};
 
 use ::kaku::export::Format;
-use ::kaku::fonts::FontOptions;
+use ::kaku::fonts::{self, FontOptions};
 use ::kaku::geom::Rect;
 use ::kaku::view;
+
+use super::input::Input;
 
 /// Longest side, in pixels, of a preview (`--preview`, and `check`).
 pub(crate) const DEFAULT_PREVIEW: u32 = 800;
@@ -197,11 +199,12 @@ impl OutputArgs {
 
 #[derive(Args, Debug, Clone)]
 pub(crate) struct FontArgs {
-    /// Extra directory with font files (searched before downloading). Repeatable.
+    /// Extra directory with font files (searched before downloading), besides
+    /// the `fonts` folder found next to the drawing. Repeatable.
     #[arg(long = "fonts-dir", value_name = "DIR")]
     pub(crate) fonts_dir: Vec<PathBuf>,
 
-    /// Never download fonts; use only --fonts-dir, the cache and system fonts.
+    /// Never download fonts; use only the font folders, the cache and system fonts.
     #[arg(long = "no-font-download")]
     pub(crate) no_font_download: bool,
 
@@ -215,12 +218,29 @@ pub(crate) struct FontArgs {
     pub(crate) theme: Vec<String>,
 }
 
+/// Whether two paths name the same folder.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
+}
+
 impl FontArgs {
-    pub(crate) fn options(&self) -> FontOptions {
+    /// The font options for `input`: the font folders are the --fonts-dir
+    /// ones and the `fonts` folder that goes with the drawing.
+    pub(crate) fn options(&self, input: &Input) -> FontOptions {
+        let mut extra_dirs = self.fonts_dir.clone();
+        if let Some(dir) = fonts::project_fonts_dir(input.base_dir())
+            && !extra_dirs.iter().any(|d| same_dir(d, &dir))
+        {
+            extra_dirs.push(dir);
+        }
         FontOptions {
             download: !self.no_font_download,
-            extra_dirs: self.fonts_dir.clone(),
+            extra_dirs,
             verbose: self.verbose,
+            cache: None,
         }
     }
 

@@ -206,8 +206,8 @@ kaku design.penpot --page "Cover" -e cover.jpg
 | `--preview[=PX]` | Fit PNG, JPEG or WebP output within `PX` pixels on its longest side (default 800; it only ever shrinks) and write PNGs with fast compression. For a quick look; PDF and SVG are unaffected |
 | `-l, --list` | List pages and top-level boards with their ids, then exit |
 | `--theme <NAME>` | `.kaku` with design tokens: use this theme instead of the active one (repeatable) |
-| `--fonts-dir <DIR>` | Extra font directory, searched first (repeatable) |
-| `--no-font-download` | Use only `--fonts-dir`, the font cache and system fonts |
+| `--fonts-dir <DIR>` | Extra font directory, searched first, besides the drawing's `fonts` folder (repeatable) |
+| `--no-font-download` | Use only the font folders, the font cache and system fonts |
 | `-v, --verbose` | Progress information |
 
 The exit status is non-zero whenever nothing was written. Warnings, such as a
@@ -370,19 +370,27 @@ carries its own copy of the format docs.
 
 ## Fonts
 
-`.penpot` files reference fonts by family name but don't include the font
-files. They are looked up in this order:
+Drawings and `.penpot` files name fonts by family but don't include the
+font files. They are looked up in this order:
 
-1. directories passed with `--fonts-dir`
+1. the font folders: a `fonts` folder next to the drawing (or in a folder
+   above it, up to the root of its repository), and directories passed with
+   `--fonts-dir`
 2. the cache (`~/Library/Caches/kaku/fonts` on macOS,
    `~/.cache/kaku/fonts` on Linux)
 3. downloads: Penpot's built-in Source Sans Pro from the Penpot repository, any
    other family from Google Fonts
 4. fonts installed on the system
 
-If none of those has the family, Source Sans Pro is used and a warning is
-printed. Fonts that were uploaded to a Penpot team can be supplied with
-`--fonts-dir`.
+Brand fonts, and fonts uploaded to a Penpot team, go in the `fonts` folder:
+kaku finds them there, in the terminal and in the VS Code preview alike.
+
+kaku asks Google Fonts once which weights and styles a family comes in, and
+keeps the answer in the cache. A text in a weight the family lacks is drawn
+in the nearest one, as a browser would (600 in Lato, which has 400 and 700,
+is drawn in 700), with a warning. A family Google Fonts doesn't have is
+remembered for a week, so it costs no request on every run. If no source has
+the family, Source Sans Pro is used and a warning is printed.
 
 ## How it works
 

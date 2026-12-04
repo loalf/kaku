@@ -254,7 +254,7 @@ pub(crate) fn render(
     }
 
     let (used, fallbacks) = collect_fonts(page, node.filter(|n| !n.is_root()));
-    let (fonts, fresh) = fonts_for(loaded, &used, &fallbacks, font_args);
+    let (fonts, fresh) = fonts_for(input, loaded, &used, &fallbacks, font_args);
     if fresh || !font_warnings_shown {
         for w in &fonts.warnings {
             eprintln!("warning: {w}");

@@ -3,11 +3,20 @@
 //! Text in a `.penpot` file references fonts by family name. Files do not
 //! embed the font binaries, so they are found, in order, in:
 //!
-//! 1. directories given with `--fonts-dir`,
-//! 2. the local cache (`<cache dir>/kaku/fonts`),
+//! 1. the font folders: directories given with `--fonts-dir`, and the
+//!    `fonts` folder that goes with the drawing (see [`project_fonts_dir`]),
+//! 2. the local cache (`<cache dir>/kaku/fonts`), which holds
 //! 3. downloads: Penpot's built-in Source Sans Pro from the Penpot repository,
 //!    anything else from Google Fonts,
 //! 4. fonts installed on the system.
+//!
+//! A family is looked up as a whole. The first time it is needed, kaku asks
+//! Google Fonts which weights and slants it comes in, and keeps the answer in
+//! the cache (`<slug>.json`, its catalog). A text in a weight the family
+//! lacks gets the nearest one, by the CSS font-matching rules that the
+//! renderer also follows, with a warning. A family Google Fonts doesn't have
+//! is remembered for a week, so it costs no request on every run. The files
+//! a drawing needs are downloaded in parallel.
 //!
 //! When none of those has the family, Source Sans Pro (Penpot's default) is
 //! used and a warning is printed.
@@ -16,12 +25,15 @@
 //! are only added to the database when the text to draw has characters no
 //! loaded font covers (see [`Fonts::needs_system_fonts`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use resvg::usvg::fontdb;
+use serde::{Deserialize, Serialize};
 
 const BUILTIN_FAMILY_ID: &str = "sourcesanspro";
 const BUILTIN_FAMILY_NAME: &str = "Source Sans Pro";
@@ -46,10 +58,25 @@ const BUILTIN_VARIANTS: &[(u16, bool, &str)] = &[
     (900, true, "blackitalic"),
 ];
 
+/// Every weight and slant: asked for together, Google Fonts answers with
+/// the ones a family has.
+const ALL_VARIANTS: &str =
+    "100,100i,200,200i,300,300i,400,400i,500,500i,600,600i,700,700i,800,800i,900,900i";
+
+/// How long the cache remembers that Google Fonts doesn't have a family.
+const MISSING_FOR: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Requests made at once.
+const WORKERS: usize = 8;
+
 pub struct FontOptions {
     pub download: bool,
+    /// Font folders, searched first: `--fonts-dir` and the drawing's own.
     pub extra_dirs: Vec<PathBuf>,
     pub verbose: bool,
+    /// Where downloaded fonts and catalogs are kept; the user's cache folder
+    /// when `None`.
+    pub cache: Option<PathBuf>,
 }
 
 /// A loaded set of fonts plus the mapping from file family names to the
@@ -83,8 +110,11 @@ fn is_italic(style: &str) -> bool {
     matches!(style.trim(), "italic" | "oblique")
 }
 
-fn cache_dir() -> Option<PathBuf> {
-    dirs::cache_dir().map(|d| d.join("kaku").join("fonts"))
+fn default_cache_dir() -> PathBuf {
+    dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("kaku")
+        .join("fonts")
 }
 
 fn slug(family: &str) -> String {
@@ -100,11 +130,33 @@ fn slug(family: &str) -> String {
         .collect()
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .build()
-        .into()
+/// The `fonts` folder that goes with a drawing in `dir`: the nearest one in
+/// `dir` or a folder above it, up to the root of the repository `dir` is in
+/// (the folder with `.git`). Outside a repository, only `dir` itself.
+pub fn project_fonts_dir(dir: &Path) -> Option<PathBuf> {
+    let dir = dir
+        .canonicalize()
+        .or_else(|_| std::path::absolute(dir))
+        .ok()?;
+    let ancestors: Vec<&Path> = dir.ancestors().collect();
+    let searched = match ancestors.iter().position(|d| d.join(".git").exists()) {
+        Some(root) => &ancestors[..=root],
+        None => &ancestors[..1],
+    };
+    searched
+        .iter()
+        .map(|d| d.join("fonts"))
+        .find(|f| f.is_dir())
+}
+
+fn agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(30)))
+            .build()
+            .into()
+    })
 }
 
 fn http_get(url: &str) -> Result<Vec<u8>> {
@@ -122,6 +174,16 @@ fn http_get(url: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Whether a request failed with a 4xx answer.
+fn is_client_error(e: &anyhow::Error) -> bool {
+    e.chain().any(|c| {
+        matches!(
+            c.downcast_ref::<ureq::Error>(),
+            Some(ureq::Error::StatusCode(400..=499))
+        )
+    })
+}
+
 fn is_font_data(bytes: &[u8]) -> bool {
     bytes.len() > 4
         && (bytes.starts_with(&[0, 1, 0, 0])
@@ -130,52 +192,254 @@ fn is_font_data(bytes: &[u8]) -> bool {
             || bytes.starts_with(b"ttcf"))
 }
 
-/// Download one variant of a Google Fonts family. Returns the TTF bytes.
-fn google_font(family: &str, weight: u16, italic: bool) -> Result<Vec<u8>> {
-    let fam = family.replace(' ', "+");
-    let variant = format!("{weight}{}", if italic { "italic" } else { "" });
-    // The v1 CSS API accepts variants that don't exist and returns the closest.
-    let urls = [
-        format!("https://fonts.googleapis.com/css?family={fam}:{variant}"),
-        format!("https://fonts.googleapis.com/css?family={fam}"),
-    ];
-    let mut last_err = anyhow!("not on Google Fonts");
-    for url in &urls {
-        match http_get(url) {
-            Ok(css) => {
-                let css = String::from_utf8_lossy(&css);
-                let Some(font_url) = first_font_url(&css) else {
-                    last_err = anyhow!("no font URL in Google Fonts response");
-                    continue;
-                };
-                // Unknown families get a generated stand-in (`/l/font?kit=`)
-                // instead of an error; real files live under `/s/<family>/`.
-                if !font_url.contains("fonts.gstatic.com/s/") {
-                    bail!("not on Google Fonts");
-                }
-                let data = http_get(&font_url)?;
-                if !is_font_data(&data) {
-                    bail!("Google Fonts returned an unsupported font format");
-                }
-                return Ok(data);
-            }
-            Err(e) => {
-                // A 4xx answer means Google doesn't know the family.
-                let unknown = e.chain().any(|c| {
-                    matches!(
-                        c.downcast_ref::<ureq::Error>(),
-                        Some(ureq::Error::StatusCode(400..=499))
-                    )
-                });
-                last_err = if unknown {
-                    anyhow!("not on Google Fonts")
-                } else {
-                    e
-                };
-            }
+/// Write a file whole or not at all, as other kaku processes (a preview and
+/// a lint) may be reading the cache at the same time.
+fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(&tmp, path).inspect_err(|_| {
+        std::fs::remove_file(&tmp).ok();
+    })
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// A weight and slant of a family.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct Variant {
+    weight: u16,
+    italic: bool,
+}
+
+impl Variant {
+    /// Its file in the cache, e.g. `lato-700i.ttf`.
+    fn file_name(self, slug: &str) -> String {
+        format!(
+            "{slug}-{}{}.ttf",
+            self.weight,
+            if self.italic { "i" } else { "" }
+        )
+    }
+}
+
+impl std::fmt::Display for Variant {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.weight)?;
+        if self.italic {
+            write!(f, " italic")?;
+        }
+        Ok(())
+    }
+}
+
+/// The variant a cache file name stands for: `lato-700i.ttf` is Lato's 700
+/// italic. Other families' files (`lato-sans-400.ttf`) give `None`.
+fn cached_variant(file_name: &str, slug: &str) -> Option<Variant> {
+    let rest = file_name
+        .strip_prefix(slug)?
+        .strip_prefix('-')?
+        .strip_suffix(".ttf")?;
+    let (digits, italic) = match rest.strip_suffix('i') {
+        Some(d) => (d, true),
+        None => (rest, false),
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some(Variant {
+        weight: digits.parse().ok()?,
+        italic,
+    })
+}
+
+/// A family's files in the cache.
+fn cached_files(dir: &Path, slug: &str) -> Vec<(Variant, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(Variant, PathBuf)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let v = cached_variant(e.file_name().to_str()?, slug)?;
+            Some((v, e.path()))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// The variant of `have` the CSS font-matching rules pick for `want`: the
+/// same slant if there is one, then the same weight, or for a weight up to
+/// 500 the nearest lighter one (400 and 500 trying each other first), for a
+/// heavier weight the nearest heavier one. It is what fontdb picks, so the
+/// variant downloaded is the one drawn.
+fn nearest(have: &[Variant], want: Variant) -> Option<Variant> {
+    let italic = if have.iter().any(|v| v.italic == want.italic) {
+        want.italic
+    } else {
+        !want.italic
+    };
+    let weights: Vec<u16> = have
+        .iter()
+        .filter(|v| v.italic == italic)
+        .map(|v| v.weight)
+        .collect();
+    let w = want.weight;
+    let lighter = || weights.iter().copied().filter(|&x| x <= w).max();
+    let heavier = || weights.iter().copied().filter(|&x| x >= w).min();
+    let weight = if weights.contains(&w) {
+        Some(w)
+    } else if (400..450).contains(&w) && weights.contains(&500) {
+        Some(500)
+    } else if (450..=500).contains(&w) && weights.contains(&400) {
+        Some(400)
+    } else if w <= 500 {
+        lighter().or_else(heavier)
+    } else {
+        heavier().or_else(lighter)
+    }?;
+    Some(Variant { weight, italic })
+}
+
+/// Where to download one variant of a family.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct Source {
+    weight: u16,
+    italic: bool,
+    url: String,
+}
+
+impl Source {
+    fn variant(&self) -> Variant {
+        Variant {
+            weight: self.weight,
+            italic: self.italic,
         }
     }
-    Err(last_err)
+}
+
+/// What the cache knows of a family (`<slug>.json`): its variants, or, with
+/// none, that Google Fonts doesn't have it.
+#[derive(Serialize, Deserialize)]
+struct Catalog {
+    /// When Google Fonts was asked, in seconds since the Unix epoch.
+    checked: u64,
+    sources: Vec<Source>,
+}
+
+fn catalog_path(dir: &Path, slug: &str) -> PathBuf {
+    dir.join(format!("{slug}.json"))
+}
+
+fn read_catalog(dir: &Path, slug: &str) -> Option<Catalog> {
+    let bytes = std::fs::read(catalog_path(dir, slug)).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+fn write_catalog(dir: &Path, slug: &str, sources: &[Source]) {
+    let catalog = Catalog {
+        checked: now(),
+        sources: sources.to_vec(),
+    };
+    if let Ok(json) = serde_json::to_vec_pretty(&catalog) {
+        write_atomic(&catalog_path(dir, slug), &json).ok();
+    }
+}
+
+/// Remove a family's cached files that are not among its variants: older
+/// kaku saved the closest weight under the name of the one asked for.
+fn prune(dir: &Path, slug: &str, sources: &[Source]) {
+    for (v, path) in cached_files(dir, slug) {
+        if !sources.iter().any(|s| s.variant() == v) {
+            std::fs::remove_file(path).ok();
+        }
+    }
+}
+
+fn builtin_sources() -> Vec<Source> {
+    BUILTIN_VARIANTS
+        .iter()
+        .map(|&(weight, italic, suffix)| Source {
+            weight,
+            italic,
+            url: format!("{BUILTIN_BASE_URL}/sourcesanspro-{suffix}.ttf"),
+        })
+        .collect()
+}
+
+/// The variants of a Google Fonts family, or `None` when Google Fonts
+/// doesn't have it.
+fn google_catalog(family: &str) -> Result<Option<Vec<Source>>> {
+    let fam = family.replace(' ', "+");
+    let url = format!("https://fonts.googleapis.com/css?family={fam}:{ALL_VARIANTS}");
+    let css = match http_get(&url) {
+        Ok(css) => css,
+        // A 4xx answer means Google doesn't know the family.
+        Err(e) if is_client_error(&e) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let faces = parse_font_faces(&String::from_utf8_lossy(&css));
+    if faces.is_empty() {
+        return Err(anyhow!("no fonts in Google Fonts' answer"));
+    }
+    // Unknown families can get a generated stand-in (`/l/font?kit=`)
+    // instead of an error; real files live under `/s/<family>/`.
+    let mut sources: Vec<Source> = faces
+        .into_iter()
+        .filter(|s| s.url.contains("fonts.gstatic.com/s/"))
+        .collect();
+    sources.sort_by_key(Source::variant);
+    sources.dedup_by_key(|s| s.variant());
+    Ok((!sources.is_empty()).then_some(sources))
+}
+
+/// The `@font-face` rules of a Google Fonts stylesheet.
+fn parse_font_faces(css: &str) -> Vec<Source> {
+    css.split("@font-face")
+        .skip(1)
+        .filter_map(|block| {
+            let block = &block[..block.find('}').unwrap_or(block.len())];
+            let prop = |name: &str| {
+                let at = block.find(name)? + name.len();
+                let value = block[at..].trim_start().strip_prefix(':')?;
+                Some(value[..value.find(';').unwrap_or(value.len())].trim())
+            };
+            Some(Source {
+                italic: matches!(prop("font-style")?, "italic" | "oblique"),
+                weight: prop("font-weight")?.parse().ok()?,
+                url: first_font_url(block)?,
+            })
+        })
+        .collect()
+}
+
+fn first_font_url(css: &str) -> Option<String> {
+    let start = css.find("url(")? + 4;
+    let end = css[start..].find(')')? + start;
+    Some(
+        css[start..end]
+            .trim_matches(|c| c == '\'' || c == '"')
+            .to_string(),
+    )
+}
+
+/// Download a font file, checking it is the family asked for.
+fn download(url: &str, family: &str) -> Result<Vec<u8>> {
+    let data = http_get(url)?;
+    if !is_font_data(&data) {
+        return Err(anyhow!("{url} is not a font in a supported format"));
+    }
+    if !family_matches(&data, family) {
+        return Err(anyhow!("download returned a different font"));
+    }
+    Ok(data)
 }
 
 /// Family names declared by a font file.
@@ -201,28 +465,162 @@ fn family_matches(data: &[u8], wanted: &str) -> bool {
     })
 }
 
-fn first_font_url(css: &str) -> Option<String> {
-    let start = css.find("url(")? + 4;
-    let end = css[start..].find(')')? + start;
-    Some(
-        css[start..end]
-            .trim_matches(|c| c == '\'' || c == '"')
-            .to_string(),
-    )
+/// Whether a cached file is there and is the family's. A file that isn't
+/// is removed.
+fn usable(path: &Path, family: &str) -> bool {
+    match std::fs::read(path) {
+        Ok(data) if family_matches(&data, family) => true,
+        Ok(_) => {
+            std::fs::remove_file(path).ok();
+            false
+        }
+        Err(_) => false,
+    }
 }
 
-fn builtin_font(weight: u16, italic: bool) -> Result<Vec<u8>> {
-    let (_, _, suffix) = BUILTIN_VARIANTS
-        .iter()
-        .filter(|(_, i, _)| *i == italic)
-        .min_by_key(|(w, _, _)| (*w as i32 - weight as i32).abs())
-        .copied()
-        .unwrap();
-    let data = http_get(&format!("{BUILTIN_BASE_URL}/sourcesanspro-{suffix}.ttf"))?;
-    if !is_font_data(&data) {
-        bail!("unexpected content for built-in font");
+/// `f` applied to every item, by up to [`WORKERS`] threads at once.
+fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if items.len() < 2 {
+        return items.iter().map(f).collect();
     }
-    Ok(data)
+    let next = AtomicUsize::new(0);
+    let results: Vec<Mutex<Option<R>>> = items.iter().map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..WORKERS.min(items.len()) {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(i) else { break };
+                    let r = f(item);
+                    *results[i].lock().unwrap() = Some(r);
+                }
+            });
+        }
+    });
+    results
+        .into_iter()
+        .map(|m| m.into_inner().unwrap().expect("every item is done"))
+        .collect()
+}
+
+/// How a family is found.
+enum Lookup {
+    /// In the font folders.
+    Folders,
+    /// Not known yet: Google Fonts is to be asked.
+    Ask,
+    /// Its variants. `stored` when they come from the cache, whose download
+    /// addresses may have gone stale.
+    Known { sources: Vec<Source>, stored: bool },
+    /// Google Fonts doesn't have it.
+    Missing,
+    /// It could not be found out: downloads are off, or asking failed.
+    Unknown(String),
+}
+
+/// A family to load: the variants wanted of it and how it is found.
+struct Family {
+    /// The names texts use for it (Penpot's default is `sourcesanspro`).
+    names: Vec<String>,
+    /// The name the font goes by.
+    real: String,
+    slug: String,
+    wanted: Vec<Variant>,
+    lookup: Lookup,
+    /// Downloads that could not be written to the cache.
+    loose: Vec<Vec<u8>>,
+    /// Downloads that failed.
+    errors: Vec<String>,
+}
+
+impl Family {
+    /// The variants drawn for the wanted ones, when they are known.
+    fn chosen(&self) -> Vec<Source> {
+        let Lookup::Known { sources, .. } = &self.lookup else {
+            return Vec::new();
+        };
+        let have: Vec<Variant> = sources.iter().map(Source::variant).collect();
+        let mut out: Vec<Source> = Vec::new();
+        for w in &self.wanted {
+            if let Some(v) = nearest(&have, *w)
+                && let Some(s) = sources.iter().find(|s| s.variant() == v)
+                && !out.contains(s)
+            {
+                out.push(s.clone());
+            }
+        }
+        out
+    }
+}
+
+/// Ask Google Fonts for the variants of the families still to be asked,
+/// and remember the answers.
+fn ask_google(families: &mut [Family], cache: &Path, opts: &FontOptions) {
+    let asked: Vec<usize> = (0..families.len())
+        .filter(|&i| matches!(families[i].lookup, Lookup::Ask))
+        .collect();
+    let names: Vec<String> = asked.iter().map(|&i| families[i].real.clone()).collect();
+    let answers = parallel(&names, |name| google_catalog(name));
+    for (i, answer) in asked.into_iter().zip(answers) {
+        let f = &mut families[i];
+        f.lookup = match answer {
+            Ok(Some(sources)) => {
+                if opts.verbose {
+                    let list: Vec<String> =
+                        sources.iter().map(|s| s.variant().to_string()).collect();
+                    eprintln!("font {} on Google Fonts: {}", f.real, list.join(", "));
+                }
+                write_catalog(cache, &f.slug, &sources);
+                prune(cache, &f.slug, &sources);
+                Lookup::Known {
+                    sources,
+                    stored: false,
+                }
+            }
+            Ok(None) => {
+                write_catalog(cache, &f.slug, &[]);
+                Lookup::Missing
+            }
+            Err(e) => Lookup::Unknown(format!("{e:#}")),
+        };
+    }
+}
+
+/// Download the variants to draw that the cache lacks. Returns the families
+/// with a download that failed from an address the cache had kept.
+fn download_chosen(families: &mut [Family], cache: &Path, opts: &FontOptions) -> Vec<usize> {
+    let mut jobs: Vec<(usize, Source, PathBuf)> = Vec::new();
+    for (i, f) in families.iter().enumerate() {
+        for s in f.chosen() {
+            let path = cache.join(s.variant().file_name(&f.slug));
+            if !usable(&path, &f.real) {
+                jobs.push((i, s, path));
+            }
+        }
+    }
+    let fams = &*families;
+    let results = parallel(&jobs, |(i, s, _)| download(&s.url, &fams[*i].real));
+    let mut stale = Vec::new();
+    for ((i, s, path), result) in jobs.into_iter().zip(results) {
+        let f = &mut families[i];
+        match result {
+            Ok(data) => {
+                if opts.verbose {
+                    eprintln!("downloaded font {} {}", f.real, s.variant());
+                }
+                if write_atomic(&path, &data).is_err() {
+                    f.loose.push(data);
+                }
+            }
+            Err(e) => {
+                if matches!(f.lookup, Lookup::Known { stored: true, .. }) && !stale.contains(&i) {
+                    stale.push(i);
+                }
+                f.errors.push(format!("{} {}: {e:#}", f.real, s.variant()));
+            }
+        }
+    }
+    stale
 }
 
 impl Fonts {
@@ -246,31 +644,57 @@ impl Fonts {
             fonts.db.load_fonts_dir(dir);
             collect_font_files(dir, &mut fonts.files);
         }
+        let cache = opts.cache.clone().unwrap_or_else(default_cache_dir);
 
         let wanted = wanted(used, fallbacks);
         fonts.requested = wanted.clone();
 
-        let mut system: Option<fontdb::Database> = None;
-        let mut failed: HashMap<String, (String, String)> = HashMap::new();
-        for (family, weight, italic) in wanted {
-            let key = family.to_lowercase();
-            if failed.contains_key(&key) {
-                continue;
+        let mut families = fonts.plan(&wanted, opts, &cache);
+        if opts.download {
+            ask_google(&mut families, &cache, opts);
+            let stale = download_chosen(&mut families, &cache, opts);
+            if !stale.is_empty() {
+                // The addresses kept in the cache no longer work: ask again.
+                for &i in &stale {
+                    families[i].lookup = Lookup::Ask;
+                    families[i].errors.clear();
+                }
+                ask_google(&mut families, &cache, opts);
+                download_chosen(&mut families, &cache, opts);
             }
-            match fonts.resolve(&family, weight, italic, opts, &mut system) {
-                Ok(()) => {}
+        }
+
+        let mut system: Option<fontdb::Database> = None;
+        let mut failed: Vec<(String, String)> = Vec::new();
+        for f in &families {
+            match fonts.add_family(f, &cache, opts, &mut system) {
+                Ok(()) => {
+                    for e in &f.errors {
+                        fonts.warnings.push(format!("could not download font {e}"));
+                    }
+                }
                 Err(e) => {
-                    failed.insert(key, (family.clone(), format!("{e:#}")));
+                    for name in f.names.iter().chain([&f.real]) {
+                        fonts.unavailable.push(name.to_lowercase());
+                    }
+                    let shown = if f
+                        .names
+                        .iter()
+                        .any(|n| n.eq_ignore_ascii_case(BUILTIN_FAMILY_ID))
+                    {
+                        BUILTIN_FAMILY_ID.to_string()
+                    } else {
+                        f.names[0].clone()
+                    };
+                    failed.push((shown, format!("{e:#}")));
                 }
             }
         }
         for f in fallbacks {
-            if !failed.contains_key(&f.to_lowercase()) {
+            if !fonts.unavailable.contains(&f.to_lowercase()) {
                 fonts.fallbacks.push(f.to_string());
             }
         }
-        fonts.unavailable = failed.keys().cloned().collect();
-        let mut failed: Vec<_> = failed.into_values().collect();
         failed.sort();
         for (family, why) in failed {
             if family.eq_ignore_ascii_case(BUILTIN_FAMILY_ID) {
@@ -280,7 +704,7 @@ impl Fonts {
             } else if why == "not on Google Fonts" {
                 fonts.warnings.push(format!(
                     "font '{family}' is not installed and not on Google Fonts; using {BUILTIN_FAMILY_NAME} \
-                     instead (supply it with --fonts-dir)"
+                     instead (put it in a fonts folder next to the drawing, or pass --fonts-dir)"
                 ));
             } else {
                 fonts.warnings.push(format!(
@@ -306,7 +730,186 @@ impl Fonts {
             }
             fonts.system_loaded = true;
         }
+
+        fonts.warn_substitutes(used);
         fonts
+    }
+
+    /// The families to load, and what is known of each before asking.
+    fn plan(
+        &self,
+        wanted: &[(String, u16, bool)],
+        opts: &FontOptions,
+        cache: &Path,
+    ) -> Vec<Family> {
+        let mut families: Vec<Family> = Vec::new();
+        for (name, weight, italic) in wanted {
+            let variant = Variant {
+                weight: *weight,
+                italic: *italic,
+            };
+            let real = if name.eq_ignore_ascii_case(BUILTIN_FAMILY_ID) {
+                BUILTIN_FAMILY_NAME
+            } else {
+                name.as_str()
+            };
+            if let Some(f) = families
+                .iter_mut()
+                .find(|f| f.real.eq_ignore_ascii_case(real))
+            {
+                if !f.names.contains(name) {
+                    f.names.push(name.clone());
+                }
+                f.wanted.push(variant);
+                continue;
+            }
+            let slug = slug(real);
+            // The font folders win; Penpot's default comes from Penpot.
+            let lookup = if !opts.extra_dirs.is_empty() && self.has_family(real) {
+                Lookup::Folders
+            } else if real.eq_ignore_ascii_case(BUILTIN_FAMILY_NAME) {
+                Lookup::Known {
+                    sources: builtin_sources(),
+                    stored: false,
+                }
+            } else {
+                match read_catalog(cache, &slug) {
+                    Some(c) if !c.sources.is_empty() => Lookup::Known {
+                        sources: c.sources,
+                        stored: true,
+                    },
+                    Some(c) if now().saturating_sub(c.checked) < MISSING_FOR.as_secs() => {
+                        Lookup::Missing
+                    }
+                    _ if opts.download => Lookup::Ask,
+                    _ => Lookup::Unknown("not installed and downloads are disabled".into()),
+                }
+            };
+            families.push(Family {
+                names: vec![name.clone()],
+                real: real.to_string(),
+                slug,
+                wanted: vec![variant],
+                lookup,
+                loose: Vec::new(),
+                errors: Vec::new(),
+            });
+        }
+        families
+    }
+
+    /// Load a family's fonts: the variants chosen for it from the cache, or
+    /// else whatever the cache holds of it, or else the installed fonts.
+    fn add_family(
+        &mut self,
+        f: &Family,
+        cache: &Path,
+        opts: &FontOptions,
+        system: &mut Option<fontdb::Database>,
+    ) -> Result<()> {
+        if let Lookup::Folders = f.lookup {
+            if opts.verbose {
+                eprintln!("font {} from the font folders", f.real);
+            }
+            self.alias(f);
+            return Ok(());
+        }
+        let mut added = false;
+        for s in f.chosen() {
+            let path = cache.join(s.variant().file_name(&f.slug));
+            if path.is_file() && self.add_file(&f.real, &path).is_ok() {
+                added = true;
+            }
+        }
+        for data in &f.loose {
+            added |= self.register(&f.real, data.clone());
+        }
+        if !added {
+            // Offline, or files cached before kaku kept catalogs. A file's
+            // weight and slant are read from the file, so one saved under
+            // the wrong weight is still drawn as what it is.
+            for (_, path) in cached_files(cache, &f.slug) {
+                if usable(&path, &f.real) && self.add_file(&f.real, &path).is_ok() {
+                    added = true;
+                }
+            }
+        }
+        if added {
+            self.alias(f);
+            return Ok(());
+        }
+
+        let sys = system.get_or_insert_with(system_db);
+        if db_has_family(sys, &f.real) {
+            for face in sys.faces() {
+                if face
+                    .families
+                    .iter()
+                    .any(|(n, _)| n.eq_ignore_ascii_case(&f.real))
+                    && let fontdb::Source::File(path) = &face.source
+                {
+                    self.db.load_font_file(path).ok();
+                    self.files.push(path.clone());
+                }
+            }
+            self.alias(f);
+            return Ok(());
+        }
+
+        Err(match &f.lookup {
+            Lookup::Missing => anyhow!("not on Google Fonts"),
+            Lookup::Unknown(why) => anyhow!("{why}"),
+            _ => match f.errors.first() {
+                Some(e) => anyhow!("{e}"),
+                None => anyhow!("not installed and downloads are disabled"),
+            },
+        })
+    }
+
+    fn alias(&mut self, f: &Family) {
+        for name in &f.names {
+            self.aliases.insert(name.to_lowercase(), f.real.clone());
+        }
+    }
+
+    /// Warn about every text whose weight or slant its family lacks, saying
+    /// what it is drawn with instead.
+    fn warn_substitutes(&mut self, used: &[(String, String, String)]) {
+        let mut seen: HashSet<(String, Variant)> = HashSet::new();
+        for (family, weight, style) in used {
+            let want = Variant {
+                weight: parse_weight(weight),
+                italic: is_italic(style),
+            };
+            let Some(real) = self.aliases.get(&family.to_lowercase()).cloned() else {
+                continue;
+            };
+            if !seen.insert((real.to_lowercase(), want)) {
+                continue;
+            }
+            let Some(face) = self
+                .face_id(family, weight, style)
+                .and_then(|id| self.db.face(id))
+            else {
+                continue;
+            };
+            if !face
+                .families
+                .iter()
+                .any(|(n, _)| n.eq_ignore_ascii_case(&real))
+            {
+                continue;
+            }
+            let got = Variant {
+                weight: face.weight.0,
+                italic: face.style != fontdb::Style::Normal,
+            };
+            if got != want {
+                self.warnings.push(format!(
+                    "\"{real}\" is not available in weight {want}; using {got}"
+                ));
+            }
+        }
     }
 
     /// Whether this set was loaded for everything `used` and `fallbacks`
@@ -365,139 +968,21 @@ impl Fonts {
         db_has_family(&self.db, name)
     }
 
-    fn resolve(
-        &mut self,
-        family: &str,
-        weight: u16,
-        italic: bool,
-        opts: &FontOptions,
-        system: &mut Option<fontdb::Database>,
-    ) -> Result<()> {
-        let builtin = family.eq_ignore_ascii_case(BUILTIN_FAMILY_ID);
-        let real_name = if builtin { BUILTIN_FAMILY_NAME } else { family };
-
-        // Fonts given with --fonts-dir win.
-        if !opts.extra_dirs.is_empty() && self.has_variant(real_name, weight, italic) {
-            self.aliases
-                .insert(family.to_lowercase(), real_name.to_string());
-            return Ok(());
-        }
-
-        let file_name = format!(
-            "{}-{}{}.ttf",
-            slug(real_name),
-            weight,
-            if italic { "i" } else { "" }
-        );
-        let cached = cache_dir().map(|d| d.join(&file_name));
-        if let Some(path) = cached.as_ref().filter(|p| p.is_file()) {
-            match std::fs::read(path) {
-                Ok(data) if family_matches(&data, real_name) => {
-                    return self.add_file(family, real_name, weight, italic, path);
-                }
-                _ => {
-                    std::fs::remove_file(path).ok();
-                }
-            }
-        }
-
-        let mut download_err = None;
-        if opts.download {
-            let result = if builtin {
-                builtin_font(weight, italic)
-            } else {
-                google_font(family, weight, italic)
-            };
-            let result = result.and_then(|data| {
-                if family_matches(&data, real_name) {
-                    Ok(data)
-                } else {
-                    Err(anyhow!("download returned a different font"))
-                }
-            });
-            match result {
-                Ok(data) => {
-                    if opts.verbose {
-                        eprintln!(
-                            "downloaded font {real_name} {weight}{}",
-                            if italic { " italic" } else { "" }
-                        );
-                    }
-                    if let Some(path) = &cached
-                        && std::fs::create_dir_all(path.parent().unwrap()).is_ok()
-                        && std::fs::write(path, &data).is_ok()
-                    {
-                        return self.add_file(family, real_name, weight, italic, path);
-                    }
-                    self.register(family, real_name, weight, italic, data);
-                    return Ok(());
-                }
-                Err(e) => download_err = Some(e),
-            }
-        }
-
-        let sys = system.get_or_insert_with(system_db);
-        if db_has_family(sys, real_name) {
-            for face in sys.faces() {
-                if face
-                    .families
-                    .iter()
-                    .any(|(n, _)| n.eq_ignore_ascii_case(real_name))
-                    && let fontdb::Source::File(path) = &face.source
-                {
-                    self.db.load_font_file(path).ok();
-                    self.files.push(path.clone());
-                }
-            }
-            self.aliases
-                .insert(family.to_lowercase(), real_name.to_string());
-            return Ok(());
-        }
-
-        match download_err {
-            Some(e) => Err(e),
-            None => Err(anyhow!("not installed and downloads are disabled")),
-        }
-    }
-
-    fn has_variant(&self, family: &str, weight: u16, italic: bool) -> bool {
-        self.db.faces().any(|f| {
-            f.families
-                .iter()
-                .any(|(n, _)| n.eq_ignore_ascii_case(family))
-                && (f.style != fontdb::Style::Normal) == italic
-                && (f.weight.0 as i32 - weight as i32).abs() < 100
-        })
-    }
-
-    fn add_file(
-        &mut self,
-        family: &str,
-        real_name: &str,
-        weight: u16,
-        italic: bool,
-        path: &Path,
-    ) -> Result<()> {
+    fn add_file(&mut self, real_name: &str, path: &Path) -> Result<()> {
         let data = std::fs::read(path)?;
-        if !self.register(family, real_name, weight, italic, data) {
-            bail!("{} is not a usable font", path.display());
+        if !self.register(real_name, data) {
+            return Err(anyhow!("{} is not a usable font", path.display()));
         }
         self.files.push(path.to_path_buf());
         Ok(())
     }
 
-    /// Load a downloaded font and register it under the family name, weight
-    /// and style it was requested for. Static instances often declare
-    /// per-weight family names ("IBM Plex Mono SemiBold"), which would
-    /// otherwise make variants of one family unreachable or mixed up.
-    fn register(
-        &mut self,
-        family: &str,
-        real_name: &str,
-        weight: u16,
-        italic: bool,
-        data: Vec<u8>,
-    ) -> bool {
+    /// Load a font file under the family name it was found for. Static
+    /// instances often declare per-weight family names ("IBM Plex Mono
+    /// SemiBold", even "Figtree Light SemiBold"), which would otherwise make
+    /// variants of one family unreachable or mixed up. Their weight and
+    /// slant are right, so they are kept: matching picks among them.
+    fn register(&mut self, real_name: &str, data: Vec<u8>) -> bool {
         let ids = self
             .db
             .load_font_source(fontdb::Source::Binary(std::sync::Arc::new(data)));
@@ -516,16 +1001,8 @@ impl Fonts {
                     fontdb::Language::English_UnitedStates,
                 ),
             );
-            info.weight = fontdb::Weight(weight);
-            info.style = if italic {
-                fontdb::Style::Italic
-            } else {
-                fontdb::Style::Normal
-            };
             self.db.push_face_info(info);
         }
-        self.aliases
-            .insert(family.to_lowercase(), real_name.to_string());
         true
     }
 
@@ -908,6 +1385,7 @@ mod tests {
             download: false,
             extra_dirs: Vec::new(),
             verbose: false,
+            cache: Some(scratch("system")),
         };
         let mut fonts = Fonts::load(&[], &[], &opts);
         // Without Source Sans Pro in the font cache (a fresh machine, CI),
@@ -919,5 +1397,213 @@ mod tests {
         assert!(!fonts.needs_system_fonts(r#"<text font-family="Missing Family, serif">a</text>"#));
         fonts.load_system_fonts();
         assert!(!fonts.needs_system_fonts(r#"<text font-family="No Such Font Here">a</text>"#));
+    }
+
+    /// An empty folder of its own for a test.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kaku-fonts-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A font cache holding test fonts under the given names: (file in
+    /// tests/fonts, name in the cache).
+    fn cache_with(name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let dir = scratch(name);
+        for (from, to) in files {
+            std::fs::copy(Path::new("tests/fonts").join(from), dir.join(to)).unwrap();
+        }
+        dir
+    }
+
+    fn offline(cache: &Path) -> FontOptions {
+        FontOptions {
+            download: false,
+            extra_dirs: Vec::new(),
+            verbose: false,
+            cache: Some(cache.to_path_buf()),
+        }
+    }
+
+    fn used(family: &str, weight: &str) -> Vec<(String, String, String)> {
+        vec![(family.into(), weight.into(), "normal".into())]
+    }
+
+    fn v(weight: u16, italic: bool) -> Variant {
+        Variant { weight, italic }
+    }
+
+    #[test]
+    fn google_stylesheets_give_the_variants() {
+        let css = "@font-face {
+  font-family: 'Lato';
+  font-style: italic;
+  font-weight: 100;
+  src: url(https://fonts.gstatic.com/s/lato/v25/a.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Lato';
+  font-style: normal;
+  font-weight: 700;
+  src: url(https://fonts.gstatic.com/s/lato/v25/b.ttf) format('truetype');
+}
+";
+        assert_eq!(
+            parse_font_faces(css),
+            [
+                Source {
+                    weight: 100,
+                    italic: true,
+                    url: "https://fonts.gstatic.com/s/lato/v25/a.ttf".into()
+                },
+                Source {
+                    weight: 700,
+                    italic: false,
+                    url: "https://fonts.gstatic.com/s/lato/v25/b.ttf".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_nearest_variant_follows_css_font_matching() {
+        // Lato: 100, 300, 400, 700, 900, each also in italic.
+        let lato: Vec<Variant> = [100, 300, 400, 700, 900]
+            .iter()
+            .flat_map(|&w| [v(w, false), v(w, true)])
+            .collect();
+        let pick = |w, i| nearest(&lato, v(w, i)).unwrap();
+        assert_eq!(pick(400, false), v(400, false));
+        assert_eq!(pick(600, false), v(700, false), "heavier first above 500");
+        assert_eq!(pick(500, false), v(400, false), "500 tries 400 first");
+        assert_eq!(pick(800, true), v(900, true));
+        assert_eq!(pick(200, false), v(100, false), "lighter first up to 500");
+        assert_eq!(
+            nearest(&[v(100, false), v(500, false)], v(420, false)),
+            Some(v(500, false))
+        );
+        assert_eq!(nearest(&[v(400, false)], v(700, true)), Some(v(400, false)));
+        assert_eq!(
+            nearest(&[v(500, false)], v(300, false)),
+            Some(v(500, false))
+        );
+        assert_eq!(nearest(&[], v(400, false)), None);
+    }
+
+    #[test]
+    fn cache_file_names_give_variants() {
+        assert_eq!(cached_variant("lato-700i.ttf", "lato"), Some(v(700, true)));
+        assert_eq!(cached_variant("lato-400.ttf", "lato"), Some(v(400, false)));
+        assert_eq!(cached_variant("lato-sans-400.ttf", "lato"), None);
+        assert_eq!(
+            cached_variant("noto-sans-symbols-2-400.ttf", "noto-sans"),
+            None
+        );
+        assert_eq!(cached_variant("lato.json", "lato"), None);
+        assert_eq!(cached_variant("lato-700.123.tmp", "lato"), None);
+    }
+
+    #[test]
+    fn cached_files_are_drawn_as_the_weight_they_are() {
+        // Older kaku saved the closest weight Google sent under the name of
+        // the one asked for: here, a Regular saved as dm-sans-600.ttf.
+        let cache = cache_with(
+            "legacy",
+            &[
+                ("source-sans-pro-400.ttf", "source-sans-pro-400.ttf"),
+                ("dm-sans-400.ttf", "dm-sans-400.ttf"),
+                ("dm-sans-400.ttf", "dm-sans-600.ttf"),
+                ("dm-sans-700.ttf", "dm-sans-700.ttf"),
+            ],
+        );
+        let fonts = Fonts::load(&used("DM Sans", "600"), &[], &offline(&cache));
+        let id = fonts.face_id("DM Sans", "600", "normal").unwrap();
+        assert_eq!(fonts.db.face(id).unwrap().weight.0, 700);
+        assert_eq!(
+            fonts.warnings,
+            ["\"DM Sans\" is not available in weight 600; using 700"]
+        );
+    }
+
+    #[test]
+    fn a_catalog_picks_the_variant_to_load() {
+        let cache = cache_with(
+            "catalog",
+            &[
+                ("source-sans-pro-400.ttf", "source-sans-pro-400.ttf"),
+                ("dm-sans-400.ttf", "dm-sans-400.ttf"),
+                ("dm-sans-700.ttf", "dm-sans-700.ttf"),
+            ],
+        );
+        let source = |weight| Source {
+            weight,
+            italic: false,
+            url: format!("https://example.invalid/{weight}.ttf"),
+        };
+        write_catalog(&cache, "dm-sans", &[source(400), source(500), source(700)]);
+        let fonts = Fonts::load(&used("DM Sans", "650"), &[], &offline(&cache));
+        assert!(fonts.files.contains(&cache.join("dm-sans-700.ttf")));
+        assert!(!fonts.files.contains(&cache.join("dm-sans-400.ttf")));
+        assert_eq!(
+            fonts.warnings,
+            ["\"DM Sans\" is not available in weight 650; using 700"]
+        );
+    }
+
+    #[test]
+    fn families_google_lacks_are_remembered() {
+        let cache = cache_with(
+            "missing",
+            &[("source-sans-pro-400.ttf", "source-sans-pro-400.ttf")],
+        );
+        let checked = now() - 3600;
+        let catalog = Catalog {
+            checked,
+            sources: Vec::new(),
+        };
+        std::fs::write(
+            catalog_path(&cache, "no-such-family-xyz"),
+            serde_json::to_vec(&catalog).unwrap(),
+        )
+        .unwrap();
+        // Downloads on, but Google Fonts is not asked again.
+        let opts = FontOptions {
+            download: true,
+            ..offline(&cache)
+        };
+        let fonts = Fonts::load(&used("No Such Family Xyz", "400"), &[], &opts);
+        assert!(
+            fonts.warnings[0].contains("not on Google Fonts"),
+            "{:?}",
+            fonts.warnings
+        );
+        let after = read_catalog(&cache, "no-such-family-xyz").unwrap();
+        assert_eq!(after.checked, checked);
+    }
+
+    #[test]
+    fn the_fonts_folder_is_found_up_to_the_repository_root() {
+        let root = scratch("project").canonicalize().unwrap();
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(root.join("fonts")).unwrap();
+        std::fs::create_dir_all(root.join("art/icons")).unwrap();
+        assert_eq!(
+            project_fonts_dir(&root.join("art/icons")),
+            Some(root.join("fonts"))
+        );
+        std::fs::create_dir_all(root.join("art/fonts")).unwrap();
+        assert_eq!(
+            project_fonts_dir(&root.join("art/icons")),
+            Some(root.join("art/fonts")),
+            "the nearest one"
+        );
+        // Outside a repository, only the drawing's own folder counts.
+        std::fs::remove_dir_all(root.join(".git")).unwrap();
+        assert_eq!(project_fonts_dir(&root.join("art/icons")), None);
+        assert_eq!(
+            project_fonts_dir(&root.join("art")),
+            Some(root.join("art/fonts"))
+        );
     }
 }

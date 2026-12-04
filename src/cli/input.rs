@@ -224,7 +224,7 @@ pub(crate) fn build_kaku(
             }
         }
     }
-    let loaded = Fonts::load(&used, &fallbacks, &fonts.options());
+    let loaded = Fonts::load(&used, &fallbacks, &fonts.options(input));
     if show_font_warnings {
         for w in &loaded.warnings {
             eprintln!("warning: {w}");
@@ -300,6 +300,7 @@ pub(crate) fn open_input(input: &Input, fonts: &FontArgs) -> Result<Opened> {
 /// all (a drawing's compilation loads the same ones), otherwise loaded now.
 /// The flag says whether they were loaded now.
 pub(crate) fn fonts_for(
+    input: &Input,
     loaded: Option<Fonts>,
     used: &[(String, String, String)],
     fallbacks: &[&str],
@@ -307,7 +308,7 @@ pub(crate) fn fonts_for(
 ) -> (Fonts, bool) {
     match loaded {
         Some(f) if f.covers(used, fallbacks) => (f, false),
-        _ => (Fonts::load(used, fallbacks, &opts.options()), true),
+        _ => (Fonts::load(used, fallbacks, &opts.options(input)), true),
     }
 }
 

@@ -47,6 +47,34 @@ export function styleWeight(style: string): { weight: number; italic: boolean } 
   return { weight: suffix ? suffix[1] : 400, italic }
 }
 
+/**
+ * The style of `styles` that CSS font matching picks for a weight and slant,
+ * as kaku's renderer does: the same slant if there is one, then the same
+ * weight, or for a weight up to 500 the nearest lighter one (400 and 500
+ * trying each other first), for a heavier weight the nearest heavier one.
+ */
+export function nearestStyle(styles: FontName[], weight: number, italic: boolean): FontName {
+  const parsed = styles.map((font) => ({ font, ...styleWeight(font.style) }))
+  const slant = parsed.some((s) => s.italic === italic) ? italic : !italic
+  const same = parsed.filter((s) => s.italic === slant)
+  const weights = same.map((s) => s.weight)
+  const lighter = () => {
+    const l = weights.filter((w) => w <= weight)
+    return l.length ? Math.max(...l) : undefined
+  }
+  const heavier = () => {
+    const h = weights.filter((w) => w >= weight)
+    return h.length ? Math.min(...h) : undefined
+  }
+  let picked: number | undefined
+  if (weights.includes(weight)) picked = weight
+  else if (weight >= 400 && weight < 450 && weights.includes(500)) picked = 500
+  else if (weight >= 450 && weight <= 500 && weights.includes(400)) picked = 400
+  else if (weight <= 500) picked = lighter() ?? heavier()
+  else picked = heavier() ?? lighter()
+  return (same.find((s) => s.weight === picked) ?? parsed[0]).font
+}
+
 export interface Resolved {
   font: FontName
   /** Why it isn't exactly the font asked for, if it isn't. */
@@ -67,8 +95,8 @@ export class FontPicker {
     }
   }
 
-  /** The font for a run: the family (or an alias of it, or Inter) in its
-   * nearest style. */
+  /** The font for a run: the family (or an alias of it, or Inter) in the
+   * style CSS font matching picks (see `nearestStyle`). */
   pick(run: Pick<TextRun, 'fontFamily' | 'fontWeight' | 'italic'>): Resolved {
     const key = `${run.fontFamily}|${run.fontWeight}|${run.italic}`
     const cached = this.cache.get(key)
@@ -89,17 +117,9 @@ export class FontPicker {
       note = `font "${family}" is not available in Figma; used ${FALLBACK_FAMILY}`
       family = FALLBACK_FAMILY
     }
-    let best = styles[0]
-    let bestScore = Infinity
-    for (const f of styles) {
-      const { weight, italic } = styleWeight(f.style)
-      const score = Math.abs(weight - run.fontWeight) + (italic === run.italic ? 0 : 1000)
-      if (score < bestScore) {
-        best = f
-        bestScore = score
-      }
-    }
-    if (!note && bestScore > 0) {
+    const best = nearestStyle(styles, run.fontWeight, run.italic)
+    const got = styleWeight(best.style)
+    if (!note && (got.weight !== run.fontWeight || got.italic !== run.italic)) {
       const slant = run.italic ? ' italic' : ''
       note = `"${family}" has no weight ${run.fontWeight}${slant}; used ${best.style}`
     }

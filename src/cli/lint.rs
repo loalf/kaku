@@ -54,7 +54,7 @@ pub(crate) fn lint_report(
     }
     used.sort();
     used.dedup();
-    let (loaded, fresh) = fonts_for(compiled_fonts, &used, &fallbacks, fonts);
+    let (loaded, fresh) = fonts_for(input, compiled_fonts, &used, &fallbacks, fonts);
     if fresh && !input.is_kaku() {
         for w in &loaded.warnings {
             eprintln!("warning: {w}");

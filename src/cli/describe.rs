@@ -37,7 +37,7 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
     }
     used.sort();
     used.dedup();
-    let (fonts, fresh) = fonts_for(opened.fonts, &used, &fallbacks, font_args);
+    let (fonts, fresh) = fonts_for(input, opened.fonts, &used, &fallbacks, font_args);
     if fresh {
         for w in &fonts.warnings {
             eprintln!("warning: {w}");

@@ -35,7 +35,7 @@ pub(crate) fn figma_cmd(
     // Fonts only matter for layers drawn as SVG (imported SVG content).
     let fonts = match opened.fonts {
         Some(f) => f,
-        None => Fonts::load(&[], &[], &font_args.options()),
+        None => Fonts::load(&[], &[], &font_args.options(input)),
     };
     let res = Res {
         archive: Some(&opened.archive),

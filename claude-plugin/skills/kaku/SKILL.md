@@ -24,7 +24,8 @@ Run `kaku --version`. If it is missing, install it (ask first, it changes
 the user's machine): `brew install loalf/tap/kaku` (macOS, Linux) or, with
 Rust, `cargo install --git https://github.com/loalf/kaku`. Fonts are fetched
 from Google Fonts on first use and cached, so the first render needs the
-network.
+network. Brand fonts that aren't on Google Fonts go in a `fonts` folder next
+to the drawing.
 
 ## Read before you draw
 

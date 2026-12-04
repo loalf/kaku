@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { FakeFigma, type FakeNode, type FakeVariable } from './fake-figma'
 import { importDocument, type ImportResult } from '../src/importer'
-import { styleWeight } from '../src/fonts'
+import { nearestStyle, styleWeight } from '../src/fonts'
 import type { KakuDocument } from '../src/format'
 
 const repo = join(__dirname, '..', '..')
@@ -193,6 +193,21 @@ test('style names give weights and slants', () => {
   assert.deepEqual(styleWeight('ExtraLight'), { weight: 200, italic: false })
   assert.deepEqual(styleWeight('Italic'), { weight: 400, italic: true })
   assert.deepEqual(styleWeight('Display Black'), { weight: 900, italic: false })
+})
+
+test('missing weights get the style CSS font matching picks, as kaku draws them', () => {
+  const lato = ['Thin', 'Light', 'Regular', 'Bold', 'Black', 'Italic', 'Bold Italic'].map(
+    (style) => ({ family: 'Lato', style }),
+  )
+  const pick = (weight: number, italic = false) => nearestStyle(lato, weight, italic).style
+  assert.equal(pick(400), 'Regular')
+  assert.equal(pick(600), 'Bold')
+  assert.equal(pick(500), 'Regular')
+  assert.equal(pick(200), 'Thin')
+  assert.equal(pick(800, true), 'Bold Italic')
+  assert.equal(pick(300, true), 'Italic')
+  const gochi = [{ family: 'Gochi Hand', style: 'Regular' }]
+  assert.equal(nearestStyle(gochi, 700, true).style, 'Regular')
 })
 
 const designSystem = kaku('claude-plugin/skills/kaku/examples/design-system.kaku')

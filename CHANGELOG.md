@@ -6,6 +6,20 @@ number.
 
 ## Unreleased
 
+- Fonts are looked up by family. kaku asks Google Fonts once which weights a
+  family has and keeps the answer in its cache. A text in a weight the family
+  lacks is now drawn in the nearest one by the CSS rules, with a warning:
+  semibold Lato used to come out Regular, and is now Bold. The Figma plugin
+  picks the same weight. Files cached under the wrong weight by earlier
+  versions are drawn as what they are, and removed once the family's weights
+  are known.
+- A `fonts` folder next to a drawing (or above it, up to the root of its
+  repository) is searched like `--fonts-dir`, so brand fonts work in the
+  terminal and the VS Code preview without options.
+- A family Google Fonts doesn't have is remembered for a week instead of
+  being asked for on every run, and the fonts a drawing needs are
+  downloaded in parallel.
+
 - Releases include the Figma plugin, built, as `kaku-figma.zip`: unzip it and
   import its `manifest.json` in Figma, with no need to build it from a clone.
 - The Claude Code plugin moved from `plugin/` to `claude-plugin/` in the
