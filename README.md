@@ -403,6 +403,14 @@ port (any free one by default), `--no-open` doesn't open a browser, and
 `--theme` chooses the theme shown first. The font options work as they do
 for rendering. Press Ctrl+C to stop it.
 
+### kaku-viewer (macOS)
+
+[kaku-viewer](viewer/) is a Mac app with the same preview: a window for each
+`.kaku` drawing or `.penpot` file, redrawn whenever it is saved. Open
+drawings from its File menu, by dropping them on it, or from the Finder.
+It isn't signed by Apple yet: see [viewer/README.md](viewer/README.md) for
+how to open it the first time, and how to build it.
+
 ### Claude Code
 
 For [Claude Code](https://claude.com/claude-code), the `kaku` skill in

@@ -1,8 +1,8 @@
 # kaku
 
 A Rust CLI (`src/`) that renders Penpot files and compiles `.kaku` drawings,
-plus a VS Code extension (`vscode/`), a Figma plugin (`figma/`) and a Claude
-Code plugin (`claude-plugin/`). CONTRIBUTING.md has the layout, the checks
+plus a VS Code extension (`vscode/`), a Figma plugin (`figma/`), a Claude
+Code plugin (`claude-plugin/`) and kaku-viewer, a Mac app (`viewer/`). CONTRIBUTING.md has the layout, the checks
 and the release steps.
 
 - Check a change with `just check` (everything CI runs), or `just rust` for

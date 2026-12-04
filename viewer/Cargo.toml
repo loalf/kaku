@@ -1,0 +1,24 @@
+[package]
+name = "kaku-viewer"
+version = "0.1.8"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+description = "See .kaku drawings and .penpot files, redrawn whenever they change"
+repository = "https://github.com/loalf/kaku"
+# Released as an app (see README.md), not as a crate.
+publish = false
+
+[dependencies]
+kaku = { path = ".." }
+tauri = { version = "2.11", features = [] }
+tauri-plugin-dialog = "2.7"
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+# As the CLI's: built once, run many times.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

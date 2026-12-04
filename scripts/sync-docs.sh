@@ -7,7 +7,8 @@
 #   installed;
 # - LICENSE: the VS Code extension is packaged from vscode/, which needs one;
 # - the extension's preview page (vscode/media/): `kaku serve` shows it too,
-#   and the crate is published without vscode/, so src/ has a copy.
+#   and the crate is published without vscode/, so src/ has a copy;
+# - the kaku icon, which kaku-viewer's welcome window shows.
 #
 # The first path of each pair is the one to edit.
 #
@@ -21,6 +22,7 @@ PAIRS=(
   "docs/kaku.md claude-plugin/skills/kaku/references/kaku.md"
   "docs/spec.md claude-plugin/skills/kaku/references/spec.md"
   "LICENSE vscode/LICENSE"
+  "docs/logo/kaku-icon-180.png viewer/welcome/icon.png"
 )
 for f in preview.html preview.css preview.js viewport.js layers.js; do
   PAIRS+=("vscode/media/$f src/serve/web/$f")

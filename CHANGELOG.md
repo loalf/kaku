@@ -10,6 +10,10 @@ number.
   extension's preview, redrawn whenever its file is saved: page, board and
   theme pickers, zoom and pan, layers under the pointer, and lint's findings.
   It works with any editor.
+- kaku-viewer, a Mac app with the same preview (`viewer/`): a window for
+  each drawing, opened from the File menu, by dropping it on the window or
+  from the Finder, and redrawn whenever its file is saved. It is not signed
+  by Apple yet.
 - The Claude Code plugin shows a large or busy drawing in VS Code, the
   desktop app and the phones instead of saying it is too large: its picture
   shrinks until it fits, as large as it can.

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "kaku-viewer",
+  "version": "0.1.8",
+  "identifier": "io.github.loalf.kaku-viewer",
+  "build": {
+    "frontendDist": "welcome"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app"
+    ],
+    "category": "public.app-category.graphics-design",
+    "shortDescription": "See .kaku drawings and .penpot files",
+    "longDescription": "kaku-viewer shows .kaku drawings and .penpot files and redraws them whenever they are saved, whatever they are written in.",
+    "copyright": "MIT License",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "kaku"
+        ],
+        "name": "kaku drawing",
+        "description": "kaku drawing",
+        "role": "Viewer",
+        "mimeType": "text/plain",
+        "rank": "Default",
+        "exportedType": {
+          "identifier": "io.github.loalf.kaku.drawing",
+          "conformsTo": [
+            "public.plain-text"
+          ]
+        }
+      },
+      {
+        "ext": [
+          "penpot"
+        ],
+        "name": "Penpot file",
+        "description": "Penpot file",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
+  }
+}

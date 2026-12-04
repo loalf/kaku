@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # kaku's version, kept the same in every place that states it: the CLI
 # (Cargo.toml), the VS Code extension and the Figma plugin (package.json and
-# their lockfiles) and the Claude Code plugin (plugin.json and the
-# marketplace entry).
+# their lockfiles), the Claude Code plugin (plugin.json and the
+# marketplace entry) and kaku-viewer (viewer/Cargo.toml, its lockfile and
+# tauri.conf.json).
 #
 #   scripts/version.sh              print the version, fail if the places differ
 #   scripts/version.sh check [TAG]  the same, and fail if TAG (v1.2.3) differs
@@ -16,15 +17,21 @@ cd "$(dirname "$0")/.."
 PACKAGES=(vscode/package.json vscode/package-lock.json figma/package.json figma/package-lock.json)
 PLUGIN=claude-plugin/.claude-plugin/plugin.json
 MARKETPLACE=.claude-plugin/marketplace.json
+VIEWER_CONF=viewer/tauri.conf.json
 
 crate_version() {
-  sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1
+  sed -n 's/^version = "\(.*\)"/\1/p' "${1:-Cargo.toml}" | head -n1
+}
+
+# The version a lockfile has for package $2.
+locked_version() {
+  awk -v name="name = \"$2\"" '$0 == name { getline; print $3 }' "$1" | tr -d '"'
 }
 
 # Every place and the version it states, one per line.
 versions() {
   echo "Cargo.toml $(crate_version)"
-  echo "Cargo.lock $(awk '/^name = "kaku"$/ { getline; print $3 }' Cargo.lock | tr -d '"')"
+  echo "Cargo.lock $(locked_version Cargo.lock kaku)"
   for f in "${PACKAGES[@]}"; do
     echo "$f $(jq -r .version "$f")"
   done
@@ -34,6 +41,10 @@ versions() {
   done
   echo "$PLUGIN $(jq -r .version "$PLUGIN")"
   echo "$MARKETPLACE $(jq -r '.plugins[] | select(.name == "kaku") | .version' "$MARKETPLACE")"
+  echo "viewer/Cargo.toml $(crate_version viewer/Cargo.toml)"
+  echo "viewer/Cargo.lock $(locked_version viewer/Cargo.lock kaku-viewer)"
+  echo "viewer/Cargo.lock(kaku) $(locked_version viewer/Cargo.lock kaku)"
+  echo "$VIEWER_CONF $(jq -r .version "$VIEWER_CONF")"
 }
 
 check() {
@@ -58,9 +69,15 @@ set_version() {
     exit 1
   fi
   # Only the package's own version line, the first one in the file.
-  sed -i.bak "1,/^version = \".*\"/ s/^version = \".*\"/version = \"$v\"/" Cargo.toml
-  rm Cargo.toml.bak
+  for f in Cargo.toml viewer/Cargo.toml; do
+    sed -i.bak "1,/^version = \".*\"/ s/^version = \".*\"/version = \"$v\"/" "$f"
+    rm "$f.bak"
+  done
   cargo update --quiet --offline --workspace 2>/dev/null || cargo update --quiet --workspace
+  # The viewer's lockfile has kaku too, as a path dependency.
+  (cd viewer && { cargo update --quiet --offline -p kaku-viewer -p kaku 2>/dev/null ||
+    cargo update --quiet -p kaku-viewer -p kaku; })
+  jq --arg v "$v" '.version = $v' "$VIEWER_CONF" > "$VIEWER_CONF.tmp" && mv "$VIEWER_CONF.tmp" "$VIEWER_CONF"
   for f in "${PACKAGES[@]}"; do
     case "$f" in
       *-lock.json) jq --arg v "$v" '.version = $v | .packages[""].version = $v' "$f" > "$f.tmp" ;;

@@ -1,0 +1,13 @@
+# kaku-viewer's app icon: the kaku icon (docs/logo/kaku-icon.kaku) on the
+# macOS icon grid, where the tile is 824 of 1024 px and a margin goes round.
+#
+# Regenerate the icons from viewer/ (-b none keeps the margin transparent;
+# the scale is 1024 / 298):
+#   kaku icons/kaku-viewer.kaku -b none -s 3.43624 -e icons/source.png
+#   cargo tauri icon icons/source.png
+palette paper=#FBF7EF seal=#C8322A night=#17171C
+
+board "kaku-viewer icon" 298x298
+  board Tile 29,29 240x240 night r=54
+    path Prompt "M34,73 L88,118 L34,163" stroke=paper/24 cap=butt
+    path Cursor "M114,148 C146,144 178,144 198,146 C204,146 208,141 210,134 C213,152 206,168 194,169 C168,168 142,168 116,172 C102,174 101,149 114,148 Z" seal

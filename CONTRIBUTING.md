@@ -1,7 +1,8 @@
 # Contributing to kaku
 
-kaku is one repository with four parts: the `kaku` command line (Rust), a
-VS Code extension, a Figma plugin and a Claude Code plugin. At their centre
+kaku is one repository with five parts: the `kaku` command line (Rust), a
+VS Code extension, a Figma plugin, a Claude Code plugin and kaku-viewer, a
+Mac app. At their centre
 is the `.kaku` format, defined in `docs/spec.md`; Penpot and Figma are
 places a drawing can be exported to. This page covers
 how they fit together, how to check a change and how to release.
@@ -22,6 +23,7 @@ how they fit together, how to check a change and how to release.
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
 | `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |
+| `viewer/` | kaku-viewer, the Mac app (Tauri, over the library and `src/serve/`); its own crate, with its own lockfile |
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
@@ -52,6 +54,10 @@ KAKU_PATH=../target/debug/kaku npm run test:integration
 cd figma && npm ci && npm run typecheck
 KAKU=../target/debug/kaku npm test
 ```
+
+kaku-viewer isn't in `just check` or CI yet: `just viewer` checks it and
+builds it (on a Mac), and `just viewer-app` builds the app with the Tauri
+CLI (see `viewer/README.md`).
 
 The Claude Code plugin's hooks module is checked with the `claude` command,
 which CI doesn't have: run `just claude-plugin` (`claude plugin validate` and

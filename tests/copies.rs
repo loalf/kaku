@@ -3,7 +3,8 @@
 //! format docs, so it works wherever it is installed, and the VS Code
 //! extension is packaged from vscode/ with its own LICENSE. `kaku serve`
 //! shows the extension's preview page, from a copy in src/ (the crate is
-//! published without vscode/).
+//! published without vscode/), and kaku-viewer's welcome window shows the
+//! kaku icon.
 //! `scripts/sync-docs.sh` copies them; this test checks that it was run.
 //! The README shows the drawings in docs/examples/ beside their images, so
 //! it also checks that the README's copies of them are current.
@@ -23,6 +24,7 @@ const COPIES: &[(&str, &str)] = &[
     ("vscode/media/preview.js", "src/serve/web/preview.js"),
     ("vscode/media/viewport.js", "src/serve/web/viewport.js"),
     ("vscode/media/layers.js", "src/serve/web/layers.js"),
+    ("docs/logo/kaku-icon-180.png", "viewer/welcome/icon.png"),
 ];
 
 #[test]

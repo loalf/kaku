@@ -30,6 +30,20 @@ claude-plugin:
     claude plugin validate claude-plugin
     claude plugin test claude-plugin
 
+# kaku-viewer: formatting, lints and a debug build (not in `check`; needs macOS).
+viewer:
+    cd viewer && cargo fmt --check
+    cd viewer && cargo clippy --locked --all-targets -- -D warnings
+    cd viewer && cargo build --locked
+
+# kaku-viewer.app, in viewer/target/release/bundle/macos/ (needs the Tauri CLI).
+viewer-app:
+    cd viewer && cargo tauri build
+
+# Run kaku-viewer from source, on the drawings given.
+viewer-run *FILES:
+    cargo run --manifest-path viewer/Cargo.toml -- {{FILES}}
+
 # Build kaku (debug), for the extension's and the plugin's tests.
 build:
     cargo build --locked
