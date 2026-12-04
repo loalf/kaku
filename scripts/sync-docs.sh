@@ -23,7 +23,7 @@ PAIRS=(
   "LICENSE vscode/LICENSE"
 )
 for f in preview.html preview.css preview.js viewport.js layers.js; do
-  PAIRS+=("vscode/media/$f src/cli/serve/web/$f")
+  PAIRS+=("vscode/media/$f src/serve/web/$f")
 done
 
 check=false

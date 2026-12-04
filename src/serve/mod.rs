@@ -1,5 +1,6 @@
-//! `kaku serve`: a drawing's preview in the browser, redrawn whenever its
-//! file changes, for whatever editor it is written in.
+//! A drawing's preview, served on 127.0.0.1 and redrawn whenever its file
+//! changes: what `kaku serve` shows in the browser and kaku-viewer in its
+//! windows.
 //!
 //! The page is the VS Code extension's preview: `web/` has copies of its
 //! files (`scripts/sync-docs.sh` keeps them), and `web/host.js` stands in
@@ -11,19 +12,17 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use base64::Engine;
 
-use ::kaku::diag::{self, Diag, Level};
-use ::kaku::lint::{self, Linted};
-use ::kaku::open::{self, Input};
-use ::kaku::picture;
-
-use super::args::FontArgs;
-use super::input::is_dash;
+use crate::diag::{self, Diag, Level};
+use crate::lint::{self, Linted};
+use crate::open::{self, Input};
+use crate::picture;
 use http::{Request, Response};
 
 /// Image pixels per canvas unit, and the longest side in pixels: the
@@ -49,8 +48,24 @@ const JS: &str = "text/javascript; charset=utf-8";
 const CSS: &str = "text/css; charset=utf-8";
 const BODY: &str = include_str!("web/preview.html");
 
-struct Server {
+/// What a server does with a warning that doesn't stop a render, such as
+/// a font that could not be found. Each is given once.
+pub type Warn = Box<dyn Fn(&str) + Send + Sync>;
+
+/// A drawing's preview, listening on 127.0.0.1 but not yet answering.
+pub struct Server {
+    shared: Arc<Shared>,
+    listener: TcpListener,
+}
+
+/// A server answering in the background; dropping it stops it.
+pub struct Handle {
+    shared: Arc<Shared>,
+}
+
+struct Shared {
     path: PathBuf,
+    port: u16,
     /// How to open the file; the page picks the theme.
     opts: open::Options,
     /// The `Host` values the page is asked for under: others are refused,
@@ -59,72 +74,82 @@ struct Server {
     /// Counts the file's changes.
     version: Mutex<u64>,
     changed: Condvar,
-    /// Warnings already printed, so that redrawing doesn't repeat them.
+    /// Warnings already given, so that redrawing doesn't repeat them.
     warned: Mutex<HashSet<String>>,
+    warn: Warn,
+    stopped: AtomicBool,
 }
 
-/// Serve `path` on 127.0.0.1 until interrupted, and open it in the browser
-/// unless `no_open`.
-pub(crate) fn serve_cmd(path: &Path, port: u16, no_open: bool, fonts: &FontArgs) -> Result<()> {
-    if is_dash(path) {
-        bail!("serve redraws a file when it changes: give its path, not `-`");
-    }
-    if !path.is_file() {
-        bail!("cannot read {}: no such file", path.display());
-    }
-    fonts.check()?;
-    let listener = TcpListener::bind(("127.0.0.1", port))
-        .with_context(|| format!("cannot listen on 127.0.0.1:{port}"))?;
-    let port = listener.local_addr()?.port();
-    let server = Arc::new(Server {
-        path: path.to_path_buf(),
-        opts: fonts.open_options(),
-        hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
-        version: Mutex::new(0),
-        changed: Condvar::new(),
-        warned: Mutex::new(HashSet::new()),
-    });
-    {
-        let server = Arc::clone(&server);
-        std::thread::spawn(move || server.watch());
+impl Server {
+    /// Listen on 127.0.0.1:`port` (any free port when 0) for the preview
+    /// of `path`, opened with `opts`; `opts.themes` is the theme shown
+    /// first. Warnings go to `warn`.
+    pub fn bind(path: &Path, opts: open::Options, port: u16, warn: Warn) -> Result<Server> {
+        let listener = TcpListener::bind(("127.0.0.1", port))
+            .with_context(|| format!("cannot listen on 127.0.0.1:{port}"))?;
+        let port = listener.local_addr()?.port();
+        let shared = Arc::new(Shared {
+            path: path.to_path_buf(),
+            port,
+            opts,
+            hosts: [format!("127.0.0.1:{port}"), format!("localhost:{port}")],
+            version: Mutex::new(0),
+            changed: Condvar::new(),
+            warned: Mutex::new(HashSet::new()),
+            warn,
+            stopped: AtomicBool::new(false),
+        });
+        Ok(Server { shared, listener })
     }
 
-    let url = format!("http://127.0.0.1:{port}/");
-    println!("Showing {} at {url}", path.display());
-    println!("It redraws when the file changes. Press Ctrl+C to stop.");
-    std::io::stdout().flush().ok();
-    if !no_open && let Err(e) = open_browser(&url) {
-        eprintln!("warning: cannot open a browser ({e}); open {url} yourself");
+    /// The page's address.
+    pub fn url(&self) -> String {
+        self.shared.url()
     }
 
-    for stream in listener.incoming().flatten() {
-        let server = Arc::clone(&server);
-        std::thread::spawn(move || server.handle(stream));
+    /// Answer until the process ends (or the [`Handle`] of [`Self::spawn`]
+    /// is dropped), watching the file.
+    pub fn run(self) {
+        let watcher = Arc::clone(&self.shared);
+        std::thread::spawn(move || watcher.watch());
+        for stream in self.listener.incoming() {
+            if self.shared.stopped.load(Ordering::SeqCst) {
+                break;
+            }
+            if let Ok(stream) = stream {
+                let shared = Arc::clone(&self.shared);
+                std::thread::spawn(move || shared.handle(stream));
+            }
+        }
     }
-    Ok(())
+
+    /// Answer in the background.
+    pub fn spawn(self) -> Handle {
+        let shared = Arc::clone(&self.shared);
+        std::thread::spawn(move || self.run());
+        Handle { shared }
+    }
 }
 
-/// Open `url` in the default browser.
-fn open_browser(url: &str) -> std::io::Result<()> {
-    use std::process::{Command, Stdio};
-    let mut cmd = if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else if cfg!(windows) {
-        let mut c = Command::new("cmd");
-        c.args(["/C", "start", ""]);
-        c
-    } else {
-        Command::new("xdg-open")
-    };
-    let mut child = cmd
-        .arg(url)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    // Reap it whenever it ends: some openers wait for the browser.
-    std::thread::spawn(move || child.wait());
-    Ok(())
+impl Handle {
+    /// The page's address.
+    pub fn url(&self) -> String {
+        self.shared.url()
+    }
+
+    /// The drawing served.
+    pub fn path(&self) -> &Path {
+        &self.shared.path
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        self.shared.stopped.store(true, Ordering::SeqCst);
+        self.shared.changed.notify_all();
+        // Wake the listener, waiting for a connection, to see it is stopped.
+        TcpStream::connect(("127.0.0.1", self.shared.port)).ok();
+    }
 }
 
 /// The file's modification time and size, which change when it is saved.
@@ -133,12 +158,16 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
     Some((meta.modified().ok()?, meta.len()))
 }
 
-impl Server {
+impl Shared {
+    fn url(&self) -> String {
+        format!("http://127.0.0.1:{}/", self.port)
+    }
+
     /// Look at the file every [`POLL`], and wake the event streams when
     /// it has changed.
     fn watch(&self) {
         let mut last = stamp(&self.path);
-        loop {
+        while !self.stopped.load(Ordering::SeqCst) {
             std::thread::sleep(POLL);
             let now = stamp(&self.path);
             if now != last {
@@ -170,7 +199,7 @@ impl Server {
 
     fn respond(&self, req: &Request) -> Response {
         if !self.allowed(req) {
-            return Response::error(403, "kaku serve answers on 127.0.0.1 only");
+            return Response::error(403, "the preview answers on 127.0.0.1 only");
         }
         if req.method != "GET" {
             return Response::error(405, "only GET");
@@ -242,10 +271,10 @@ impl Server {
         }
     }
 
-    /// Print a warning the first time it comes up.
+    /// Give a warning the first time it comes up.
     fn warn(&self, w: &str) {
         if self.warned.lock().unwrap().insert(w.to_string()) {
-            eprintln!("warning: {w}");
+            (self.warn)(w);
         }
     }
 
@@ -365,8 +394,13 @@ impl Server {
             let version = self.version.lock().unwrap();
             let (version, _) = self
                 .changed
-                .wait_timeout_while(version, KEEP_ALIVE, |v| *v == seen)
+                .wait_timeout_while(version, KEEP_ALIVE, |v| {
+                    *v == seen && !self.stopped.load(Ordering::SeqCst)
+                })
                 .unwrap();
+            if self.stopped.load(Ordering::SeqCst) {
+                return;
+            }
             let message: &[u8] = if *version == seen {
                 b": keep-alive\n\n"
             } else {
@@ -395,6 +429,47 @@ fn escape_html(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GET `path` from the server at `url` with `host`, as raw text.
+    fn get(url: &str, path: &str, host: &str) -> String {
+        use std::io::Read;
+        let addr = url.trim_start_matches("http://").trim_end_matches('/');
+        let mut stream = TcpStream::connect(addr).unwrap();
+        write!(stream, "GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn serves_the_page_and_the_drawing_until_dropped() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(&path, "board Card 200x100 #FFFFFF\n").unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+
+        let page = get(&url, "/", &host);
+        assert!(page.starts_with("HTTP/1.1 200 OK"), "{page}");
+        assert!(page.contains("<title>card.kaku · kaku</title>"));
+        let lists = get(&url, "/api/lists", &host);
+        assert!(lists.contains(r#""name":"Card""#), "{lists}");
+        assert!(get(&url, "/media/host.js", &host).starts_with("HTTP/1.1 200 OK"));
+        assert!(get(&url, "/media/../Cargo.toml", &host).starts_with("HTTP/1.1 404"));
+        // Another name for 127.0.0.1, as a web site rebinding its own gets.
+        assert!(get(&url, "/", "evil.example").starts_with("HTTP/1.1 403"));
+
+        drop(handle);
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(TcpStream::connect(host.as_str()).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn the_page_escapes_what_it_shows() {

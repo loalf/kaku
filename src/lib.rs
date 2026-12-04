@@ -15,6 +15,8 @@
 //!   file opened, with the fonts its text needs.
 //! - [`picture`]: a page or board of it as an image, with the map of its
 //!   layers, and the pages and boards there are to pick from.
+//! - [`serve`]: a drawing's preview on 127.0.0.1, redrawn when its file
+//!   changes, for `kaku serve` and kaku-viewer.
 //! - [`render`] and [`export`]: shapes to SVG, then to PNG, JPEG, WebP or PDF,
 //!   with [`fonts`] for finding and measuring fonts.
 //! - [`lint`], [`describe`] and [`view`]: checking a drawing, describing it
@@ -37,5 +39,6 @@ pub mod open;
 pub mod penpot;
 pub mod picture;
 pub mod render;
+pub mod serve;
 pub mod view;
 pub mod xml;

@@ -18,7 +18,7 @@ how they fit together, how to check a change and how to release.
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
 | `src/penpot/` | Penpot's file format, used only by `kaku build` and for `.penpot` input: writing drawings as `.penpot` archives, and reading them |
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
-| `src/main.rs`, `src/cli/` | The command line: one module per command, over the library: arguments, standard input and output, and printing. `src/cli/serve/` is `kaku serve`, with the preview page in `web/` |
+| `src/main.rs`, `src/cli/` | The command line: one module per command, over the library: arguments, standard input and output, and printing. `src/cli/serve.rs` is `kaku serve`, over `src/serve/` (the server, with the preview page in `web/`) |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
 | `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |
@@ -88,7 +88,7 @@ ships its own copy of both in `claude-plugin/skills/kaku/references/`, so it
 works wherever it is installed. Edit the files in `docs/`, then copy them
 over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
 copy of `LICENSE` in the same way. `kaku serve` shows the extension's preview
-page, so `src/cli/serve/web/` has copies of its files from `vscode/media/`
+page, so `src/serve/web/` has copies of its files from `vscode/media/`
 (the crate is published without `vscode/`): edit them in `vscode/media/`.
 `cargo test` fails when a copy is out of date.
 

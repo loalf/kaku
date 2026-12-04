@@ -18,14 +18,11 @@ const COPIES: &[(&str, &str)] = &[
         "claude-plugin/skills/kaku/references/spec.md",
     ),
     ("LICENSE", "vscode/LICENSE"),
-    (
-        "vscode/media/preview.html",
-        "src/cli/serve/web/preview.html",
-    ),
-    ("vscode/media/preview.css", "src/cli/serve/web/preview.css"),
-    ("vscode/media/preview.js", "src/cli/serve/web/preview.js"),
-    ("vscode/media/viewport.js", "src/cli/serve/web/viewport.js"),
-    ("vscode/media/layers.js", "src/cli/serve/web/layers.js"),
+    ("vscode/media/preview.html", "src/serve/web/preview.html"),
+    ("vscode/media/preview.css", "src/serve/web/preview.css"),
+    ("vscode/media/preview.js", "src/serve/web/preview.js"),
+    ("vscode/media/viewport.js", "src/serve/web/viewport.js"),
+    ("vscode/media/layers.js", "src/serve/web/layers.js"),
 ];
 
 #[test]
