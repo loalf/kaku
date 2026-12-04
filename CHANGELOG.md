@@ -11,6 +11,11 @@ number.
   examples use `.kaku` drawings; `.penpot` files work as before.
 - `--outline-text` draws the text of an SVG export as outlines, so the SVG
   looks the same in a viewer that lacks its fonts.
+- The Claude Code plugin shows drawings as pictures in the chat, on the
+  terminal, in VS Code, the desktop app and the phones: a `kaku_draw` tool
+  Claude draws with instead of ASCII art, the picture under a `kaku` command
+  that renders, proposals drawn above a question that offers `.kaku` files,
+  a `/kaku-pane` that follows the drawing being worked on, and `/kaku-show`.
 
 ## 0.1.6 — 2026-12-04
 

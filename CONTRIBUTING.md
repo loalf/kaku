@@ -22,7 +22,7 @@ how they fit together, how to check a change and how to release.
 | `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |
 | `figma/` | The Figma plugin (TypeScript) |
-| `claude-plugin/` | The Claude Code plugin with the `kaku` skill; `.claude-plugin/marketplace.json` lists it |
+| `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
 | `.github/workflows/` | `ci.yml` (every push and pull request) and `release.yml` (version tags) |
 
@@ -51,6 +51,13 @@ KAKU_PATH=../target/debug/kaku npm run test:integration
 cd figma && npm ci && npm run typecheck
 KAKU=../target/debug/kaku npm test
 ```
+
+The Claude Code plugin's hooks module is checked with the `claude` command,
+which CI doesn't have: run `just claude-plugin` (`claude plugin validate` and
+`claude plugin test claude-plugin`) after changing it. Its types come from
+Claude Code itself, which writes them to `claude-plugin/.claude-plugin/types/`
+once it has loaded the plugin (`claude --plugin-dir claude-plugin`); then
+`npx tsc -p claude-plugin` type-checks it.
 
 ### Snapshot tests
 

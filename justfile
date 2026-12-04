@@ -25,6 +25,11 @@ figma: build
     cd figma && KAKU="$PWD/../target/debug/kaku" npm test
     cd figma && npm run build
 
+# The Claude Code plugin's hooks module, with the claude command (not in CI).
+claude-plugin:
+    claude plugin validate claude-plugin
+    claude plugin test claude-plugin
+
 # Build kaku (debug), for the extension's and the plugin's tests.
 build:
     cargo build --locked

@@ -401,6 +401,30 @@ renders. Install it from this repository:
 or copy `claude-plugin/skills/kaku` into `~/.claude/skills/`. The skill
 carries its own copy of the format docs.
 
+The plugin also shows drawings as pictures in the chat, in the terminal
+(kitty, Ghostty, iTerm2), VS Code, the desktop app and the mobile apps:
+
+- **`kaku_draw`**: a tool Claude uses instead of ASCII art for diagrams,
+  sketches, wireframes and pixel art. It lints and renders the drawing,
+  shows it under the call, and hands Claude the image to check.
+- **Renders**: a `kaku d.kaku -e d.png` or `kaku check d.kaku` command shows
+  its drawing under the command.
+- **Proposals**: when Claude asks you to choose between options whose
+  descriptions name `.kaku` files (`header-a.kaku`, `header.kaku#Compact`),
+  one is drawn large above the choices and the others as tabs under it.
+- **`/kaku-pane`** opens a pane with the drawing written, edited or rendered
+  last, redrawn when its file changes; **`/kaku-show <file.kaku> [board]`**
+  shows a drawing in the chat.
+
+A picture that fitting shrinks offers **100%**, which shows it at its own
+size, and **Open ↗** opens it large in a VS Code tab or the system's image
+viewer (not on a phone or over SSH). In VS Code, after clicking one of a
+picture's buttons, click the question before Esc cancels it. The terminal
+gives a question only 12 rows, so it shows thumbnails there and `/kaku-pane`
+shows them large. Set the plugin's `kakuPath` option to render with another
+`kaku`. With kaku 0.1.7 or later, VS Code, the desktop app and the phones get
+vector pictures with outlined text.
+
 ## Fonts
 
 Drawings and `.penpot` files name fonts by family but don't include the

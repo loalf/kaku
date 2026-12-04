@@ -15,5 +15,14 @@
     "ui",
     "branding",
     "icons"
-  ]
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "kakuPath": {
+      "type": "string",
+      "title": "kaku command",
+      "description": "The kaku executable to render with: a name on the PATH or an absolute path.",
+      "default": "kaku"
+    }
+  }
 }
