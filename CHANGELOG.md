@@ -6,6 +6,12 @@ number.
 
 ## Unreleased
 
+- The Claude Code plugin's pane has pickers for the page or board shown and
+  the theme, as the VS Code preview does, on every surface. The choice stays
+  while the drawing is edited and starts again on another drawing.
+- `/kaku-show` opens the pane on the drawing, takes `--theme NAME`, and finds
+  a file picked with `@` (`/kaku-show @art/logo.kaku`).
+
 ## 0.1.7 — 2026-12-04
 
 - The documentation and `kaku --help` present `.kaku` as the format at the

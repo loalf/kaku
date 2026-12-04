@@ -1,6 +1,18 @@
 import { expect, test } from 'claude-code/testing'
 
-import { kakuRenders, pngSize, proposals, svgSize, words } from '../hooks/register'
+import {
+  activeTheme,
+  chosenArgs,
+  drawingKey,
+  kakuRenders,
+  parseList,
+  parseThemes,
+  pngSize,
+  proposals,
+  showArgs,
+  svgSize,
+  words,
+} from '../hooks/register'
 
 // A 1x1 PNG.
 const PNG =
@@ -8,6 +20,16 @@ const PNG =
 // A wide drawing, as a header is: fitting it shrinks it.
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="72" viewBox="0 0 1440 72"><path d="M0 0h10v10z"/></svg>'
 const SOURCE = 'board Pixel 20x20 white\n  rect A 2,2 4x4 #e33\n'
+// A drawing with two pages and two themes, and what `kaku --list` prints for it.
+const THEMED = 'theme Mode/Light sets=Core,Light\ntheme Mode/Dark sets=Core,Dark active\nboard Pixel 20x20\n'
+const LIST = [
+  'page  p1  Foundations',
+  '  board  b1  Colours  (400x300)',
+  'page  p2  Components',
+  '  board  b2  Button  (120x40)',
+  '  board  b3  Card  (300x200)',
+  '',
+].join('\n')
 
 // The engine beneath: kaku, the files, and a Bash call that succeeds.
 // deno-lint-ignore no-explicit-any
@@ -17,6 +39,7 @@ const engine = (
   failing = false,
   call?: (hook$: any) => unknown,
   refuses: (argv: string[]) => boolean = () => false,
+  source = SOURCE,
 ) => {
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('command.register', (_: unknown, e: { name: string }) => ({ value: { command: e.name } }))
@@ -30,12 +53,13 @@ const engine = (
       return { value: { ...ok, exitCode: 1, stderr: '/work/drawing.kaku:1: error: unknown keyword' } }
     }
     if (e.argv.includes('--help')) return { value: { ...ok, stdout: '  --outline-text  ...' } }
+    if (e.argv.includes('--list')) return { value: { ...ok, stdout: LIST } }
     if (e.argv[0] === 'mktemp') return { value: { ...ok, stdout: '/tmp/kc\n' } }
     if (e.argv.includes('svg')) return { value: { ...ok, stdout: SVG } }
     return { value: ok }
   })
   on('fs.read', (_: unknown, e: { as?: string }) => ({
-    value: e.as === 'bytes' ? { base64: PNG } : SOURCE,
+    value: e.as === 'bytes' ? { base64: PNG } : source,
   }))
   on('fs.remove', () => ({ value: undefined }))
   on('fs.exists', () => ({ value: true }))
@@ -43,6 +67,47 @@ const engine = (
   on('tool.call', call ?? (() => ({ result: { stdout: '', stderr: '', interrupted: false } })))
   on('clock.every', () => ({ value: null }))
 }
+
+test('takes the @ off a file picked for /kaku-show', () => {
+  expect(showArgs('art/logo.kaku')).toEqual({ file: 'art/logo.kaku', board: undefined })
+  expect(showArgs('@art/logo.kaku Main')).toEqual({ file: 'art/logo.kaku', board: 'Main' })
+  expect(showArgs(`@"my art/logo.kaku" 'Big Board'`)).toEqual({ file: 'my art/logo.kaku', board: 'Big Board' })
+  expect(showArgs('')).toEqual({ file: undefined, board: undefined, theme: undefined })
+  expect(showArgs('@a.kaku Button --theme Mode/Dark')).toEqual({ file: 'a.kaku', board: 'Button', theme: 'Mode/Dark' })
+  expect(showArgs('a.kaku --theme=Dark')).toEqual({ file: 'a.kaku', board: undefined, theme: 'Dark' })
+})
+
+test('reads the pages, boards and themes the pickers offer', () => {
+  expect(parseList(LIST)).toEqual([
+    { kind: 'page', id: 'p1', name: 'Foundations' },
+    { kind: 'board', id: 'b1', name: 'Colours', page: 'Foundations' },
+    { kind: 'page', id: 'p2', name: 'Components' },
+    { kind: 'board', id: 'b2', name: 'Button', page: 'Components' },
+    { kind: 'board', id: 'b3', name: 'Card', page: 'Components' },
+  ])
+  expect(parseThemes(THEMED)).toEqual(['Mode/Light', 'Mode/Dark'])
+  expect(activeTheme(THEMED)).toBe('Mode/Dark')
+  expect(activeTheme('theme "Big One" sets=A\n')).toBe('Big One')
+  expect(activeTheme(SOURCE)).toBe(undefined)
+})
+
+test('a choice replaces the drawing\'s own board and theme, unless the drawing lost it', () => {
+  const targets = parseList(LIST)
+  const themes = ['Mode/Light', 'Mode/Dark']
+  const own = ['-n', 'Button', '--theme', 'Mode/Light', '-b', 'none']
+  expect(chosenArgs(own, {}, targets, themes)).toEqual(own)
+  expect(chosenArgs(own, { target: 'b3', theme: 'Mode/Dark' }, targets, themes)).toEqual([
+    '-b', 'none', '-n', 'b3', '--theme', 'Mode/Dark',
+  ])
+  // The first page and the active theme: no -n, no --theme.
+  expect(chosenArgs(own, { target: '', theme: '' }, targets, themes)).toEqual(['-b', 'none'])
+  // A board removed, a theme renamed.
+  expect(chosenArgs([], { target: 'gone', theme: 'Old' }, targets, themes)).toEqual([])
+  // What the drawing's own args named stays choosable, though the list lacks it.
+  expect(chosenArgs(['-n', 'Card/Body'], { target: 'Card/Body' }, targets, themes)).toEqual(['-n', 'Card/Body'])
+  expect(drawingKey({ file: '/work/a.kaku', args: [] })).toBe('/work/a.kaku')
+  expect(drawingKey({ source: 'a', args: [] })).not.toBe(drawingKey({ source: 'b', args: [] }))
+})
 
 test('finds the drawings a shell command renders', () => {
   expect(words(`kaku "my drawing.kaku" -n 'Big Board'`)).toEqual(['kaku', 'my drawing.kaku', '-n', 'Big Board'])
@@ -260,5 +325,123 @@ test('a card offers 100% for a wide drawing', async ($, on) => {
   expect(await ui.find({ type: 'Button', text: /Open/ })).toBeUndefined()
   await ui.press({ key: 'zoom-full' })
   expect((await ui.find({ type: 'Svg' }))?.props.width).toBe(1440)
+  await ui.unmount()
+})
+
+test('/kaku-show opens the pane on the drawing', async ($, on) => {
+  engine(on)
+  const opened: string[] = []
+  on('ui.open', (_: unknown, e: { id: string }) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  const { text } = await $.command.run({
+    command: 'kaku-show',
+    args: '@pixel.kaku Main',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: true, columns: 120 },
+  })
+  expect(text).toBe('pixel.kaku — Main')
+  expect(opened).toEqual(['kaku'])
+  const ui = await $.ui.mount({
+    plugin: 'kaku',
+    component: 'Pane',
+    requestId: 'kaku',
+    surface: 'vscode',
+    props: {
+      title: 'kaku',
+      isFocused: false,
+      bodyColumns: 60,
+      placement: 'dock' as const,
+      scroll: { offset: 0, bodyRows: 28 },
+      view: {},
+    },
+    viewport: { columns: 64, rows: 30 },
+  })
+  expect(await ui.find({ text: '/work/pixel.kaku' })).toBeTruthy()
+  await ui.unmount()
+})
+
+const PANE_AT = {
+  plugin: 'kaku',
+  component: 'Pane',
+  requestId: 'kaku',
+  surface: 'terminal',
+  props: {
+    title: 'kaku',
+    isFocused: true,
+    bodyColumns: 60,
+    placement: 'dock' as const,
+    scroll: { offset: 0, bodyRows: 28 },
+    view: {},
+  },
+  viewport: { columns: 64, rows: 30 },
+} as const
+
+const SHOW = { command: 'kaku-show', origin: { kind: 'composer' as const }, presentation: { isFullscreen: true, columns: 120 } }
+
+test('the pane picks a board and a theme, and keeps them while the drawing changes', async ($, on) => {
+  const runs: string[][] = []
+  engine(on, runs, false, undefined, () => false, THEMED)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  await $.command.run({ ...SHOW, args: '@ds.kaku Button' })
+  const rendered = (args: string[]) =>
+    runs.some(r => r[1] === '/work/ds.kaku' && r.includes('-e') && args.every(a => r.includes(a)))
+
+  const ui = await $.ui.mount(PANE_AT)
+  // Starts on the board asked for, by its id, in the drawing's active theme.
+  expect((await ui.find({ key: 'target' }))?.props.value).toBe('b2')
+  const theme = await ui.find({ key: 'theme' })
+  expect(theme?.props.value).toBe('')
+  expect(theme?.props.options).toEqual([
+    { value: '', label: 'Active (Mode/Dark)' },
+    { value: 'Mode/Light', label: 'Mode/Light' },
+    { value: 'Mode/Dark', label: 'Mode/Dark' },
+  ])
+  expect((await ui.find({ key: 'target' }))?.props.options).toContainEqual({ value: 'b3', label: 'Components / Card' })
+
+  await ui.select({ key: 'theme', value: 'Mode/Light' })
+  await ui.select({ key: 'target', value: 'b3' })
+  await ui.redraw()
+  expect((await ui.find({ key: 'target' }))?.props.value).toBe('b3')
+  expect((await ui.find({ key: 'theme' }))?.props.value).toBe('Mode/Light')
+  expect(rendered(['-n', 'b3', '--theme', 'Mode/Light'])).toBe(true)
+
+  // Claude edits the file: the pane keeps the choice.
+  await $.tool.call({ tool: 'Edit', file_path: '/work/ds.kaku', old_string: 'a', new_string: 'b', tool_use_id: 'e1' })
+  await ui.redraw()
+  expect((await ui.find({ key: 'target' }))?.props.value).toBe('b3')
+
+  // Another drawing: its own defaults.
+  await $.tool.call({ tool: 'Write', file_path: '/work/other.kaku', content: THEMED, tool_use_id: 'w1' })
+  await ui.redraw()
+  expect((await ui.find({ key: 'target' }))?.props.value).toBe('')
+  expect((await ui.find({ key: 'theme' }))?.props.value).toBe('')
+  await ui.unmount()
+})
+
+test('/kaku-show starts the pane on the theme asked for', async ($, on) => {
+  const runs: string[][] = []
+  engine(on, runs, false, undefined, () => false, THEMED)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  const { text } = await $.command.run({ ...SHOW, args: 'ds.kaku --theme Mode/Light' })
+  expect(text).toBe('ds.kaku — Mode/Light')
+  const ui = await $.ui.mount(PANE_AT)
+  expect((await ui.find({ key: 'theme' }))?.props.value).toBe('Mode/Light')
+  expect((await ui.find({ key: 'target' }))?.props.value).toBe('')
+  await ui.unmount()
+})
+
+test('a drawing with no themes gets no theme picker', async ($, on) => {
+  engine(on)
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await $.session.start({ cwd: '/work', surface: 'terminal', isInteractive: true })
+  await $.command.run({ ...SHOW, args: 'pixel.kaku' })
+  const ui = await $.ui.mount(PANE_AT)
+  expect(await ui.find({ key: 'theme' })).toBe(undefined)
+  expect(await ui.find({ key: 'target' })).toBeTruthy()
   await ui.unmount()
 })

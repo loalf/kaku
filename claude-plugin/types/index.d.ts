@@ -27,6 +27,8 @@ declare module 'claude-code' {
       zoom: Record<string, string>
       /** The proposals of the question open now, which the pane shows large. */
       asking: Shaped<{ labels: string[]; shots: Shot[] } | null>
+      /** What the pane's pickers chose for the drawing it shows, by drawingKey. */
+      picked: Shaped<{ key: string; target?: string; theme?: string } | null>
     }
   }
 }

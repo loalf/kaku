@@ -23,6 +23,7 @@ const tick = atom({ plugin: 'kaku', key: 'tick' } as const, 0)
 const focus = atom({ plugin: 'kaku', key: 'focus' } as const, {})
 const zoom = atom({ plugin: 'kaku', key: 'zoom' } as const, {})
 const asking = atom({ plugin: 'kaku', key: 'asking' } as const, null, { shape: 'asking-1' })
+const picked = atom({ plugin: 'kaku', key: 'picked' } as const, null, { shape: 'picked-1' })
 
 type $ = EngineInterface
 
@@ -129,6 +130,29 @@ export function under(dir: string, path: string): string {
 const base = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /**
+ * The file and board `/kaku-show` was given. A file picked with `@` comes
+ * as `@path` (or `@"path with spaces"`): the `@` is not part of the path.
+ */
+export function showArgs(text: string): { file?: string; board?: string; theme?: string } {
+  const [file, ...rest] = words(text)
+  let board: string | undefined
+  let theme: string | undefined
+  for (let i = 0; i < rest.length; i++) {
+    const w = rest[i] as string
+    if (w === '--theme') theme = rest[++i]
+    else if (w.startsWith('--theme=')) theme = w.slice('--theme='.length)
+    else board ??= w
+  }
+  return { file: file?.startsWith('@') ? file.slice(1) : file, board, theme }
+}
+
+/** The render options `/kaku-show` was given. */
+const showOptions = ({ board, theme }: { board?: string; theme?: string }) => [
+  ...(board ? ['-n', board] : []),
+  ...(theme ? ['--theme', theme] : []),
+]
+
+/**
  * The .kaku files an AskUserQuestion offers, one per option that names one
  * in its description or preview (`header-a.kaku`, `header.kaku#Compact` for
  * a board of it).
@@ -148,6 +172,112 @@ export function proposals(questions: unknown[]): { label: string; file: string; 
     }
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// Pages, boards and themes: what the pane's pickers offer. The same reading
+// of kaku's answers as the VS Code extension's (vscode/src/cli.ts).
+
+export type Target = { kind: 'page' | 'board'; id: string; name: string; page?: string }
+
+/** The pages and boards `kaku F.kaku --list` prints, in order. */
+export function parseList(stdout: string): Target[] {
+  const out: Target[] = []
+  let page: string | undefined
+  for (const line of stdout.split(/\r?\n/)) {
+    let m = /^page\s+(\S+)\s+(.*)$/.exec(line)
+    if (m) {
+      page = m[2]
+      out.push({ kind: 'page', id: m[1] as string, name: m[2] as string })
+      continue
+    }
+    m = /^\s+board\s+(\S+)\s+(.*?)\s+\(\d+x\d+\)$/.exec(line)
+    if (m) out.push({ kind: 'board', id: m[1] as string, name: m[2] as string, page })
+  }
+  return out
+}
+
+const THEME_LINE = /^theme\s+(?:"((?:[^"\\]|\\.)*)"|(\S+))(.*)$/gm
+const themeName = (m: RegExpMatchArray) =>
+  m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : (m[2] as string)
+
+/** The theme names a drawing defines (`theme [GROUP/]NAME sets=...`). */
+export function parseThemes(text: string): string[] {
+  const names: string[] = []
+  for (const m of text.matchAll(THEME_LINE)) {
+    const name = themeName(m)
+    if (!names.includes(name)) names.push(name)
+  }
+  return names
+}
+
+/** The theme kaku applies when none is chosen: the first marked `active`, else the first. */
+export function activeTheme(text: string): string | undefined {
+  let first: string | undefined
+  for (const m of text.matchAll(THEME_LINE)) {
+    const name = themeName(m)
+    first ??= name
+    if (/(^|\s)active(\s|#|$)/.test(m[3] ?? '')) return name
+  }
+  return first
+}
+
+/** What the pickers chose for a drawing: `''` is the first page, or the active theme. */
+export type Choice = { target?: string; theme?: string }
+
+const TARGET_FLAGS = new Set(['-n', '--export-node', '-p', '--page'])
+
+/** The value of the last of `flags` in `args`, which come in pairs. */
+function valueOf(args: string[], flags: Set<string>): string | undefined {
+  let found: string | undefined
+  for (let i = 0; i + 1 < args.length; i += 2) if (flags.has(args[i] as string)) found = args[i + 1]
+  return found
+}
+
+/** `args` without the pairs of `flags`. */
+function without(args: string[], flags: Set<string>): string[] {
+  const out: string[] = []
+  for (let i = 0; i < args.length; i += 2) {
+    if (!flags.has(args[i] as string)) out.push(...args.slice(i, i + 2))
+  }
+  return out
+}
+
+/** The page or board a drawing's own args show, by its id from the list when it is one; '' for none. */
+export function shownTarget(args: string[], targets: Target[]): string {
+  const own = valueOf(args, TARGET_FLAGS) ?? ''
+  return targets.find(t => t.id === own || t.name === own)?.id ?? own
+}
+
+/** The theme a drawing's own args apply; '' for the active one. */
+export const shownTheme = (args: string[]) => valueOf(args, new Set(['--theme'])) ?? ''
+
+/**
+ * A drawing's args with the pickers' choice in place of its own page, board
+ * or theme. A choice the drawing no longer has (a board removed, a theme
+ * renamed) is dropped: the first page, the active theme.
+ */
+export function chosenArgs(args: string[], choice: Choice, targets: Target[], themes: string[]): string[] {
+  let out = args
+  if (choice.target !== undefined) {
+    const own = valueOf(args, TARGET_FLAGS)
+    const isThere = targets.some(t => t.id === choice.target) || choice.target === own
+    out = without(out, TARGET_FLAGS)
+    if (choice.target !== '' && isThere) out = [...out, '-n', choice.target]
+  }
+  if (choice.theme !== undefined) {
+    out = without(out, new Set(['--theme']))
+    if (choice.theme !== '' && themes.includes(choice.theme)) out = [...out, '--theme', choice.theme]
+  }
+  return out
+}
+
+/** Which drawing a shot is, for keeping the pickers' choice with it. */
+export function drawingKey(shot: Shot): string {
+  if (shot.file !== undefined) return shot.file
+  let h = 5381
+  for (let i = 0; i < (shot.source ?? '').length; i++) h = ((h * 33) ^ (shot.source as string).charCodeAt(i)) >>> 0
+  return `${shot.name ?? 'drawing.kaku'}#${h.toString(36)}`
 }
 
 // ---------------------------------------------------------------------------
@@ -389,16 +519,57 @@ async function remember($: $, id: string | undefined, shot: Shot) {
       return Object.fromEntries([...kept, [id, shot]])
     })
   }
-  await update($, latest, () =>
-    shot.file !== undefined ? { file: shot.file, args: shot.args, title: shot.title } : shot,
-  )
+  await show($, shot.file !== undefined ? { file: shot.file, args: shot.args, title: shot.title } : shot)
 }
 
-/** A .kaku file written or edited: the pane shows it. */
+/**
+ * The pane shows `shot`. Moved to another drawing, the pickers start again
+ * from its defaults; the same drawing keeps what they chose.
+ */
+async function show($: $, shot: Shot) {
+  const before = await read($, latest)
+  await update($, latest, () => shot)
+  if (before === null || drawingKey(before) !== drawingKey(shot)) await update($, picked, () => null)
+}
+
+/** A .kaku file written or edited: the pane shows it, the same board of it if it was showing it. */
 async function touched($: $, path: string | undefined, ran: { deny?: string; isError?: boolean }) {
   if (ran.deny === undefined && ran.isError !== true && path?.endsWith('.kaku')) {
-    await update($, latest, () => ({ file: under(root, path), args: [], title: base(path) }))
+    const file = under(root, path)
+    const before = await read($, latest)
+    await show($, { file, args: before?.file === file ? before.args : [], title: base(path) })
   }
+}
+
+type Choices = { targets: Target[]; themes: string[]; active?: string }
+const listed = new Map<string, Promise<Choices>>()
+
+/** The pages, boards and themes of `shot`'s drawing, read once per version of it. */
+async function choices($: $, shot: Shot): Promise<Choices> {
+  let stamp = ''
+  if (shot.source === undefined && shot.file !== undefined) {
+    const stat = await $.fs.stat(shot.file).catch(() => undefined)
+    if (stat === undefined) return { targets: [], themes: [] }
+    stamp = String(stat.mtimeMs)
+  }
+  const key = `${stamp}\n${drawingKey(shot)}`
+  let got = listed.get(key)
+  if (got === undefined) {
+    got = (async (): Promise<Choices> => {
+      const text = shot.source ?? (await $.fs.read(shot.file ?? ''))
+      const ran = await run($, { ...shot, args: [] }, ['--list'])
+      const targets = ran.exitCode === 0 ? parseList(ran.stdout) : []
+      return { targets, themes: parseThemes(text), active: activeTheme(text) }
+    })().catch((): Choices => ({ targets: [], themes: [] }))
+    listed.set(key, got)
+    if (listed.size > 20) listed.delete(listed.keys().next().value as string)
+  }
+  return got
+}
+
+/** Keep a picker's choice for the drawing the pane shows. */
+async function choose($: $, key: string, choice: Choice) {
+  await update($, picked, p => ({ ...(p?.key === key ? p : { key }), ...choice }))
 }
 
 /** A name for a file, from a drawing's title or path. */
@@ -538,6 +709,51 @@ function view(ui: Ui, pic: Pic, at: 'fit' | 'full', alt: string) {
   return drawPic(ui, pic, ROOM, alt)
 }
 
+const SHOW_HINT = '<file.kaku> [board] [--theme NAME]'
+
+/**
+ * The pane's pickers: the page or board shown, and the theme. A choice is
+ * kept for the drawing (`key`) and redraws the pane.
+ */
+function pickers(ui: Ui, $: $, key: string, args: string[], lists: Choices) {
+  const { Box, Select } = ui.el
+  const target = shownTarget(args, lists.targets)
+  const targets = [
+    { value: '', label: 'First page' },
+    ...lists.targets.map(t => ({ value: t.id, label: t.kind === 'page' ? t.name : `${t.page ?? ''} / ${t.name}` })),
+  ]
+  // A part of a board, or a name kaku finds that the list does not: as given.
+  if (!targets.some(t => t.value === target)) targets.push({ value: target, label: target })
+  const theme = shownTheme(args)
+  const themes = [
+    { value: '', label: lists.active !== undefined ? `Active (${lists.active})` : 'Active theme' },
+    ...lists.themes.map(t => ({ value: t, label: t })),
+  ]
+  if (!themes.some(t => t.value === theme)) themes.push({ value: theme, label: theme })
+  return (
+    <Box flexDirection="row" gap={2} flexWrap="wrap">
+      {lists.targets.length > 1 && (
+        <Select
+          key="target"
+          label="Show"
+          options={targets}
+          value={target}
+          onSelect={(value: string) => void choose($, key, { target: value })}
+        />
+      )}
+      {lists.themes.length > 0 && (
+        <Select
+          key="theme"
+          label="Theme"
+          options={themes}
+          value={theme}
+          onSelect={(value: string) => void choose($, key, { theme: value })}
+        />
+      )}
+    </Box>
+  )
+}
+
 type Asked = {
   surface: string
   requestId: string
@@ -646,7 +862,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'kaku-show',
       description: 'Show a .kaku drawing as a picture in the chat',
-      argumentHint: '<file.kaku> [board]',
+      argumentHint: SHOW_HINT,
     })
     await $.command.register({
       name: 'kaku-pane',
@@ -863,16 +1079,24 @@ export const register: Register = (on, options) => {
     if (shot === null) {
       return <Text dimColor>No kaku drawing yet. Render, write or draw one and it shows here.</Text>
     }
-    const pic = await picture($, wantFor(e.surface), shot)
+    // The drawing with what the pickers chose for it.
+    const key = drawingKey(shot)
+    const pick = await read($, picked)
+    const choice: Choice = pick?.key === key ? pick : {}
+    const lists = await choices($, shot)
+    const shown: Shot = { ...shot, args: chosenArgs(shot.args, choice, lists.targets, lists.themes) }
+    const pic = await picture($, wantFor(e.surface), shown)
+    const hasPickers = lists.targets.length > 1 || lists.themes.length > 0
     const columns = Math.max(10, e.props.bodyColumns - 2)
-    const rows = Math.max(4, (e.viewport?.rows ?? 30) - 6)
+    const rows = Math.max(4, (e.viewport?.rows ?? 30) - (hasPickers ? 8 : 6))
     const fit = { columns, rows, px: columns * 8, pxHeight: rows * 16 }
     return (
       <Box flexDirection="column">
         <Box flexDirection="row" gap={2}>
           <Text dimColor>{shot.file ?? shot.title ?? 'drawing'}</Text>
-          {pic.kind !== 'error' && opener(ui, $, 'open', shot)}
+          {pic.kind !== 'error' && opener(ui, $, 'open', shown)}
         </Box>
+        {hasPickers && pickers(ui, $, key, shown.args, lists)}
         {drawPic(ui, pic, fit, shot.title ?? 'kaku drawing')}
       </Box>
     )
@@ -884,21 +1108,27 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'kaku-show' }, async ($, e) => {
-    const [file, board] = words(e.args)
-    if (file === undefined) return { text: 'Usage: /kaku-show <file.kaku> [board]', isTextDisplayOnly: true }
+    const given = showArgs(e.args)
+    const { file, board, theme } = given
+    if (file === undefined || file === '') return { text: `Usage: /kaku-show ${SHOW_HINT}`, isTextDisplayOnly: true }
     const path = under(root, file)
     if (!(await $.fs.exists(path))) return { text: `${file} is not there.`, isTextDisplayOnly: true }
-    await update($, latest, () => ({ file: path, args: board ? ['-n', board] : [], title: base(path) }))
-    return { text: board ? `${file} — ${board}` : file, isTextDisplayOnly: true }
+    // The pane shows it too, opened if it was not (a surface may have none),
+    // its pickers starting from the board and theme asked for.
+    await show($, { file: path, args: showOptions(given), title: base(path) })
+    await update($, picked, () => null)
+    await $.ui.open({ id: PANE, title: 'kaku' }).catch(() => undefined)
+    return { text: [file, board, theme].filter(Boolean).join(' — '), isTextDisplayOnly: true }
   })
 
   // /kaku-show's output row: the picture under the file's name.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     if (e.props.command !== 'kaku-show' || e.props.isErrored) return next(e)
-    const [file, board] = words(e.props.args)
+    const given = showArgs(e.props.args)
+    const { file } = given
     if (file === undefined || !file.endsWith('.kaku')) return next(e)
     const row = await next(e)
-    const shot: Shot = { file: under(root, file), args: board ? ['-n', board] : [], title: base(file) }
+    const shot: Shot = { file: under(root, file), args: showOptions(given), title: base(file) }
     const pic = await picture($, wantFor(e.surface), shot)
     const ui = { surface: e.surface, el: $.ui.resolve(e) }
     const { Box } = ui.el

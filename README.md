@@ -413,8 +413,11 @@ The plugin also shows drawings as pictures in the chat, in the terminal
   descriptions name `.kaku` files (`header-a.kaku`, `header.kaku#Compact`),
   one is drawn large above the choices and the others as tabs under it.
 - **`/kaku-pane`** opens a pane with the drawing written, edited or rendered
-  last, redrawn when its file changes; **`/kaku-show <file.kaku> [board]`**
-  shows a drawing in the chat.
+  last, redrawn when its file changes. Pickers above it choose the page or
+  board shown and the theme, as in VS Code's preview; the choice stays while
+  the drawing is edited. **`/kaku-show <file.kaku> [board] [--theme NAME]`**
+  shows a drawing in the chat and opens the pane on it. A file picked with
+  `@` works too.
 
 A picture that fitting shrinks offers **100%**, which shows it at its own
 size, and **Open ↗** opens it large in a VS Code tab or the system's image
