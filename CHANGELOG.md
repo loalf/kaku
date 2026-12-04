@@ -9,6 +9,8 @@ number.
 - The documentation and `kaku --help` present `.kaku` as the format at the
   centre, with Penpot and Figma as places to export a drawing to. The help's
   examples use `.kaku` drawings; `.penpot` files work as before.
+- `--outline-text` draws the text of an SVG export as outlines, so the SVG
+  looks the same in a viewer that lacks its fonts.
 
 ## 0.1.6 — 2026-12-04
 

@@ -210,6 +210,7 @@ Everything here works the same on `.penpot` files (see
 | `--diff[=OLD]` | Compare with an earlier image of the same view (default: the output file, read before it is overwritten). Prints each changed area as `--crop` values with the layers there (and their `.kaku` lines), and writes the areas, before and after, to `<output>.diff.png`. PNG, JPEG and WebP only |
 | `--layers <PATH>` | Also write a JSON map of the image: the view (`x`, `y`, `width`, `height` in canvas coordinates, and `scale`) and every visible layer in paint order, topmost last, with its `id`, `path`, `kind`, `.kaku` `line` and box. Canvas point (cx, cy) is at image pixel ((cx − x) × scale, (cy − y) × scale). `-` writes it to standard output |
 | `--preview[=PX]` | Fit PNG, JPEG or WebP output within `PX` pixels on its longest side (default 800; it only ever shrinks) and write PNGs with fast compression. For a quick look; PDF and SVG are unaffected |
+| `--outline-text` | SVG output: draw text as outlines, so the SVG looks the same where its fonts are not installed. The text can then no longer be selected, and the file is larger |
 | `-l, --list` | List pages and top-level boards with their ids, then exit |
 | `--theme <NAME>` | `.kaku` with design tokens: use this theme instead of the active one (repeatable) |
 | `--fonts-dir <DIR>` | Extra font directory, searched first, besides the drawing's `fonts` folder (repeatable) |

@@ -141,6 +141,11 @@ pub(crate) struct OutputArgs {
     )]
     pub(crate) preview: Option<u32>,
 
+    /// SVG output: draw text as outlines, so it looks the same where its
+    /// fonts are not installed. The text can then no longer be selected.
+    #[arg(long = "outline-text")]
+    pub(crate) outline_text: bool,
+
     /// Render only this area, in canvas coordinates (the ones .kaku files and
     /// lint use), e.g. 120,40,200x80. The rest of the design stays in place
     /// around it.

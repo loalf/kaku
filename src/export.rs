@@ -62,7 +62,19 @@ pub fn encode(svg: &str, format: Format, scale: f64, fast: bool, fonts: Fonts) -
     }
 }
 
-fn rasterize(svg: &str, scale: f64, mut fonts: Fonts) -> Result<tiny_skia::Pixmap> {
+/// `svg` with its text drawn as outlines in its fonts, for viewers that do
+/// not have them. The text can no longer be selected or searched.
+pub fn outline_text(svg: &str, fonts: Fonts) -> Result<String> {
+    let opts = usvg::WriteOptions {
+        coordinates_precision: 2,
+        transforms_precision: 4,
+        ..Default::default()
+    };
+    Ok(parse(svg, fonts)?.to_string(&opts))
+}
+
+/// Parse `svg` with `fonts` (and the system's, when it names a font they lack).
+fn parse(svg: &str, mut fonts: Fonts) -> Result<usvg::Tree> {
     if fonts.needs_system_fonts(svg) {
         fonts.load_system_fonts();
     }
@@ -71,8 +83,11 @@ fn rasterize(svg: &str, scale: f64, mut fonts: Fonts) -> Result<tiny_skia::Pixma
         font_family: "Source Sans Pro".into(),
         ..Default::default()
     };
-    let tree =
-        usvg::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")?;
+    usvg::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")
+}
+
+fn rasterize(svg: &str, scale: f64, fonts: Fonts) -> Result<tiny_skia::Pixmap> {
+    let tree = parse(svg, fonts)?;
     let size = tree.size();
     let w = (size.width() as f64 * scale).ceil();
     let h = (size.height() as f64 * scale).ceil();
@@ -184,4 +199,52 @@ fn to_pdf(svg: &str, scale: f64, fonts: &Fonts) -> Result<Vec<u8>> {
     };
     svg2pdf::to_pdf(&tree, svg2pdf::ConversionOptions::default(), page)
         .map_err(|e| anyhow!("PDF conversion failed: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fonts::FontOptions;
+    use std::path::PathBuf;
+
+    /// Fonts from `dirs` alone, offline, with an empty cache of the test's own.
+    fn fonts(name: &str, dirs: &[&str]) -> Fonts {
+        let cache = std::env::temp_dir().join(format!("kaku-export-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        std::fs::create_dir_all(&cache).unwrap();
+        let opts = FontOptions {
+            download: false,
+            extra_dirs: dirs.iter().map(PathBuf::from).collect(),
+            verbose: false,
+            cache: Some(cache),
+        };
+        Fonts::load(&[], &[], &opts)
+    }
+
+    #[test]
+    fn outlined_text_looks_the_same_without_its_font() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40">
+<rect width="120" height="40" fill="#fff"/>
+<text x="6" y="28" font-family="Fraunces" font-weight="700" font-size="24" fill="#123">Kaku</text>
+</svg>"##;
+        let outlined = outline_text(svg, fonts("outline", &["tests/fonts"])).unwrap();
+        assert!(!outlined.contains("<text"), "{outlined}");
+        assert!(outlined.contains("<path"), "{outlined}");
+
+        let expected = rasterize(svg, 1.0, fonts("with", &["tests/fonts"])).unwrap();
+        let actual = rasterize(&outlined, 1.0, fonts("without", &[])).unwrap();
+        assert_eq!(expected.width(), actual.width());
+        let changed = expected
+            .pixels()
+            .iter()
+            .zip(actual.pixels())
+            .filter(|(a, b)| {
+                [a.red(), a.green(), a.blue()]
+                    .iter()
+                    .zip([b.red(), b.green(), b.blue()])
+                    .any(|(x, y)| x.abs_diff(y) > 8)
+            })
+            .count();
+        assert!(changed < 20, "{changed} pixels differ");
+    }
 }

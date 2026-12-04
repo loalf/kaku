@@ -220,6 +220,9 @@ pub(crate) fn render(
         .clone()
         .unwrap_or_else(|| default_output(input, format));
     let raster = matches!(format, Format::Png | Format::Jpeg | Format::Webp);
+    if out.outline_text && format != Format::Svg {
+        bail!("--outline-text applies to SVG output: export with -t svg");
+    }
     if out.diff.is_some() && !raster {
         bail!("--diff compares images: export PNG, JPEG or WebP");
     }
@@ -293,7 +296,11 @@ pub(crate) fn render(
         Some(px) => preview_scale(rendered.width, rendered.height, out.export_scale, px),
         None => out.export_scale,
     };
-    let bytes = export::encode(&rendered.svg, format, scale, preview.is_some(), fonts)?;
+    let bytes = if out.outline_text {
+        export::outline_text(&rendered.svg, fonts)?.into_bytes()
+    } else {
+        export::encode(&rendered.svg, format, scale, preview.is_some(), fonts)?
+    };
     // Read the earlier image before the new one may overwrite it.
     let old = match &out.diff {
         Some(old) => {
