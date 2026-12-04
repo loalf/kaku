@@ -19,6 +19,17 @@ Each drawing gets a window. Opening one again brings its window forward.
 
 ## Installing
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask loalf/tap/kaku-viewer
+```
+
+Or download `kaku-viewer-macos.zip` from the
+[latest release](https://github.com/loalf/kaku/releases/latest), unzip it
+and move `kaku-viewer.app` to Applications. It runs on Apple silicon and
+Intel Macs.
+
 kaku-viewer is not signed by Apple yet, so the first time it is opened,
 macOS says it cannot check it for malicious software. To open it anyway:
 
@@ -51,8 +62,10 @@ Build the app with the [Tauri CLI](https://v2.tauri.app/reference/cli/)
 just viewer-app    # viewer/target/release/bundle/macos/kaku-viewer.app
 ```
 
-`just viewer` checks formatting and lints, and builds it. CI doesn't build
-the app yet.
+`just viewer` checks formatting and lints, and builds it. CI checks
+formatting and lints; a release builds the app for Apple silicon and Intel
+in one, and writes the Homebrew cask, `kaku-viewer.rb`, to
+`loalf/homebrew-tap`.
 
 The app icon is `icons/kaku-viewer.kaku`, the kaku icon on the macOS icon
 grid. The comment at its top says how to regenerate the icon files.

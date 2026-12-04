@@ -1,14 +1,16 @@
 # Pushing a version tag (v0.1.3, ...) releases kaku:
 #
-# - a GitHub Release with kaku built for Linux, macOS and Windows, the
-#   VS Code extension as a .vsix, the Figma plugin as a .zip, and SHA256SUMS;
+# - a GitHub Release with kaku built for Linux, macOS and Windows,
+#   kaku-viewer (the Mac app) as a .zip, the VS Code extension as a .vsix,
+#   the Figma plugin as a .zip, and SHA256SUMS;
 # - the extension on the VS Code Marketplace;
-# - the Homebrew formula in loalf/homebrew-tap pointed at the tag, so
-#   `brew upgrade kaku` picks it up.
+# - the Homebrew formula and cask in loalf/homebrew-tap pointed at the tag,
+#   so `brew upgrade` picks them up.
 #
-# The tag must match the version that Cargo.toml, the VS Code extension, the
-# Figma plugin and the Claude Code plugin all state: set it with
-# `scripts/version.sh set 1.2.3` and commit before tagging.
+# The tag must match the version that every part states (Cargo.toml,
+# kaku-viewer, the VS Code extension, the Figma plugin and the Claude Code
+# plugin): set it with `scripts/version.sh set 1.2.3` and commit before
+# tagging.
 #
 # Running the workflow by hand (Actions › Release › Run workflow) builds
 # everything and keeps the files as workflow artifacts, without releasing.
@@ -112,6 +114,43 @@ jobs:
           path: kaku-${{ matrix.target }}.*
           if-no-files-found: error
 
+  # kaku-viewer, one app for Apple silicon and Intel. It is signed ad hoc,
+  # not by Apple (see viewer/README.md): sealed, so macOS offers Open Anyway
+  # rather than calling it damaged.
+  viewer:
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Build
+        working-directory: viewer
+        run: npx --yes @tauri-apps/cli@2.13.0 build --target universal-apple-darwin --bundles app -- --locked
+
+      # ditto keeps the app's signature and symbolic links, which zip loses.
+      - name: Package
+        run: |
+          app=viewer/target/universal-apple-darwin/release/bundle/macos/kaku-viewer.app
+          codesign --verify --deep --strict "$app"
+          archs=$(lipo -archs "$app/Contents/MacOS/kaku-viewer")
+          [[ $archs == *x86_64* && $archs == *arm64* ]]
+          ditto -c -k --keepParent "$app" kaku-viewer-macos.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kaku-viewer
+          path: kaku-viewer-macos.zip
+          if-no-files-found: error
+
   vscode:
     needs: check
     runs-on: ubuntu-latest
@@ -171,7 +210,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [binaries, vscode, figma]
+    needs: [binaries, viewer, vscode, figma]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -243,3 +282,34 @@ jobs:
           create-pullrequest: false
         env:
           COMMITTER_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+  # The cask is viewer/kaku-viewer.rb with the version and the app's
+  # checksum filled in. It points at the release's file, so it waits for it.
+  homebrew-cask:
+    if: github.ref_type == 'tag'
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: kaku-viewer
+
+      - name: Update the cask in loalf/homebrew-tap
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sha=$(sha256sum kaku-viewer-macos.zip | cut -d' ' -f1)
+          sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" viewer/kaku-viewer.rb > cask.rb
+          file=repos/loalf/homebrew-tap/contents/Casks/kaku-viewer.rb
+          # Replacing a file takes the blob it replaces; the first release
+          # creates it.
+          old=()
+          if gh api "$file?ref=main" --silent 2> /dev/null; then
+            old=(-f sha="$(gh api "$file?ref=main" --jq .sha)")
+          fi
+          gh api --method PUT "$file" --silent \
+            -f branch=main -f message="kaku-viewer $version" \
+            -f content="$(base64 -w0 cask.rb)" "${old[@]}"

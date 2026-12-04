@@ -55,9 +55,9 @@ cd figma && npm ci && npm run typecheck
 KAKU=../target/debug/kaku npm test
 ```
 
-kaku-viewer isn't in `just check` or CI yet: `just viewer` checks it and
-builds it (on a Mac), and `just viewer-app` builds the app with the Tauri
-CLI (see `viewer/README.md`).
+kaku-viewer isn't in `just check`, as it builds only on a Mac: `just viewer`
+checks it and builds it, as CI does on a Mac runner, and `just viewer-app`
+builds the app with the Tauri CLI (see `viewer/README.md`).
 
 The Claude Code plugin's hooks module is checked with the `claude` command,
 which CI doesn't have: run `just claude-plugin` (`claude plugin validate` and
@@ -120,13 +120,15 @@ The tag starts `release.yml`. It runs CI again, checks that the tag matches
 every version, then:
 
 - builds kaku for Linux (x86_64 and arm64, static), macOS (Apple silicon and
-  Intel) and Windows, packages the extension as a `.vsix` and the Figma
-  plugin as a `.zip`, and publishes them in a GitHub Release with
-  `SHA256SUMS`;
+  Intel) and Windows, and kaku-viewer for macOS (one app for both), packages
+  the extension as a `.vsix` and the Figma plugin as a `.zip`, and
+  publishes them in a GitHub Release with `SHA256SUMS`;
 - publishes the extension on the VS Code Marketplace (through trusted
   publishing, with no stored token);
-- points the Homebrew formula in `loalf/homebrew-tap` at the tag (this needs
-  the `HOMEBREW_TAP_TOKEN` secret).
+- points the Homebrew formula in `loalf/homebrew-tap` at the tag, and writes
+  the kaku-viewer cask there from `viewer/kaku-viewer.rb`, with the
+  release's version and the app's checksum (both need the
+  `HOMEBREW_TAP_TOKEN` secret).
 
 Running the workflow by hand (Actions › Release › Run workflow) builds
 everything without releasing; given a release's tag, it publishes that

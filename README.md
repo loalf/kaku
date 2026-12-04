@@ -408,8 +408,14 @@ for rendering. Press Ctrl+C to stop it.
 [kaku-viewer](viewer/) is a Mac app with the same preview: a window for each
 `.kaku` drawing or `.penpot` file, redrawn whenever it is saved. Open
 drawings from its File menu, by dropping them on it, or from the Finder.
+It doesn't need the `kaku` command. Install it with Homebrew:
+
+```sh
+brew install --cask loalf/tap/kaku-viewer
+```
+
 It isn't signed by Apple yet: see [viewer/README.md](viewer/README.md) for
-how to open it the first time, and how to build it.
+how to open it the first time.
 
 ### Claude Code
 
