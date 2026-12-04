@@ -6,7 +6,6 @@ use std::process::ExitCode;
 use anyhow::{Result, bail};
 
 use ::kaku::diag::{Diag, Level};
-use ::kaku::penpot::Archive;
 use ::kaku::{diag, lint};
 
 use super::args::{DEFAULT_PREVIEW, FontArgs, LintFormat, OutputArgs};
@@ -25,11 +24,16 @@ pub(crate) fn lint_report(
 ) -> Result<(bool, Option<Opened>)> {
     fonts.check()?;
     let label = input.label();
-    let (archive, origins, compiled_fonts, notes) = if input.is_kaku() {
+    let (
+        Opened {
+            doc,
+            fonts: compiled_fonts,
+            origins,
+        },
+        notes,
+    ) = if input.is_kaku() {
         match build_kaku(input, fonts, true)? {
-            Ok((bytes, origins, loaded, notes)) => {
-                (Archive::from_bytes(bytes)?, origins, Some(loaded), notes)
-            }
+            Ok(drawing) => drawing.open(),
             Err(mut diags) => {
                 diag::sort(&mut diags);
                 print_lint(&diags, &label, format, false, false);
@@ -37,13 +41,18 @@ pub(crate) fn lint_report(
             }
         }
     } else {
-        (input.open_archive()?, HashMap::new(), None, Vec::new())
+        let opened = Opened {
+            doc: input.open_penpot()?,
+            fonts: None,
+            origins: HashMap::new(),
+        };
+        (opened, Vec::new())
     };
 
     let mut used = Vec::new();
     let mut fallbacks: Vec<&'static str> = Vec::new();
-    for info in archive.pages() {
-        let page = archive.load_page(info)?;
+    for info in doc.pages() {
+        let page = doc.load_page(info)?;
         let (u, f) = collect_fonts(&page, None);
         used.extend(u);
         for f in f {
@@ -61,10 +70,10 @@ pub(crate) fn lint_report(
         }
     }
     let res = Res {
-        archive: Some(&archive),
+        doc: Some(&doc),
         fonts: &loaded,
     };
-    let mut diags = lint::lint(&archive, &origins, &res)?;
+    let mut diags = lint::lint(&doc, &origins, &res)?;
     diags.extend(notes);
     diag::sort(&mut diags);
     if no_hints {
@@ -76,7 +85,7 @@ pub(crate) fn lint_report(
     Ok((
         passed,
         Some(Opened {
-            archive,
+            doc,
             fonts: Some(loaded),
             origins,
         }),

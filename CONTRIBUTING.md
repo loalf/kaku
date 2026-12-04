@@ -12,10 +12,10 @@ how they fit together, how to check a change and how to release.
 | --- | --- |
 | `src/lib.rs` | The library: everything kaku does |
 | `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to shapes) |
-| `src/model.rs` | The shape model everything below works on: Penpot's, so compiled drawings and `.penpot` files share one code path |
+| `src/document.rs`, `src/model.rs` | A drawing's pages and shapes, which everything below works on. A compiled drawing becomes a `Document` in memory (`src/kaku/document.rs`), as does a `.penpot` file once read. The shapes are Penpot's, so both share one code path |
 | `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
-| `src/penpot/` | Penpot's file format: reading `.penpot` archives, and writing drawings as them (`kaku build`) |
+| `src/penpot/` | Penpot's file format, used only by `kaku build` and for `.penpot` input: writing drawings as `.penpot` archives, and reading them |
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
 | `src/main.rs`, `src/cli/` | The command line: one module per command, over the library |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
@@ -56,7 +56,9 @@ KAKU=../target/debug/kaku npm test
 
 `tests/snapshots.rs` renders, describes and lints every `.kaku` drawing in
 the repository (the skill's examples, the logo, and the extension's and the
-plugin's fixtures) and compares the results with `tests/snapshots/`. They
+plugin's fixtures) and compares the results with `tests/snapshots/`. It
+also builds each drawing into a `.penpot` file and checks that the file
+renders as the drawing does. They
 run with the fonts in `tests/fonts/` only, so they give the same results on
 every machine.
 

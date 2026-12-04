@@ -6,18 +6,22 @@
 //!
 //! - [`kaku`]: the `.kaku` format: parsing, design tokens, and compiling a
 //!   drawing to shapes.
-//! - [`model`]: the shapes everything below works on. They follow Penpot's
-//!   shape model field for field, so compiled drawings and `.penpot` files
+//! - [`document`] and [`model`]: a drawing's pages and the shapes on them,
+//!   which everything below works on. A compiled drawing becomes a
+//!   [`document::Document`] in memory, and so does a `.penpot` file once
+//!   read. The shapes follow Penpot's shape model field for field, so both
 //!   go through the same code.
 //! - [`render`] and [`export`]: shapes to SVG, then to PNG, JPEG, WebP or PDF,
 //!   with [`fonts`] for finding and measuring fonts.
 //! - [`lint`], [`describe`] and [`view`]: checking a drawing, describing it
 //!   as text, and mapping images back to layers.
-//! - Other design tools: [`penpot`] reads and writes `.penpot` files, and
+//! - Other design tools: [`penpot`] reads `.penpot` files and writes
+//!   drawings as them, and
 //!   [`figma`] writes the JSON the Figma plugin (`figma/`) imports.
 
 pub mod describe;
 pub mod diag;
+pub mod document;
 pub mod export;
 pub mod figma;
 pub mod fonts;

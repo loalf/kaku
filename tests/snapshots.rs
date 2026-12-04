@@ -219,39 +219,82 @@ fn render() {
         if updating() {
             continue;
         }
-        let Ok(expected) = image::open(&expected_path) else {
-            failures.push(format!("{}: no snapshot", expected_path.display()));
-            continue;
-        };
-        let (expected, actual) = (expected.to_rgba8(), image::open(&out).unwrap().to_rgba8());
-        if expected.dimensions() != actual.dimensions() {
-            failures.push(format!(
-                "{}: size {:?}, now {:?} (see {})",
-                expected_path.display(),
-                expected.dimensions(),
-                actual.dimensions(),
-                out.display()
-            ));
-            continue;
-        }
-        let changed = expected
-            .pixels()
-            .zip(actual.pixels())
-            .filter(|(a, b)| {
-                a.0.iter()
-                    .zip(b.0)
-                    .any(|(x, y)| x.abs_diff(y) > CHANNEL_TOLERANCE)
-            })
-            .count();
-        let share = changed as f64 / (expected.width() * expected.height()) as f64;
-        if share > CHANGED_SHARE {
-            failures.push(format!(
-                "{}: {changed} pixels ({:.2}%) changed (see {})",
-                expected_path.display(),
-                share * 100.0,
-                out.display()
-            ));
-        }
+        failures.extend(compare_image(&expected_path, &out));
     }
     report("image", failures);
+}
+
+/// Each drawing, built into a .penpot file, renders as the drawing does: what
+/// `kaku build` writes and what kaku reads from .penpot files agree.
+#[test]
+fn penpot_round_trip() {
+    if updating() {
+        return;
+    }
+    let mut failures = Vec::new();
+    for drawing in drawings() {
+        let penpot = scratch().join(format!("{}.penpot", name(&drawing)));
+        let output = kaku(&[
+            "build",
+            drawing.to_str().unwrap(),
+            "-o",
+            penpot.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "building {} failed",
+            drawing.display()
+        );
+        let out = scratch().join(format!("{}.penpot.png", name(&drawing)));
+        let output = kaku(&[
+            penpot.to_str().unwrap(),
+            "-s",
+            SCALE,
+            "-e",
+            out.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "rendering {} failed",
+            penpot.display()
+        );
+        failures.extend(compare_image(&snapshot_path(&drawing, "png"), &out));
+    }
+    report("round-trip image", failures);
+}
+
+/// Compares an image with its snapshot. Returns a description of the
+/// difference.
+fn compare_image(expected_path: &Path, out: &Path) -> Option<String> {
+    let Ok(expected) = image::open(expected_path) else {
+        return Some(format!("{}: no snapshot", expected_path.display()));
+    };
+    let (expected, actual) = (expected.to_rgba8(), image::open(out).unwrap().to_rgba8());
+    if expected.dimensions() != actual.dimensions() {
+        return Some(format!(
+            "{}: size {:?}, now {:?} (see {})",
+            expected_path.display(),
+            expected.dimensions(),
+            actual.dimensions(),
+            out.display()
+        ));
+    }
+    let changed = expected
+        .pixels()
+        .zip(actual.pixels())
+        .filter(|(a, b)| {
+            a.0.iter()
+                .zip(b.0)
+                .any(|(x, y)| x.abs_diff(y) > CHANNEL_TOLERANCE)
+        })
+        .count();
+    let share = changed as f64 / (expected.width() * expected.height()) as f64;
+    (share > CHANGED_SHARE).then(|| {
+        format!(
+            "{}: {changed} pixels ({:.2}%) changed (see {})",
+            expected_path.display(),
+            share * 100.0,
+            out.display()
+        )
+    })
 }

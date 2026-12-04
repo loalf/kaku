@@ -8,22 +8,22 @@ use anyhow::{Context, Result, bail};
 use base64::Engine;
 
 use ::kaku::diag::Diag;
+use ::kaku::document::Document;
 use ::kaku::fonts::Fonts;
 use ::kaku::model::{Page, Shape};
-use ::kaku::penpot::Archive;
 use ::kaku::render::Resources;
 use ::kaku::{diag, fonts, kaku, penpot, render};
 
 use super::args::{FontArgs, StdinArgs};
 
 pub(crate) struct Res<'a> {
-    pub(crate) archive: Option<&'a Archive>,
+    pub(crate) doc: Option<&'a Document>,
     pub(crate) fonts: &'a Fonts,
 }
 
 impl Resources for Res<'_> {
     fn image_data_uri(&self, media_id: &str) -> Option<String> {
-        let (bytes, mime) = self.archive?.media_bytes(media_id)?;
+        let (bytes, mime) = self.doc?.media_bytes(media_id)?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
         Some(format!("data:{mime};base64,{b64}"))
     }
@@ -182,11 +182,12 @@ impl Input {
         }
     }
 
-    pub(crate) fn open_archive(&self) -> Result<Archive> {
+    /// Open the input as a .penpot file.
+    pub(crate) fn open_penpot(&self) -> Result<Document> {
         match (&self.stdin, &self.path) {
-            (Some(bytes), _) => Archive::from_bytes(bytes.clone())
+            (Some(bytes), _) => penpot::from_bytes(bytes.clone())
                 .context("standard input is not a .penpot file (expected a ZIP archive)"),
-            (None, Some(path)) => Archive::open(path),
+            (None, Some(path)) => penpot::open(path),
             (None, None) => unreachable!("an input is a file or standard input"),
         }
     }
@@ -198,13 +199,33 @@ pub(crate) fn print_diags(diags: &[Diag], file: &str) {
     }
 }
 
-/// A compiled drawing: the .penpot bytes, where each layer came from, and
-/// the fonts loaded to lay out its text (reused to render or lint it).
-pub(crate) type Built = (Vec<u8>, HashMap<String, kaku::Origin>, Fonts, Vec<Diag>);
-pub(crate) type Compiled = std::result::Result<Built, Vec<Diag>>;
+/// A compiled drawing, and the fonts loaded to lay out its text (reused to
+/// render or lint it).
+pub(crate) struct Drawing {
+    pub(crate) built: kaku::Built,
+    pub(crate) fonts: Fonts,
+}
 
-/// Compile a .kaku file into .penpot bytes. Syntax and compile errors come
-/// back as diagnostics (`Ok(Err(..))`).
+impl Drawing {
+    /// The drawing, opened to render, lint or describe, and the notes its
+    /// compilation left for lint.
+    pub(crate) fn open(self) -> (Opened, Vec<Diag>) {
+        let Drawing { mut built, fonts } = self;
+        let origins = std::mem::take(&mut built.origins);
+        let notes = std::mem::take(&mut built.notes);
+        let opened = Opened {
+            doc: built.into_document(),
+            fonts: Some(fonts),
+            origins,
+        };
+        (opened, notes)
+    }
+}
+
+pub(crate) type Compiled = std::result::Result<Drawing, Vec<Diag>>;
+
+/// Compile a .kaku file. Syntax and compile errors come back as
+/// diagnostics (`Ok(Err(..))`).
 pub(crate) fn build_kaku(
     input: &Input,
     fonts: &FontArgs,
@@ -231,7 +252,7 @@ pub(crate) fn build_kaku(
         }
     }
     let res = Res {
-        archive: None,
+        doc: None,
         fonts: &loaded,
     };
     let name = input.stem();
@@ -245,8 +266,10 @@ pub(crate) fn build_kaku(
         Ok(b) => b,
         Err(e) => return Ok(Err(e)),
     };
-    let bytes = penpot::to_zip(&built)?;
-    Ok(Ok((bytes, built.origins, loaded, built.notes)))
+    Ok(Ok(Drawing {
+        built,
+        fonts: loaded,
+    }))
 }
 
 /// `build_kaku`, with diagnostics printed and turned into an error.
@@ -254,7 +277,7 @@ pub(crate) fn build_kaku_or_fail(
     input: &Input,
     fonts: &FontArgs,
     show_font_warnings: bool,
-) -> Result<Built> {
+) -> Result<Drawing> {
     match build_kaku(input, fonts, show_font_warnings)? {
         Ok(v) => Ok(v),
         Err(mut diags) => {
@@ -273,23 +296,18 @@ pub(crate) fn build_kaku_or_fail(
 /// An opened file: for a compiled drawing, also the fonts its compilation
 /// loaded and the .kaku line each layer came from.
 pub(crate) struct Opened {
-    pub(crate) archive: Archive,
+    pub(crate) doc: Document,
     pub(crate) fonts: Option<Fonts>,
     pub(crate) origins: HashMap<String, kaku::Origin>,
 }
 
-/// Open a .penpot file, or compile a .kaku drawing.
+/// Compile a .kaku drawing, or open a .penpot file.
 pub(crate) fn open_input(input: &Input, fonts: &FontArgs) -> Result<Opened> {
     if input.is_kaku() {
-        let (bytes, origins, loaded, _) = build_kaku_or_fail(input, fonts, false)?;
-        Ok(Opened {
-            archive: Archive::from_bytes(bytes)?,
-            fonts: Some(loaded),
-            origins,
-        })
+        Ok(build_kaku_or_fail(input, fonts, false)?.open().0)
     } else {
         Ok(Opened {
-            archive: input.open_archive()?,
+            doc: input.open_penpot()?,
             fonts: None,
             origins: HashMap::new(),
         })

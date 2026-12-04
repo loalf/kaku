@@ -11,7 +11,7 @@
 //! ```
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::Path;
@@ -21,6 +21,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use zip::ZipArchive;
 
+use crate::document::{Document, FileInfo, PageInfo, Source};
 use crate::model::{MediaRef, Page, Shape, de};
 
 #[derive(Debug, Deserialize)]
@@ -49,36 +50,34 @@ struct PageHeader {
     background: Option<String>,
 }
 
-#[derive(Debug, Clone)]
-pub struct PageInfo {
-    pub id: String,
-    pub name: String,
-    pub index: i64,
-    pub background: Option<String>,
-    pub file_id: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct FileInfo {
-    pub id: String,
-    pub name: String,
-    pub pages: Vec<PageInfo>,
-}
-
 trait ReadSeek: Read + Seek {}
 impl<T: Read + Seek> ReadSeek for T {}
 
-pub struct Archive {
+/// Open a `.penpot` file.
+pub fn open(path: &Path) -> Result<Document> {
+    Archive::open(path).map(Archive::into_document)
+}
+
+/// Open a `.penpot` file held in memory.
+pub fn from_bytes(bytes: Vec<u8>) -> Result<Document> {
+    Archive::from_bytes(bytes).map(Archive::into_document)
+}
+
+struct Archive {
     zip: RefCell<ZipArchive<Box<dyn ReadSeek>>>,
     names: Vec<String>,
-    pub files: Vec<FileInfo>,
+    files: Vec<FileInfo>,
     media: HashMap<String, MediaRef>,
     /// storage object id -> zip entry name of the binary blob
     objects: HashMap<String, String>,
 }
 
 impl Archive {
-    pub fn open(path: &Path) -> Result<Archive> {
+    fn into_document(self) -> Document {
+        Document::new(self.files.clone(), Box::new(self))
+    }
+
+    fn open(path: &Path) -> Result<Archive> {
         let mut magic = [0u8; 4];
         File::open(path)
             .with_context(|| format!("cannot open {}", path.display()))?
@@ -103,8 +102,7 @@ impl Archive {
             .with_context(|| format!("cannot read {}", path.display()))
     }
 
-    /// Open an archive held in memory (e.g. one just built from a .kaku file).
-    pub fn from_bytes(bytes: Vec<u8>) -> Result<Archive> {
+    fn from_bytes(bytes: Vec<u8>) -> Result<Archive> {
         Self::from_reader(Box::new(Cursor::new(bytes)))
     }
 
@@ -209,33 +207,10 @@ impl Archive {
         self.objects = objects;
         Ok(())
     }
+}
 
-    pub fn pages(&self) -> impl Iterator<Item = &PageInfo> {
-        self.files.iter().flat_map(|f| f.pages.iter())
-    }
-
-    /// The page with this id (any case) or exact name, which must be the
-    /// only one with it.
-    pub fn find_page(&self, sel: &str) -> Result<&PageInfo> {
-        let found: Vec<&PageInfo> = self
-            .pages()
-            .filter(|p| p.id.eq_ignore_ascii_case(sel) || p.name == sel)
-            .collect();
-        match found.len() {
-            0 => bail!("no page with id or name '{sel}' (use --list to see them)"),
-            1 => Ok(found[0]),
-            _ => bail!(
-                "several pages are named '{sel}'; use the page id instead:\n{}",
-                found
-                    .iter()
-                    .map(|p| format!("  {}  {}", p.id, p.name))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            ),
-        }
-    }
-
-    pub fn load_page(&self, info: &PageInfo) -> Result<Page> {
+impl Source for Archive {
+    fn load_page(&self, info: &PageInfo) -> Result<Page> {
         let prefix = format!("files/{}/pages/{}/", info.file_id, info.id);
         let mut objects = HashMap::new();
         for name in &self.names {
@@ -264,10 +239,9 @@ impl Archive {
         })
     }
 
-    /// The ids of the components that are variants (their record has a
-    /// `variantId`), in every file.
-    pub fn variant_components(&self) -> std::collections::HashSet<String> {
-        let mut out = std::collections::HashSet::new();
+    /// Components whose record has a `variantId`.
+    fn variant_components(&self) -> HashSet<String> {
+        let mut out = HashSet::new();
         for f in &self.files {
             let prefix = format!("files/{}/components/", f.id);
             for name in &self.names {
@@ -288,8 +262,8 @@ impl Archive {
         out
     }
 
-    /// The design tokens of the first file (`tokens.json`), if it has any.
-    pub fn tokens(&self) -> Option<Value> {
+    /// `tokens.json` of the first file.
+    fn tokens(&self) -> Option<Value> {
         let file = self.files.first()?;
         let name = format!("files/{}/tokens.json", file.id);
         if !self.names.contains(&name) {
@@ -298,8 +272,7 @@ impl Archive {
         self.read_json(&name).ok()
     }
 
-    /// Resolve a file media id (as referenced by shapes) to its bytes and mime type.
-    pub fn media_bytes(&self, media_id: &str) -> Option<(Vec<u8>, String)> {
+    fn media_bytes(&self, media_id: &str) -> Option<(Vec<u8>, String)> {
         let (storage_id, mtype) = match self.media.get(media_id) {
             Some(m) => (m.media_id.clone()?, m.mtype.clone()),
             // Some exports reference the storage object directly.

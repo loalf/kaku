@@ -1,11 +1,11 @@
-//! Penpot's file format: reading `.penpot` archives, and writing compiled
-//! `.kaku` drawings as `.penpot` archives that import into Penpot.
+//! Penpot's file format: reading `.penpot` archives as a [`Document`], and
+//! writing compiled `.kaku` drawings as `.penpot` archives that import into
+//! Penpot (`kaku build`).
 //!
-//! The shapes inside an archive are read into [`crate::model`], the shape
-//! model the renderer, `lint`, `describe` and the Figma export work on.
+//! [`Document`]: crate::document::Document
 
 mod read;
 mod write;
 
-pub use read::{Archive, FileInfo, PageInfo};
+pub use read::{from_bytes, open};
 pub use write::to_zip;

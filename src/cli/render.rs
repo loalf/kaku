@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
 
+use ::kaku::document::{Document, PageInfo};
 use ::kaku::export::{self, Format};
 use ::kaku::model::Page;
-use ::kaku::penpot::{Archive, PageInfo};
 use ::kaku::render::Renderer;
 use ::kaku::{geom, kaku, model, render, view};
 
@@ -25,18 +25,18 @@ pub(crate) enum Target {
     Node(Page, String),
 }
 
-pub(crate) fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Target> {
+pub(crate) fn select_target(doc: &Document, cli: &OutputArgs) -> Result<Target> {
     let pages: Vec<&PageInfo> = match &cli.page {
-        Some(sel) => vec![archive.find_page(sel)?],
-        None => archive.pages().collect(),
+        Some(sel) => vec![doc.find_page(sel)?],
+        None => doc.pages().collect(),
     };
 
     let Some(sel) = &cli.export_node else {
         if let Some(info) = pages.first().filter(|_| cli.page.is_some()) {
-            return Ok(Target::Page(archive.load_page(info)?));
+            return Ok(Target::Page(doc.load_page(info)?));
         }
         for info in &pages {
-            let page = archive.load_page(info)?;
+            let page = doc.load_page(info)?;
             if page.has_content() {
                 return Ok(Target::Page(page));
             }
@@ -46,9 +46,9 @@ pub(crate) fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Targe
 
     // A page id/name selects the whole page.
     if cli.page.is_none()
-        && let Ok(info) = archive.find_page(sel)
+        && let Ok(info) = doc.find_page(sel)
     {
-        return Ok(Target::Page(archive.load_page(info)?));
+        return Ok(Target::Page(doc.load_page(info)?));
     }
 
     let mut by_name: Vec<(String, String, String, String)> = Vec::new();
@@ -56,7 +56,7 @@ pub(crate) fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Targe
     // component's set of variants, whose mains have its name too.
     let mut top: Vec<(String, String)> = Vec::new();
     for info in &pages {
-        let page = archive.load_page(info)?;
+        let page = doc.load_page(info)?;
         if let Some(s) = page.get(sel).or_else(|| {
             page.objects
                 .values()
@@ -88,13 +88,13 @@ pub(crate) fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Targe
         0 => bail!("no node or page with id or name '{sel}' (use --list to see boards and pages)"),
         1 => {
             let (page_id, _, shape_id, _) = by_name.remove(0);
-            let info = archive.pages().find(|p| p.id == page_id).unwrap();
-            Ok(Target::Node(archive.load_page(info)?, shape_id))
+            let info = doc.pages().find(|p| p.id == page_id).unwrap();
+            Ok(Target::Node(doc.load_page(info)?, shape_id))
         }
         _ if top.len() == 1 => {
             let (page_id, shape_id) = top.remove(0);
-            let info = archive.pages().find(|p| p.id == page_id).unwrap();
-            Ok(Target::Node(archive.load_page(info)?, shape_id))
+            let info = doc.pages().find(|p| p.id == page_id).unwrap();
+            Ok(Target::Node(doc.load_page(info)?, shape_id))
         }
         n => {
             let mut lines: Vec<String> = by_name
@@ -113,7 +113,7 @@ pub(crate) fn select_target(archive: &Archive, cli: &OutputArgs) -> Result<Targe
     }
 }
 
-pub(crate) fn list(archive: &Archive) -> Result<()> {
+pub(crate) fn list(doc: &Document) -> Result<()> {
     use std::io::Write;
     let mut out = std::io::stdout().lock();
     // Stop quietly when the reader goes away (e.g. piped into `head`).
@@ -124,13 +124,13 @@ pub(crate) fn list(archive: &Archive) -> Result<()> {
             }
         };
     }
-    for file in &archive.files {
-        if archive.files.len() > 1 {
+    for file in &doc.files {
+        if doc.files.len() > 1 {
             line!("file {}  {}", file.id, file.name);
         }
         for info in &file.pages {
             line!("page  {}  {}", info.id, info.name);
-            let page = archive.load_page(info)?;
+            let page = doc.load_page(info)?;
             for s in page.root_shapes() {
                 let b = s.selrect();
                 line!(
@@ -233,13 +233,13 @@ pub(crate) fn render(
         bail!("the image and --layers cannot both go to standard output");
     }
     let Opened {
-        archive,
+        doc,
         fonts: loaded,
         origins,
     } = opened;
-    let archive = &archive;
+    let doc = &doc;
 
-    let target = select_target(archive, out)?;
+    let target = select_target(doc, out)?;
     let (page, node_id) = match &target {
         Target::Page(p) => (p, None),
         Target::Node(p, id) => (p, Some(id.as_str())),
@@ -265,7 +265,7 @@ pub(crate) fn render(
     }
 
     let res = Res {
-        archive: Some(archive),
+        doc: Some(doc),
         fonts: &fonts,
     };
     let layers = view::layers(page);
@@ -463,7 +463,7 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
     let opened = open_input(&input, &cli.fonts)?;
 
     if cli.list {
-        return list(&opened.archive);
+        return list(&opened.doc);
     }
 
     let written = render(&input, opened, false, &cli.out, cli.out.preview, &cli.fonts)?;

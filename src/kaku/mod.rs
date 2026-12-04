@@ -7,6 +7,7 @@
 //! transforms, text box sizes). See `docs/spec.md`.
 
 mod compile;
+mod document;
 mod lex;
 mod parse;
 pub mod pathd;

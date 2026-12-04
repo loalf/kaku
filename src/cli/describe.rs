@@ -17,11 +17,11 @@ pub(crate) struct DescribeArgs {
 pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontArgs) -> Result<()> {
     font_args.check()?;
     let opened = open_input(input, font_args)?;
-    let archive = &opened.archive;
-    let (pages, node) = describe::scope(archive, args.page.as_deref(), args.node.as_deref())?;
+    let doc = &opened.doc;
+    let (pages, node) = describe::scope(doc, args.page.as_deref(), args.node.as_deref())?;
     let mut loaded_pages = Vec::new();
     for info in &pages {
-        loaded_pages.push(archive.load_page(info)?);
+        loaded_pages.push(doc.load_page(info)?);
     }
     // Text is measured with the real fonts, as lint and the renderer do.
     let mut used = Vec::new();
@@ -44,7 +44,7 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
         }
     }
     let res = Res {
-        archive: Some(archive),
+        doc: Some(doc),
         fonts: &fonts,
     };
 

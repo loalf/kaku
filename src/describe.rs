@@ -14,11 +14,11 @@ use std::fmt::Write;
 
 use anyhow::Result;
 
+use crate::document::{Document, PageInfo};
 use crate::geom::{Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::lint::{self, Item};
 use crate::model::{Page, ROOT_ID, Shape};
-use crate::penpot::{Archive, PageInfo};
 use crate::render::Resources;
 
 pub struct Options {
@@ -700,19 +700,19 @@ pub fn variants(pages: &[Page]) -> HashMap<String, String> {
 /// rendering, a page id or name given to `-n` (without `--page`) selects
 /// that whole page.
 pub fn scope<'a, 's>(
-    archive: &'a Archive,
+    doc: &'a Document,
     page: Option<&str>,
     node: Option<&'s str>,
 ) -> Result<(Vec<&'a PageInfo>, Option<&'s str>)> {
     if page.is_none()
         && let Some(sel) = node
-        && let Ok(info) = archive.find_page(sel)
+        && let Ok(info) = doc.find_page(sel)
     {
         return Ok((vec![info], None));
     }
     let pages = match page {
-        Some(sel) => vec![archive.find_page(sel)?],
-        None => archive.pages().collect(),
+        Some(sel) => vec![doc.find_page(sel)?],
+        None => doc.pages().collect(),
     };
     Ok((pages, node))
 }
@@ -755,16 +755,16 @@ mod tests {
     use crate::kaku::tests_support::{FakeRes, build};
 
     fn describe_src(src: &str, opts: Options) -> String {
-        let built = build(src).unwrap_or_else(|e| panic!("{e:?}"));
-        let bytes = crate::penpot::to_zip(&built).unwrap();
-        let archive = Archive::from_bytes(bytes).unwrap();
-        let info = archive.pages().next().unwrap();
-        let page = archive.load_page(info).unwrap();
+        let mut built = build(src).unwrap_or_else(|e| panic!("{e:?}"));
+        let origins = std::mem::take(&mut built.origins);
+        let doc = built.into_document();
+        let info = doc.pages().next().unwrap();
+        let page = doc.load_page(info).unwrap();
         let mut out = String::new();
         describe(
             &page,
             None,
-            &built.origins,
+            &origins,
             &HashMap::new(),
             &FakeRes,
             &opts,
@@ -846,18 +846,18 @@ board Other 200x100 500,0
             "page Screens\nboard Home 100x100\n  rect Card 0,0 50x50\npage Components\ncomponent Card 50x50\n  rect Box 0,0 10x10\n",
         )
         .unwrap();
-        let archive = Archive::from_bytes(crate::penpot::to_zip(&built).unwrap()).unwrap();
+        let doc = built.into_document();
         let names = |pages: &[&PageInfo]| pages.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
         // A page name selects the page, and no layer.
-        let (pages, node) = scope(&archive, None, Some("Components")).unwrap();
+        let (pages, node) = scope(&doc, None, Some("Components")).unwrap();
         assert_eq!(names(&pages), ["Components"]);
         assert_eq!(node, None);
         // Any other name is a layer, looked for on every page.
-        let (pages, node) = scope(&archive, None, Some("Home/Card")).unwrap();
+        let (pages, node) = scope(&doc, None, Some("Home/Card")).unwrap();
         assert_eq!(pages.len(), 2);
         assert_eq!(node, Some("Home/Card"));
         // With --page, -n is a layer on that page, even if a page has its name.
-        let (pages, node) = scope(&archive, Some("Screens"), Some("Components")).unwrap();
+        let (pages, node) = scope(&doc, Some("Screens"), Some("Components")).unwrap();
         assert_eq!(names(&pages), ["Screens"]);
         assert_eq!(node, Some("Components"));
     }

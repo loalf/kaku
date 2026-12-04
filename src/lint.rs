@@ -11,10 +11,10 @@ use std::collections::{HashMap, HashSet};
 use anyhow::Result;
 
 use crate::diag::{Diag, Level};
+use crate::document::Document;
 use crate::geom::{Point, Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::model::{Fill, Page, ROOT_ID, Shape};
-use crate::penpot::Archive;
 use crate::render::{Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
@@ -1305,14 +1305,14 @@ fn tree_order<'p>(page: &'p Page, s: &'p Shape, out: &mut Vec<&'p Shape>) {
 }
 
 pub fn lint(
-    archive: &Archive,
+    doc: &Document,
     origins: &HashMap<String, Origin>,
     res: &dyn Resources,
 ) -> Result<Vec<Diag>> {
     let mut out = Vec::new();
-    let variants = archive.variant_components();
-    for info in archive.pages() {
-        let page = archive.load_page(info)?;
+    let variants = doc.variant_components();
+    for info in doc.pages() {
+        let page = doc.load_page(info)?;
         let mut l = Linter {
             page: &page,
             res,
@@ -1346,10 +1346,9 @@ mod tests {
     use crate::kaku::tests_support::{FakeRes, build};
 
     fn lint_src(src: &str) -> Vec<String> {
-        let built = build(src).unwrap();
-        let bytes = crate::penpot::to_zip(&built).unwrap();
-        let archive = Archive::from_bytes(bytes).unwrap();
-        lint(&archive, &built.origins, &FakeRes)
+        let mut built = build(src).unwrap();
+        let origins = std::mem::take(&mut built.origins);
+        lint(&built.into_document(), &origins, &FakeRes)
             .unwrap()
             .into_iter()
             .filter(|d| d.level != Level::Hint)
@@ -1358,10 +1357,9 @@ mod tests {
     }
 
     fn lint_all(src: &str) -> Vec<String> {
-        let built = build(src).unwrap();
-        let bytes = crate::penpot::to_zip(&built).unwrap();
-        let archive = Archive::from_bytes(bytes).unwrap();
-        lint(&archive, &built.origins, &FakeRes)
+        let mut built = build(src).unwrap();
+        let origins = std::mem::take(&mut built.origins);
+        lint(&built.into_document(), &origins, &FakeRes)
             .unwrap()
             .into_iter()
             .map(|d| format!("{}: {}", d.line.unwrap_or(0), d.msg))

@@ -36,11 +36,11 @@ use anyhow::Result;
 use base64::Engine;
 use serde_json::{Map, Value, json};
 
+use crate::document::Document;
 use crate::geom::{Matrix, Point};
 use crate::kaku::pathd::{self, Seg};
 use crate::model::de::value_f64;
 use crate::model::{Fill, Gradient, ImageRef, Page, Shadow, Shape, Stroke};
-use crate::penpot::Archive;
 use crate::render::{Renderer, Resources, boolean, path};
 
 pub const FORMAT: &str = "kaku-figma";
@@ -55,22 +55,22 @@ pub struct Converted {
     pub warnings: Vec<String>,
 }
 
-/// Convert every page of `archive`. `name` names the document.
-pub fn convert(archive: &Archive, name: &str, res: &dyn Resources) -> Result<Converted> {
+/// Convert every page of `doc`. `name` names the document.
+pub fn convert(doc: &Document, name: &str, res: &dyn Resources) -> Result<Converted> {
     let mut warnings = Vec::new();
-    let library = archive
+    let library = doc
         .tokens()
         .and_then(|t| tokens::convert(&t, &mut warnings));
     let mut cx = Cx {
-        archive,
+        doc,
         images: BTreeMap::new(),
         warnings,
         library: library.as_ref(),
         unlinked: BTreeSet::new(),
     };
     let mut pages = Vec::new();
-    for info in archive.pages() {
-        let page = archive.load_page(info)?;
+    for info in doc.pages() {
+        let page = doc.load_page(info)?;
         let renderer = Renderer::new(&page, res);
         let pg = Pg {
             page: &page,
@@ -115,7 +115,7 @@ pub fn convert(archive: &Archive, name: &str, res: &dyn Resources) -> Result<Con
 }
 
 struct Cx<'a> {
-    archive: &'a Archive,
+    doc: &'a Document,
     library: Option<&'a tokens::Library>,
     /// Token links Figma has no variable binding for, by attribute.
     unlinked: BTreeSet<String>,
@@ -493,7 +493,7 @@ impl Cx<'_> {
         if self.images.contains_key(id) {
             return true;
         }
-        let Some((bytes, mime)) = self.archive.media_bytes(id) else {
+        let Some((bytes, mime)) = self.doc.media_bytes(id) else {
             return false;
         };
         let (mime, bytes) = match mime.as_str() {
@@ -943,9 +943,8 @@ mod tests {
     use crate::kaku::tests_support::{FakeRes, build};
 
     fn convert_src(src: &str) -> Converted {
-        let built = build(src).unwrap();
-        let archive = Archive::from_bytes(crate::penpot::to_zip(&built).unwrap()).unwrap();
-        convert(&archive, "test", &FakeRes).unwrap()
+        let doc = build(src).unwrap().into_document();
+        convert(&doc, "test", &FakeRes).unwrap()
     }
 
     /// The layer named `name`, anywhere on any page.

@@ -359,7 +359,6 @@ pub fn layers_at(
 mod tests {
     use super::*;
     use crate::kaku::tests_support::build;
-    use crate::penpot::Archive;
 
     #[test]
     fn paint_order_puts_what_is_on_top_last() {
@@ -367,8 +366,8 @@ mod tests {
             "board A 100x100\n  group G\n    rect R1 0,0 10x10\n    rect R2 5,5 10x10 hidden\n  rect R3 0,0 20x20\nboard B 50x50\n  rect R4 0,0 5x5\n",
         )
         .unwrap();
-        let archive = Archive::from_bytes(crate::penpot::to_zip(&built).unwrap()).unwrap();
-        let page = archive.load_page(archive.pages().next().unwrap()).unwrap();
+        let doc = built.into_document();
+        let page = doc.load_page(doc.pages().next().unwrap()).unwrap();
         let paths = |root: Option<&str>| -> Vec<String> {
             paint_order(&page, root)
                 .into_iter()
