@@ -404,20 +404,59 @@ async function svg($: $, shot: Shot): Promise<Pic> {
     const ran = await run($, shot, ['-t', 'svg', '--outline-text', '-e', '-'])
     if (ran.exitCode === 0 && ran.stdout.length <= SVG_LIMIT) return { kind: 'svg', svg: ran.stdout, ...size }
   }
+  // A PNG inside, as large as fits: at 2x for sharp text when the drawing is
+  // small enough, then smaller until it fits.
   const area = size.width * size.height
-  const tries = [
-    ...(area <= 2_000_000 ? [['-s', '2']] : []),
-    ...(area <= 4_000_000 ? [['-s', '1']] : []),
-    ['--preview=1000'],
-    ['--preview=640'],
-  ]
-  for (const extra of tries) {
-    const pic = await png($, shot, extra)
-    if (pic.kind !== 'png') return pic
-    const text = wrapped(pic.png, size.width, size.height)
-    if (text.length <= SVG_LIMIT) return { kind: 'svg', svg: text, ...size }
+  const longest = Math.max(1, size.width, size.height)
+  const start = area <= 2_000_000 ? 2 * longest : area <= 4_000_000 ? longest : Math.min(longest, 1000)
+  const pic = await shrinking(start, async (side): Promise<Tried<Pic>> => {
+    const made = await png($, shot, ['-s', String(side / longest)])
+    if (made.kind !== 'png') return { done: made }
+    const text = wrapped(made.png, size.width, size.height)
+    return { length: text.length, value: { kind: 'svg', svg: text, ...size } }
+  })
+  return pic ?? { kind: 'error', message: 'The drawing is too large to show here, even small.' }
+}
+
+/** The smallest picture worth showing, by its longest side in pixels. */
+const MIN_SIDE = 160
+
+/** One try at a size: what it made and how long it came out, or what ends the tries (an error). */
+export type Tried<T> = { length: number; value: T } | { done: T }
+
+/**
+ * The longest side to try next after one of `side` came out `length` long,
+ * over `limit`, for a picture whose length grows as its side to the power
+ * `k`: 2 when it grows with the area (a flat drawing), less for a busy one
+ * (text, fine detail). With a small margin, so the next try fits.
+ */
+export const nextSide = (side: number, length: number, limit = SVG_LIMIT, k = 2) =>
+  Math.floor(side * (limit / length) ** (1 / k) * 0.97)
+
+/**
+ * The value `make` gives at the largest side that fits in `limit`: `start`
+ * first, then smaller, down to `MIN_SIDE`; undefined when even that is too
+ * long. The first step takes the length to grow with the area; later ones
+ * with the power the last two tries showed.
+ */
+export async function shrinking<T>(
+  start: number,
+  make: (side: number) => Promise<Tried<T>>,
+  limit = SVG_LIMIT,
+): Promise<T | undefined> {
+  let side = Math.max(MIN_SIDE, Math.round(start))
+  let last: { side: number; length: number } | undefined
+  for (let i = 0; i < 8; i++) {
+    const tried = await make(side)
+    if ('done' in tried) return tried.done
+    if (tried.length <= limit) return tried.value
+    if (side <= MIN_SIDE) return undefined
+    const seen = last !== undefined ? Math.log(last.length / tried.length) / Math.log(last.side / side) : 2
+    const k = Number.isFinite(seen) ? Math.min(2, Math.max(0.5, seen)) : 2
+    last = { side, length: tried.length }
+    side = Math.max(MIN_SIDE, Math.min(side - 1, nextSide(side, tried.length, limit, k)))
   }
-  return { kind: 'error', message: 'The drawing is too large to show here.' }
+  return undefined
 }
 
 /** The picture of `shot` for a surface, made once per version of it. */

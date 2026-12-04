@@ -7,9 +7,11 @@ import {
   kakuRenders,
   parseList,
   parseThemes,
+  nextSide,
   pngSize,
   proposals,
   showArgs,
+  shrinking,
   svgSize,
   words,
 } from '../hooks/register'
@@ -107,6 +109,33 @@ test('a choice replaces the drawing\'s own board and theme, unless the drawing l
   expect(chosenArgs(['-n', 'Card/Body'], { target: 'Card/Body' }, targets, themes)).toEqual(['-n', 'Card/Body'])
   expect(drawingKey({ file: '/work/a.kaku', args: [] })).toBe('/work/a.kaku')
   expect(drawingKey({ source: 'a', args: [] })).not.toBe(drawingKey({ source: 'b', args: [] }))
+})
+
+test('a picture too long for an SVG shrinks until it fits, as large as it can', async () => {
+  const LIMIT = 131072
+  // Flat: its length goes with the area. Busy: closer to the side, as a
+  // 2400x1600 board of 2400 coloured tiles and 300 texts measured.
+  const flat = (side: number) => 0.3 * side * side
+  const busy = (side: number) => 95000 * (side / 240) ** 1.16
+  for (const grows of [flat, busy]) {
+    const sides: number[] = []
+    const got = await shrinking(2400, async side => {
+      sides.push(side)
+      return { length: grows(side), value: side }
+    })
+    expect(got).toBe(sides.at(-1))
+    expect(grows(got as number)).toBeLessThanOrEqual(LIMIT)
+    // Not much smaller than the largest that fits, in a few tries.
+    let best = 2400
+    while (grows(best) > LIMIT) best--
+    expect(got as number).toBeGreaterThan(best * 0.8)
+    expect(sides.length).toBeLessThanOrEqual(4)
+  }
+  // An error ends the tries; past the smallest worth showing, nothing.
+  expect(await shrinking(1000, async () => ({ done: 'error' }))).toBe('error')
+  expect(await shrinking(1000, async () => ({ length: LIMIT * 10, value: 1 }))).toBe(undefined)
+  expect(nextSide(1000, LIMIT * 4)).toBe(485)
+  expect(nextSide(1000, LIMIT * 4, LIMIT, 1)).toBe(242)
 })
 
 test('finds the drawings a shell command renders', () => {

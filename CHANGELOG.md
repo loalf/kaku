@@ -6,6 +6,10 @@ number.
 
 ## Unreleased
 
+- The Claude Code plugin shows a large or busy drawing in VS Code, the
+  desktop app and the phones instead of saying it is too large: its picture
+  shrinks until it fits, as large as it can.
+
 ## 0.1.8 — 2026-12-04
 
 - The Claude Code plugin's pane has pickers for the page or board shown and
