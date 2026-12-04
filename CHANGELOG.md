@@ -6,6 +6,8 @@ number.
 
 ## Unreleased
 
+## 0.1.6 — 2026-12-04
+
 - Fonts are looked up by family. kaku asks Google Fonts once which weights a
   family has and keeps the answer in its cache. A text in a weight the family
   lacks is now drawn in the nearest one by the CSS rules, with a warning:
@@ -19,14 +21,13 @@ number.
 - A family Google Fonts doesn't have is remembered for a week instead of
   being asked for on every run, and the fonts a drawing needs are
   downloaded in parallel.
-
 - Releases include the Figma plugin, built, as `kaku-figma.zip`: unzip it and
   import its `manifest.json` in Figma, with no need to build it from a clone.
 - The Claude Code plugin moved from `plugin/` to `claude-plugin/` in the
   repository. Installs through the marketplace pick up the new path; copies of
   `plugin/skills/kaku` should be replaced with `claude-plugin/skills/kaku`.
-- The Claude Code plugin and the Figma plugin now carry kaku's version
-  (0.1.5), like the extension.
+- The Claude Code plugin and the Figma plugin now carry kaku's version, like
+  the extension.
 - Every push and pull request is checked: formatting, lints, the Rust, VS Code
   and Figma tests, and new snapshot tests of every drawing in the repository.
 
