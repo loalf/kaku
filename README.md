@@ -385,6 +385,24 @@ code --install-extension loalf.kaku-lang
 
 Its source and full description are in [vscode/](vscode/).
 
+### Any editor: `kaku serve`
+
+`kaku serve` shows a drawing in the browser with the VS Code extension's
+preview, and redraws it whenever its file is saved, from any editor or
+from Claude Code in a terminal:
+
+```sh
+kaku serve drawing.kaku              # opens http://127.0.0.1:<port>/
+kaku serve drawing.kaku --port 4000 --no-open --theme Dark
+```
+
+Pick the page or board and the theme, zoom and pan, and point at a layer to
+see its path and `.kaku` line. The problems badge lists lint's findings.
+It answers on 127.0.0.1 only, and only for this drawing. `--port` picks the
+port (any free one by default), `--no-open` doesn't open a browser, and
+`--theme` chooses the theme shown first. The font options work as they do
+for rendering. Press Ctrl+C to stop it.
+
 ### Claude Code
 
 For [Claude Code](https://claude.com/claude-code), the `kaku` skill in

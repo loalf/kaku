@@ -1,0 +1,285 @@
+// kaku serve's stand-in for VS Code. The preview (preview.js) talks to its
+// host in messages, as in the extension's webview; here the host is this
+// script, which asks the server for what the extension asks the CLI:
+// renders, the page and theme lists, and lint's findings. It redraws when
+// the server says the file changed, and lists the findings when the
+// problems badge is clicked. It runs before preview.js.
+(function () {
+  const config = JSON.parse(document.getElementById('kaku-config').textContent);
+  const storageKey = `kaku-serve:${config.path}`;
+
+  /** The page or board shown (an id), and the theme; none for the defaults. */
+  let target;
+  let theme;
+  let ready = false;
+  /** Whether the last list had the pages and boards: not when it didn't compile. */
+  let listed = false;
+  let themes = [];
+  let activeTheme;
+  /** The requests under way, so that a newer one replaces them. */
+  const pending = {};
+
+  // ---- The API preview.js expects ------------------------------------------
+
+  const api = {
+    getState() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey) || 'null') || undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    setState(s) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(s));
+      } catch {
+        // Private windows may refuse: the page still works, it only forgets.
+      }
+    },
+    // Asynchronous both ways, as in VS Code.
+    postMessage(m) {
+      setTimeout(() => receive(m), 0);
+    },
+  };
+  window.acquireVsCodeApi = () => api;
+
+  function send(message) {
+    setTimeout(() => window.dispatchEvent(new MessageEvent('message', { data: message })), 0);
+  }
+
+  // The preview's styles follow VS Code's theme classes.
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  function followScheme() {
+    document.body.classList.toggle('vscode-dark', dark.matches);
+    document.body.classList.toggle('vscode-light', !dark.matches);
+  }
+  followScheme();
+  dark.addEventListener('change', followScheme);
+
+  function state() {
+    return { uri: config.path, target, theme };
+  }
+
+  function receive(m) {
+    switch (m.type) {
+      case 'ready':
+        ready = true;
+        target = m.saved?.target;
+        // A --theme given to kaku serve wins over the one last shown.
+        theme = config.theme ?? m.saved?.theme;
+        send({ type: 'init', state: state() });
+        refresh();
+        break;
+      case 'target':
+        target = m.id || undefined;
+        send({ type: 'state', state: state() });
+        render();
+        break;
+      case 'theme':
+        theme = m.name || undefined;
+        send({ type: 'state', state: state() });
+        render();
+        lint();
+        break;
+      case 'showProblems':
+        toggleFindings();
+        break;
+      // 'reveal' and 'openSource' show the code: there is no editor here.
+    }
+  }
+
+  // ---- Asking the server ---------------------------------------------------
+
+  /** GET `path` with `params` as JSON; undefined when a newer `path` replaced it. */
+  async function ask(path, params) {
+    pending[path]?.abort();
+    const abort = (pending[path] = new AbortController());
+    const url = new URL(path, location.href);
+    for (const [k, v] of Object.entries(params)) {
+      if (v) {
+        url.searchParams.set(k, v);
+      }
+    }
+    try {
+      const response = await fetch(url, { signal: abort.signal, cache: 'no-store' });
+      const body = await response.json();
+      return abort.signal.aborted ? undefined : body;
+    } catch (e) {
+      if (abort.signal.aborted) {
+        return undefined;
+      }
+      throw e;
+    } finally {
+      if (pending[path] === abort) {
+        delete pending[path];
+      }
+    }
+  }
+
+  const STOPPED = 'kaku serve has stopped. Run it again to see the drawing.';
+
+  function refresh() {
+    void list();
+    void render();
+    void lint();
+  }
+
+  async function render() {
+    send({ type: 'busy' });
+    const started = performance.now();
+    let r;
+    try {
+      r = await ask('/api/render', { target, theme });
+    } catch {
+      send({ type: 'error', text: STOPPED });
+      return;
+    }
+    if (!r) {
+      return;
+    }
+    if (r.ok) {
+      send({
+        type: 'image',
+        data: r.data,
+        scale: r.layers?.scale,
+        layers: r.layers,
+        ms: Math.round(performance.now() - started),
+      });
+      if (!listed) {
+        // Opened broken, or fixed since: it has pages and boards now.
+        void list();
+      }
+    } else {
+      send({ type: 'error', text: r.text, place: r.place ?? undefined });
+    }
+  }
+
+  async function list() {
+    let r;
+    try {
+      r = await ask('/api/lists', { theme });
+    } catch {
+      return;
+    }
+    if (!r) {
+      return;
+    }
+    // A drawing that doesn't compile keeps its last lists.
+    const targets = r.targets ?? undefined;
+    listed = targets !== undefined;
+    if (r.themes) {
+      themes = r.themes;
+      activeTheme = r.active ?? undefined;
+    }
+    let gone = false;
+    if (targets && target && !targets.some((t) => t.id === target)) {
+      target = undefined;
+      gone = true;
+    }
+    if (r.themes && theme && !themes.includes(theme)) {
+      theme = undefined;
+      gone = true;
+    }
+    send({ type: 'lists', targets, themes, active: activeTheme, state: state() });
+    if (gone) {
+      void render();
+      void lint();
+    }
+  }
+
+  // ---- Lint's findings -----------------------------------------------------
+
+  const findings = document.createElement('ul');
+  findings.className = 'findings';
+  findings.hidden = true;
+  findings.setAttribute('aria-label', 'Problems');
+  document.body.append(findings);
+
+  async function lint() {
+    let r;
+    try {
+      r = await ask('/api/lint', { theme });
+    } catch {
+      return;
+    }
+    if (!r) {
+      return;
+    }
+    if (r.error) {
+      send({ type: 'problems', enabled: false });
+      findings.hidden = true;
+      return;
+    }
+    send({ type: 'problems', enabled: true, errors: r.errors, warnings: r.warnings, hints: r.hints });
+    drawFindings(r.findings);
+  }
+
+  function drawFindings(list) {
+    findings.replaceChildren();
+    if (list.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'findings-empty';
+      li.textContent = 'No problems';
+      findings.append(li);
+      return;
+    }
+    for (const f of list) {
+      const li = document.createElement('li');
+      li.className = 'finding';
+      li.title = f.level;
+      const dot = document.createElement('span');
+      dot.className = `finding-dot ${f.level}`;
+      const line = document.createElement('span');
+      line.className = 'finding-line';
+      line.textContent = f.line ? `line ${f.line}` : '';
+      const text = document.createElement('span');
+      if (f.layer) {
+        const layer = document.createElement('span');
+        layer.className = 'finding-layer';
+        layer.textContent = `${f.layer}: `;
+        text.append(layer);
+      }
+      text.append(f.message);
+      li.append(dot, line, text);
+      findings.append(li);
+    }
+  }
+
+  function toggleFindings() {
+    findings.hidden = !findings.hidden;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      findings.hidden = true;
+    }
+  });
+  window.addEventListener('pointerdown', (e) => {
+    const t = /** @type {Element} */ (e.target);
+    if (!findings.hidden && !findings.contains(t) && !t.closest('#problems')) {
+      findings.hidden = true;
+    }
+  });
+
+  // ---- Redrawing when the file changes -------------------------------------
+
+  const events = new EventSource('/api/events');
+  let lost = false;
+  events.onmessage = (e) => {
+    if (e.data === 'change' && ready) {
+      refresh();
+    }
+  };
+  events.onerror = () => {
+    if (!lost && ready) {
+      lost = true;
+      send({ type: 'error', text: STOPPED });
+    }
+  };
+  events.onopen = () => {
+    // Back (kaku serve run again on the same --port): catch up.
+    if (lost) {
+      lost = false;
+      refresh();
+    }
+  };
+})();

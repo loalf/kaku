@@ -6,6 +6,10 @@ number.
 
 ## Unreleased
 
+- `kaku serve drawing.kaku` shows a drawing in the browser with the VS Code
+  extension's preview, redrawn whenever its file is saved: page, board and
+  theme pickers, zoom and pan, layers under the pointer, and lint's findings.
+  It works with any editor.
 - The Claude Code plugin shows a large or busy drawing in VS Code, the
   desktop app and the phones instead of saying it is too large: its picture
   shrinks until it fits, as large as it can.

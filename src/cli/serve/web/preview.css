@@ -1,0 +1,614 @@
+/* The preview, as designed in design/preview-redesign.kaku. Colours come
+   from the VS Code theme, so it follows Light, Dark and high contrast. */
+
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --chrome: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  --line: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  --raised: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  --raised-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, transparent));
+  --shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.16));
+  --muted: var(--vscode-descriptionForeground);
+  --hover-bg: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+  --accent: var(--vscode-focusBorder, #0078d4);
+  --tag-bg: var(--vscode-button-background, #0078d4);
+  --tag-fg: var(--vscode-button-foreground, #fff);
+  /* The cursor line's layers: amber in every theme, as in the design. */
+  --mark: #e8a33d;
+  --danger: var(--vscode-errorForeground, #f48771);
+  --warn: var(--vscode-editorWarning-foreground, #cca700);
+  --ok: var(--vscode-testing-iconPassed, #73c991);
+  --info: var(--vscode-editorInfo-foreground, #3794ff);
+  /* The canvas: the editor background, darker. */
+  --canvas: color-mix(in srgb, var(--vscode-editor-background) 92%, #000);
+}
+
+body.vscode-dark {
+  --canvas: color-mix(in srgb, var(--vscode-editor-background) 60%, #000);
+}
+
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --canvas: var(--vscode-editor-background);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.ico {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+}
+
+/* ---- Toolbar: 40 high --------------------------------------------------- */
+
+.toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bar-group:first-child {
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+/* A breadcrumb with a native select laid invisibly over it. */
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.picker:hover {
+  background: var(--hover-bg);
+}
+
+.picker:focus-within {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+}
+
+.crumb-page,
+.crumb-slash {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.crumb-board {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb-page.alone {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+}
+
+.crumb-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The drawing's themes, one segment each. */
+.segments {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  height: 24px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+}
+
+.segments button {
+  height: 20px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segments button:hover {
+  color: var(--vscode-foreground);
+}
+
+.segments button[aria-checked='true'] {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+  background: var(--vscode-editor-background);
+  box-shadow: 0 1px 2px var(--shadow);
+}
+
+.segments button:focus-visible,
+.icon-button:focus-visible,
+.text-button:focus-visible,
+.badge:focus-visible,
+.button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.badge:hover,
+.icon-button:hover,
+.text-button:hover {
+  background: var(--hover-bg);
+}
+
+.badge.errors {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.icon-button[aria-pressed='true'] {
+  background: var(--vscode-inputOption-activeBackground, var(--hover-bg));
+  border-color: var(--vscode-inputOption-activeBorder, transparent);
+}
+
+/* A narrow panel: the badge keeps its icon, the page gives way to the board. */
+@media (max-width: 460px) {
+  #problems-text,
+  .crumb-page:not(.alone),
+  .crumb-slash {
+    display: none;
+  }
+  .segments button {
+    padding: 0 8px;
+  }
+  .hint {
+    display: none;
+  }
+}
+
+/* ---- Error strip: under the toolbar ------------------------------------- */
+
+.error-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  background: var(--vscode-inputValidation-errorBackground, rgba(255, 0, 0, 0.08));
+  border-bottom: 1px solid var(--vscode-inputValidation-errorBorder, var(--line));
+}
+
+.error-strip > .ico {
+  color: var(--danger);
+}
+
+.error-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.error-where {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Two lines at most: some messages list every token there is. The whole
+   text is the tooltip, and in the Problems panel. */
+.error-text {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.button {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 4px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* ---- Canvas -------------------------------------------------------------- */
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: var(--canvas);
+}
+
+/* Sized by the drawing, not the stage: an absolute box would otherwise
+   shrink to the stage's width once the drawing is zoomed past it. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+}
+
+/* VS Code's default webview styles cap images at 100% of their box, which
+   would squash a zoomed drawing; preview.js sets the image's size. */
+.stage img {
+  max-width: none;
+  max-height: none;
+  display: block;
+  image-rendering: auto;
+  -webkit-user-drag: none;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+body.checker .stage img {
+  background-color: #fff;
+  background-image: linear-gradient(45deg, #ddd 25%, transparent 25%),
+    linear-gradient(-45deg, #ddd 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ddd 75%),
+    linear-gradient(-45deg, transparent 75%, #ddd 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.frame.pointing {
+  cursor: pointer;
+}
+
+/* Space held: the canvas is grabbed, not pointed at. */
+body.space .stage,
+body.space .frame.pointing {
+  cursor: grab;
+}
+
+body.panning,
+body.panning * {
+  cursor: grabbing !important;
+}
+
+/* A layer's box: under the pointer (blue), or of the cursor line (amber). */
+.outline {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.outline.hover {
+  border: 1px solid var(--accent);
+}
+
+.outline.selected {
+  border: 1.5px dashed var(--mark);
+}
+
+.tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hover-tag {
+  color: var(--tag-fg);
+  background: var(--tag-bg);
+}
+
+.tag-line,
+.size-tag {
+  font-family: var(--vscode-editor-font-family);
+  font-weight: 500;
+}
+
+.size-tag {
+  height: 18px;
+  padding: 0 5px;
+  color: #1f1400;
+  background: var(--mark);
+  transform: translateX(-50%);
+}
+
+/* Floating controls on the canvas, 16 from its edges. */
+.overlay {
+  position: absolute;
+  z-index: 2;
+  background: var(--raised);
+  border: 1px solid var(--raised-border);
+  box-shadow: 0 4px 12px var(--shadow);
+}
+
+.pill {
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pill .ico {
+  color: var(--danger);
+}
+
+.zoombar {
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.zoom-level {
+  width: 48px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-button {
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.text-button.active {
+  color: var(--vscode-textLink-foreground, var(--accent));
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.minimap {
+  left: 16px;
+  bottom: 16px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.minimap canvas {
+  display: block;
+}
+
+.mini-view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+/* ---- Status bar: 24 high ------------------------------------------------- */
+
+.statusbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 24px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-side {
+  gap: 12px;
+  overflow: hidden;
+}
+
+.status-msg,
+.hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.failed .status-msg {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.status-main .ico {
+  color: var(--ok);
+}
+
+body.failed .status-main .ico {
+  color: var(--danger);
+}
+
+body.busy .status-main .ico {
+  color: var(--accent);
+}
+
+body.busy .status-main .ico svg {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pointer {
+  white-space: pre;
+  font-family: var(--vscode-editor-font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.info {
+  color: var(--info);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.danger {
+  color: var(--danger);
+}

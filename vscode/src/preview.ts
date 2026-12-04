@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { readFile, unlink } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -314,71 +315,7 @@ class Preview implements vscode.Disposable {
 <title>kaku preview</title>
 </head>
 <body>
-<header class="toolbar">
-  <div class="bar-group">
-    <label class="picker" title="Page or board to show">
-      <span class="ico" data-icon="board"></span>
-      <span id="crumb-page" class="crumb-page">First page</span>
-      <span id="crumb-slash" class="crumb-slash" hidden>/</span>
-      <span id="crumb-board" class="crumb-board" hidden></span>
-      <span class="ico caret" data-icon="chevron"></span>
-      <select id="target" aria-label="Page or board to show"><option value="">First page</option></select>
-    </label>
-    <div id="segments" class="segments" role="radiogroup" aria-label="Theme" hidden></div>
-    <label id="theme-picker" class="picker" title="Theme" hidden>
-      <span id="theme-label" class="crumb-board">Active theme</span>
-      <span class="ico caret" data-icon="chevron"></span>
-      <select id="theme" aria-label="Theme"><option value="">Active theme</option></select>
-    </label>
-  </div>
-  <div class="bar-group">
-    <button id="problems" class="badge" hidden><span id="problems-icon" class="ico"></span><span id="problems-text"></span></button>
-    <span class="divider"></span>
-    <button id="background" class="icon-button" title="Checkerboard behind transparent areas" aria-pressed="false"><span class="ico" data-icon="checker"></span></button>
-    <button id="source" class="icon-button" title="Show the source"><span class="ico" data-icon="code"></span></button>
-  </div>
-</header>
-<section id="error" class="error-strip" role="alert" hidden>
-  <span class="ico" data-icon="error"></span>
-  <div class="error-body">
-    <div id="error-where" class="error-where"></div>
-    <pre id="error-text" class="error-text"></pre>
-  </div>
-  <button id="error-go" class="button" hidden>Go to line</button>
-</section>
-<main id="stage" class="stage">
-  <div id="frame" class="frame" hidden>
-    <img id="image" alt="">
-    <div id="marks"></div>
-    <div id="hover" class="outline hover" hidden></div>
-    <div id="hover-tag" class="tag hover-tag" hidden><span id="tag-path"></span><span id="tag-line" class="tag-line"></span></div>
-  </div>
-  <div id="empty" class="empty">Rendering…</div>
-  <div id="stale" class="pill overlay" hidden><span class="ico" data-icon="error"></span><span id="stale-text"></span></div>
-  <div id="minimap" class="minimap overlay" title="Click or drag to move the view" hidden>
-    <canvas id="mini-canvas"></canvas>
-    <div id="mini-view" class="mini-view"></div>
-  </div>
-  <div id="zoombar" class="zoombar overlay" hidden>
-    <button id="zoom-out" class="icon-button" title="Zoom out (pinch, or ⌘/Ctrl + scroll)"><span class="ico" data-icon="minus"></span></button>
-    <span id="zoom-level" class="zoom-level">100%</span>
-    <button id="zoom-in" class="icon-button" title="Zoom in (pinch, or ⌘/Ctrl + scroll)"><span class="ico" data-icon="plus"></span></button>
-    <span class="divider"></span>
-    <button id="zoom-fit" class="text-button" title="Fit to window (Shift+1)">Fit</button>
-    <button id="zoom-1" class="text-button" title="Actual size (Shift+0)">1:1</button>
-  </div>
-</main>
-<footer class="statusbar">
-  <div class="status-group status-main">
-    <span id="state-icon" class="ico"></span>
-    <span id="status" class="status-msg"></span>
-    <span id="dims" class="status-dims"></span>
-  </div>
-  <div class="status-group status-side">
-    <span id="pointer" class="pointer"></span>
-    <span id="hint" class="hint">Space + drag to pan</span>
-  </div>
-</footer>
+${this.manager.body}
 <script nonce="${nonce}" src="${media('layers.js')}"></script>
 <script nonce="${nonce}" src="${media('viewport.js')}"></script>
 <script nonce="${nonce}" src="${media('preview.js')}"></script>
@@ -412,6 +349,14 @@ export class PreviewManager
 
   /** Fires after every render of every preview. */
   readonly onDidRender = this.renders.event;
+
+  private page: string | undefined;
+
+  /** The preview page's markup, shared with `kaku serve` (media/preview.html). */
+  get body(): string {
+    this.page ??= readFileSync(vscode.Uri.joinPath(this.extensionUri, 'media', 'preview.html').fsPath, 'utf8');
+    return this.page;
+  }
 
   constructor(
     readonly extensionUri: vscode.Uri,

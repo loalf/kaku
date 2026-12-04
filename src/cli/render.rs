@@ -200,9 +200,169 @@ pub(crate) fn preview_scale(width: f64, height: f64, scale: f64, max_px: u32) ->
     }
 }
 
-/// Render the target `out` selects from the opened file and write it. Its
-/// fonts are reused when they cover what the target needs; their warnings
-/// are printed unless `font_warnings_shown`.
+/// A target rendered and encoded, before it is written anywhere.
+pub(crate) struct Drawn {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) page: Page,
+    /// The board or layer drawn; `None` for the whole page.
+    pub(crate) root: Option<String>,
+    pub(crate) origins: HashMap<String, kaku::Origin>,
+    /// The canvas area the image shows.
+    pub(crate) area: geom::Rect,
+    /// Image pixels per canvas unit.
+    pub(crate) scale: f64,
+}
+
+impl Drawn {
+    /// The image's size in pixels.
+    pub(crate) fn size(&self) -> (f64, f64) {
+        (
+            (self.area.width * self.scale).ceil(),
+            (self.area.height * self.scale).ceil(),
+        )
+    }
+
+    /// `--layers`: the rendered view and its visible layers, topmost last,
+    /// with their boxes in canvas coordinates. A canvas point (cx, cy) is at
+    /// image pixel ((cx - x) * scale, (cy - y) * scale).
+    pub(crate) fn layer_map(&self) -> serde_json::Value {
+        let layers: Vec<serde_json::Value> = view::paint_order(&self.page, self.root.as_deref())
+            .iter()
+            .map(|l| {
+                let b = l.shape.points_rect();
+                serde_json::json!({
+                    "id": l.shape.id,
+                    "path": l.path,
+                    "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
+                    "line": self.origins.get(&l.shape.id).map(|o| o.line),
+                    "x": b.x,
+                    "y": b.y,
+                    "width": b.width,
+                    "height": b.height,
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "x": self.area.x,
+            "y": self.area.y,
+            "width": self.area.width,
+            "height": self.area.height,
+            "scale": self.scale,
+            "layers": layers,
+        })
+    }
+}
+
+/// The format `out` asks for: --export-type, else the --export file's
+/// extension, else PNG.
+pub(crate) fn format_of(out: &OutputArgs) -> Format {
+    out.export_type
+        .or_else(|| out.export.as_deref().and_then(Format::from_path))
+        .unwrap_or(Format::Png)
+}
+
+/// Render the target `out` selects from the opened file, in the format
+/// [`format_of`] gives. Its fonts are reused when they cover what the target needs; their warnings
+/// go to `warn` unless `font_warnings_shown`, and the renderer's always do.
+pub(crate) fn draw(
+    input: &Input,
+    opened: Opened,
+    font_warnings_shown: bool,
+    out: &OutputArgs,
+    preview: Option<u32>,
+    font_args: &FontArgs,
+    warn: &mut dyn FnMut(&str),
+) -> Result<Drawn> {
+    let format = format_of(out);
+    let raster = matches!(format, Format::Png | Format::Jpeg | Format::Webp);
+    let Opened {
+        doc,
+        fonts: loaded,
+        origins,
+    } = opened;
+    let doc = &doc;
+
+    let (page, node_id) = match select_target(doc, out)? {
+        Target::Page(p) => (p, None),
+        Target::Node(p, id) => (p, Some(id)),
+    };
+    let node = node_id
+        .as_deref()
+        .and_then(|id| page.get(id))
+        .filter(|n| !n.is_root());
+    if font_args.verbose {
+        match node {
+            Some(n) => eprintln!(
+                "rendering {} '{}' ({}) from page '{}'",
+                n.kind, n.name, n.id, page.name
+            ),
+            None => eprintln!("rendering page '{}'", page.name),
+        }
+    }
+
+    let (used, fallbacks) = collect_fonts(&page, node);
+    let (fonts, fresh) = fonts_for(input, loaded, &used, &fallbacks, font_args);
+    if fresh || !font_warnings_shown {
+        for w in &fonts.warnings {
+            warn(w);
+        }
+    }
+
+    let res = Res {
+        doc: Some(doc),
+        fonts: &fonts,
+    };
+    let crop = match &out.around {
+        Some(sel) => {
+            let layers = view::layers(&page);
+            let layer = view::find_layer(&layers, sel)?;
+            Some(
+                render::bounds::get_object_bounds(&page, layer.shape, false)
+                    .expand(out.pad, out.pad),
+            )
+        }
+        None => out.crop,
+    };
+    let renderer = Renderer::new(&page, &res);
+    let background = background_for(out, &page, node.is_none());
+    let rendered = match node {
+        Some(n) => renderer.render_object(n, background.as_deref(), crop),
+        None => renderer.render_page(background.as_deref(), crop),
+    };
+    for w in renderer.take_warnings() {
+        warn(&w);
+    }
+    drop(renderer);
+
+    // A preview only changes raster output: PDF and SVG keep their size.
+    let preview = preview.filter(|_| raster);
+    let scale = match preview {
+        Some(px) => preview_scale(rendered.width, rendered.height, out.export_scale, px),
+        None => out.export_scale,
+    };
+    let bytes = if out.outline_text {
+        export::outline_text(&rendered.svg, fonts)?.into_bytes()
+    } else {
+        export::encode(&rendered.svg, format, scale, preview.is_some(), fonts)?
+    };
+    let root = node.map(|n| n.id.clone());
+    Ok(Drawn {
+        bytes,
+        page,
+        root,
+        origins,
+        area: geom::Rect {
+            x: rendered.x,
+            y: rendered.y,
+            width: rendered.width,
+            height: rendered.height,
+        },
+        scale,
+    })
+}
+
+/// Render the target `out` selects from the opened file and write it, as
+/// [`draw`] does, with its warnings printed.
 pub(crate) fn render(
     input: &Input,
     opened: Opened,
@@ -211,10 +371,7 @@ pub(crate) fn render(
     preview: Option<u32>,
     font_args: &FontArgs,
 ) -> Result<Written> {
-    let format = out
-        .export_type
-        .or_else(|| out.export.as_deref().and_then(Format::from_path))
-        .unwrap_or(Format::Png);
+    let format = format_of(out);
     let output = out
         .export
         .clone()
@@ -232,75 +389,15 @@ pub(crate) fn render(
     if is_dash(&output) && out.layers.as_deref().is_some_and(is_dash) {
         bail!("the image and --layers cannot both go to standard output");
     }
-    let Opened {
-        doc,
-        fonts: loaded,
-        origins,
-    } = opened;
-    let doc = &doc;
-
-    let target = select_target(doc, out)?;
-    let (page, node_id) = match &target {
-        Target::Page(p) => (p, None),
-        Target::Node(p, id) => (p, Some(id.as_str())),
-    };
-    let node = node_id.and_then(|id| page.get(id));
-    let is_page = node.is_none_or(|n| n.is_root());
-    if font_args.verbose {
-        match node.filter(|n| !n.is_root()) {
-            Some(n) => eprintln!(
-                "rendering {} '{}' ({}) from page '{}'",
-                n.kind, n.name, n.id, page.name
-            ),
-            None => eprintln!("rendering page '{}'", page.name),
-        }
-    }
-
-    let (used, fallbacks) = collect_fonts(page, node.filter(|n| !n.is_root()));
-    let (fonts, fresh) = fonts_for(input, loaded, &used, &fallbacks, font_args);
-    if fresh || !font_warnings_shown {
-        for w in &fonts.warnings {
-            eprintln!("warning: {w}");
-        }
-    }
-
-    let res = Res {
-        doc: Some(doc),
-        fonts: &fonts,
-    };
-    let layers = view::layers(page);
-    let crop = match &out.around {
-        Some(sel) => {
-            let layer = view::find_layer(&layers, sel)?;
-            Some(
-                render::bounds::get_object_bounds(page, layer.shape, false)
-                    .expand(out.pad, out.pad),
-            )
-        }
-        None => out.crop,
-    };
-    let renderer = Renderer::new(page, &res);
-    let background = background_for(out, page, is_page);
-    let rendered = match node.filter(|n| !n.is_root()) {
-        Some(n) => renderer.render_object(n, background.as_deref(), crop),
-        None => renderer.render_page(background.as_deref(), crop),
-    };
-    for w in renderer.take_warnings() {
-        eprintln!("warning: {w}");
-    }
-    drop(renderer);
-
-    // A preview only changes raster output: PDF and SVG keep their size.
-    let preview = preview.filter(|_| raster);
-    let scale = match preview {
-        Some(px) => preview_scale(rendered.width, rendered.height, out.export_scale, px),
-        None => out.export_scale,
-    };
-    let bytes = if out.outline_text {
-        export::outline_text(&rendered.svg, fonts)?.into_bytes()
-    } else {
-        export::encode(&rendered.svg, format, scale, preview.is_some(), fonts)?
-    };
+    let drawn = draw(
+        input,
+        opened,
+        font_warnings_shown,
+        out,
+        preview,
+        font_args,
+        &mut |w| eprintln!("warning: {w}"),
+    )?;
     // Read the earlier image before the new one may overwrite it.
     let old = match &out.diff {
         Some(old) => {
@@ -309,65 +406,28 @@ pub(crate) fn render(
         }
         None => None,
     };
-    write_output(&output, &bytes)?;
+    write_output(&output, &drawn.bytes)?;
     if let Some(path) = &out.layers {
-        let root = node.filter(|n| !n.is_root()).map(|n| n.id.as_str());
-        let map = layer_map(page, root, &origins, &rendered, scale);
-        write_output(path, format!("{map}\n").as_bytes())?;
+        write_output(path, format!("{}\n", drawn.layer_map()).as_bytes())?;
     }
     let report = match old {
         Some((old_bytes, old_path)) => diff_report(
             old_bytes.as_deref(),
             &old_path,
-            &bytes,
+            &drawn.bytes,
             &output,
-            (rendered.x, rendered.y, scale),
-            &layers,
-            &origins,
+            (drawn.area.x, drawn.area.y, drawn.scale),
+            &view::layers(&drawn.page),
+            &drawn.origins,
         )?,
         None => Vec::new(),
     };
+    let (width, height) = drawn.size();
     Ok(Written {
         path: output,
-        width: (rendered.width * scale).ceil(),
-        height: (rendered.height * scale).ceil(),
+        width,
+        height,
         report,
-    })
-}
-
-/// `--layers`: the rendered view and its visible layers, topmost last, with
-/// their boxes in canvas coordinates. A canvas point (cx, cy) is at image
-/// pixel ((cx - x) * scale, (cy - y) * scale).
-pub(crate) fn layer_map(
-    page: &Page,
-    root: Option<&str>,
-    origins: &HashMap<String, kaku::Origin>,
-    rendered: &render::RenderedSvg,
-    scale: f64,
-) -> serde_json::Value {
-    let layers: Vec<serde_json::Value> = view::paint_order(page, root)
-        .iter()
-        .map(|l| {
-            let b = l.shape.points_rect();
-            serde_json::json!({
-                "id": l.shape.id,
-                "path": l.path,
-                "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
-                "line": origins.get(&l.shape.id).map(|o| o.line),
-                "x": b.x,
-                "y": b.y,
-                "width": b.width,
-                "height": b.height,
-            })
-        })
-        .collect();
-    serde_json::json!({
-        "x": rendered.x,
-        "y": rendered.y,
-        "width": rendered.width,
-        "height": rendered.height,
-        "scale": scale,
-        "layers": layers,
     })
 }
 

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, FromArgMatches, Parser, Subcommand};
 
 use ::kaku::export::Format;
 use ::kaku::fonts::{self, FontOptions};
@@ -30,6 +30,7 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
         kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
+        kaku serve drawing.kaku                 (a live preview in the browser)\n  \
         kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
         kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
         kaku design.penpot -e design.png        (.penpot files render too)",
@@ -69,7 +70,7 @@ pub(crate) struct Cli {
 }
 
 /// How to read an input given as `-` (standard input).
-#[derive(Args, Debug, Clone)]
+#[derive(Args, Debug, Clone, Default)]
 pub(crate) struct StdinArgs {
     /// With input `-`: the file the text on standard input stands for. Its
     /// directory is where images are looked up, its name labels findings and
@@ -188,6 +189,14 @@ pub(crate) struct OutputArgs {
     /// that map a click on the image to the source.
     #[arg(long = "layers", value_name = "PATH")]
     pub(crate) layers: Option<PathBuf>,
+}
+
+impl Default for OutputArgs {
+    /// The options when none are given: their defaults on the command line.
+    fn default() -> Self {
+        let cmd = OutputArgs::augment_args(clap::Command::new("kaku"));
+        OutputArgs::from_arg_matches(&cmd.get_matches_from(["kaku"])).expect("no options parse")
+    }
 }
 
 impl OutputArgs {
@@ -361,6 +370,22 @@ pub(crate) enum Command {
         out: OutputArgs,
         #[command(flatten)]
         stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// Show a drawing in the browser, redrawn whenever its file is saved:
+    /// the VS Code extension's preview, for any editor. Pick its page or
+    /// board and theme, point at a layer to see its .kaku line, and see
+    /// lint's findings.
+    Serve {
+        /// The .kaku drawing or .penpot file.
+        input: PathBuf,
+        /// Port to listen on, on 127.0.0.1. Default: any free one.
+        #[arg(long, value_name = "N", default_value_t = 0, hide_default_value = true)]
+        port: u16,
+        /// Don't open the browser; only print the address.
+        #[arg(long = "no-open")]
+        no_open: bool,
         #[command(flatten)]
         fonts: FontArgs,
     },

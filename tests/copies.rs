@@ -1,7 +1,9 @@
 //! Some files are kept in two places, because each place must work on its
 //! own: the Claude Code skill in claude-plugin/ ships its own copy of the
 //! format docs, so it works wherever it is installed, and the VS Code
-//! extension is packaged from vscode/ with its own LICENSE.
+//! extension is packaged from vscode/ with its own LICENSE. `kaku serve`
+//! shows the extension's preview page, from a copy in src/ (the crate is
+//! published without vscode/).
 //! `scripts/sync-docs.sh` copies them; this test checks that it was run.
 //! The README shows the drawings in docs/examples/ beside their images, so
 //! it also checks that the README's copies of them are current.
@@ -16,6 +18,14 @@ const COPIES: &[(&str, &str)] = &[
         "claude-plugin/skills/kaku/references/spec.md",
     ),
     ("LICENSE", "vscode/LICENSE"),
+    (
+        "vscode/media/preview.html",
+        "src/cli/serve/web/preview.html",
+    ),
+    ("vscode/media/preview.css", "src/cli/serve/web/preview.css"),
+    ("vscode/media/preview.js", "src/cli/serve/web/preview.js"),
+    ("vscode/media/viewport.js", "src/cli/serve/web/viewport.js"),
+    ("vscode/media/layers.js", "src/cli/serve/web/layers.js"),
 ];
 
 #[test]

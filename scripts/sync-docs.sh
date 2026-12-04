@@ -5,7 +5,9 @@
 # - docs/kaku.md and docs/spec.md: the Claude Code skill ships its own copy
 #   in claude-plugin/skills/kaku/references/, so it works wherever it is
 #   installed;
-# - LICENSE: the VS Code extension is packaged from vscode/, which needs one.
+# - LICENSE: the VS Code extension is packaged from vscode/, which needs one;
+# - the extension's preview page (vscode/media/): `kaku serve` shows it too,
+#   and the crate is published without vscode/, so src/ has a copy.
 #
 # The first path of each pair is the one to edit.
 #
@@ -20,6 +22,9 @@ PAIRS=(
   "docs/spec.md claude-plugin/skills/kaku/references/spec.md"
   "LICENSE vscode/LICENSE"
 )
+for f in preview.html preview.css preview.js viewport.js layers.js; do
+  PAIRS+=("vscode/media/$f src/cli/serve/web/$f")
+done
 
 check=false
 case "${1:-}" in

@@ -86,8 +86,10 @@ A new drawing that uses a font the others don't fails until its font is in
 ships its own copy of both in `claude-plugin/skills/kaku/references/`, so it
 works wherever it is installed. Edit the files in `docs/`, then copy them
 over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
-copy of `LICENSE` in the same way. `cargo test` fails when a copy is out of
-date.
+copy of `LICENSE` in the same way. `kaku serve` shows the extension's preview
+page, so `src/cli/serve/web/` has copies of its files from `vscode/media/`
+(the crate is published without `vscode/`): edit them in `vscode/media/`.
+`cargo test` fails when a copy is out of date.
 
 The examples in `README.md` are the drawings in `docs/examples/`, shown
 beside their images. After changing one, or anything that changes how they

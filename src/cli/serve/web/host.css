@@ -1,0 +1,129 @@
+/* kaku serve's page: the colours VS Code gives its webviews (from its
+   Light Modern and Dark Modern themes), following the system's light or
+   dark mode, and the list of lint's findings. */
+
+:root {
+  color-scheme: light;
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, sans-serif;
+  --vscode-editor-font-family: ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace;
+  --vscode-foreground: #3b3b3b;
+  --vscode-descriptionForeground: #6f6f6f;
+  --vscode-editor-background: #ffffff;
+  --vscode-sideBar-background: #f8f8f8;
+  --vscode-panel-border: #e5e5e5;
+  --vscode-widget-border: #e5e5e5;
+  --vscode-widget-shadow: rgba(0, 0, 0, 0.16);
+  --vscode-editorWidget-background: #f8f8f8;
+  --vscode-editorWidget-border: #c8c8c8;
+  --vscode-focusBorder: #005fb8;
+  --vscode-button-background: #005fb8;
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: #0258a8;
+  --vscode-dropdown-background: #ffffff;
+  --vscode-dropdown-foreground: #3b3b3b;
+  --vscode-toolbar-hoverBackground: rgba(184, 184, 184, 0.31);
+  --vscode-inputOption-activeBackground: rgba(190, 195, 201, 0.25);
+  --vscode-inputOption-activeBorder: #005fb8;
+  --vscode-inputValidation-errorBackground: #f2dede;
+  --vscode-inputValidation-errorBorder: #be1100;
+  --vscode-errorForeground: #d13438;
+  --vscode-editorWarning-foreground: #bf8803;
+  --vscode-editorInfo-foreground: #1a85ff;
+  --vscode-testing-iconPassed: #388a34;
+  --vscode-textLink-foreground: #005fb8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --vscode-foreground: #cccccc;
+    --vscode-descriptionForeground: #9d9d9d;
+    --vscode-editor-background: #1f1f1f;
+    --vscode-sideBar-background: #181818;
+    --vscode-panel-border: #2b2b2b;
+    --vscode-widget-border: #313131;
+    --vscode-widget-shadow: rgba(0, 0, 0, 0.36);
+    --vscode-editorWidget-background: #202020;
+    --vscode-editorWidget-border: #454545;
+    --vscode-focusBorder: #0078d4;
+    --vscode-button-background: #0078d4;
+    --vscode-button-foreground: #ffffff;
+    --vscode-button-hoverBackground: #026ec1;
+    --vscode-dropdown-background: #313131;
+    --vscode-dropdown-foreground: #cccccc;
+    --vscode-toolbar-hoverBackground: rgba(90, 93, 94, 0.31);
+    --vscode-inputOption-activeBackground: rgba(36, 137, 219, 0.51);
+    --vscode-inputOption-activeBorder: #2488db;
+    --vscode-inputValidation-errorBackground: #5a1d1d;
+    --vscode-inputValidation-errorBorder: #be1100;
+    --vscode-errorForeground: #f85149;
+    --vscode-editorWarning-foreground: #cca700;
+    --vscode-editorInfo-foreground: #3794ff;
+    --vscode-testing-iconPassed: #73c991;
+    --vscode-textLink-foreground: #4daafc;
+  }
+}
+
+/* There is no editor here to show a line in. */
+#source,
+#source + .divider,
+#error-go {
+  display: none !important;
+}
+
+/* Lint's findings, below the toolbar's problems badge. */
+.findings {
+  position: fixed;
+  top: 44px;
+  right: 8px;
+  z-index: 10;
+  width: min(480px, calc(100vw - 16px));
+  max-height: min(360px, calc(100vh - 96px));
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--raised-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px var(--shadow);
+  font-size: 12px;
+}
+
+.finding {
+  display: grid;
+  grid-template-columns: 16px max-content 1fr;
+  gap: 6px;
+  align-items: start;
+  padding: 4px 10px;
+}
+
+.finding-dot {
+  width: 8px;
+  height: 8px;
+  margin: 5px 4px;
+  border-radius: 50%;
+  background: var(--info);
+}
+
+.finding-dot.error {
+  background: var(--danger);
+}
+
+.finding-dot.warning {
+  background: var(--warn);
+}
+
+.finding-line {
+  color: var(--muted);
+  font-family: var(--vscode-editor-font-family);
+}
+
+.finding-layer {
+  color: var(--muted);
+}
+
+.findings-empty {
+  padding: 6px 10px;
+  color: var(--muted);
+}

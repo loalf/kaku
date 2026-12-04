@@ -7,3 +7,4 @@ pub mod describe;
 pub mod input;
 pub mod lint;
 pub mod render;
+pub mod serve;
