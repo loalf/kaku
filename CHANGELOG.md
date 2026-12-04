@@ -1,10 +1,12 @@
 # Changelog
 
-What changed in each release of kaku: the command line, the VS Code
-extension, the Figma plugin and the Claude Code plugin, which share a version
-number.
+What changed in each release of kaku: the command line, kaku-viewer, the
+VS Code extension, the Figma plugin and the Claude Code plugin, which share a
+version number.
 
 ## Unreleased
+
+## 0.1.9 — 2026-12-04
 
 - `kaku serve drawing.kaku` shows a drawing in the browser with the VS Code
   extension's preview, redrawn whenever its file is saved: page, board and
