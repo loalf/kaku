@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Potluck – Cook together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --color-brand: #e4572e;
+    --color-brand-dark: #c2411d;
+    --gray-50: #f9fafb;
+    --gray-200: #e5e7eb;
+    --gray-500: #6b7280;
+    --gray-900: #111827;
+    --bg: #ffffff;
+    --surface: var(--gray-50);
+    --text: var(--gray-900);
+    --muted: var(--gray-500);
+    --line: var(--gray-200);
+    --radius-sm: 6px;
+    --radius-lg: 16px;
+    --radius-full: 9999px;
+    --space-2: 8px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --font-sans: "Inter", system-ui, sans-serif;
+    --text-sm: 14px;
+    --text-base: 16px;
+    --font-weight-bold: 700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220;
+      --surface: #151d2e;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --line: #273247;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: var(--text); font-size: var(--text-base); line-height: 1.5; }
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 20px 64px; border-bottom: 1px solid var(--line); }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+  .nav { display: flex; gap: 32px; }
+  .nav a { color: var(--muted); text-decoration: none; font-size: var(--text-sm); font-weight: 500; }
+  .hero { padding: 96px 64px; background: linear-gradient(135deg, var(--surface), var(--bg)); display: flex; gap: 64px; align-items: center; }
+  .hero-copy { flex: 1; }
+  .hero h1 { font-size: 56px; line-height: 1.1; margin: 0 0 20px; letter-spacing: -1px; }
+  .hero p { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0 0 32px; }
+  .hero img { width: 360px; height: 360px; border-radius: var(--radius-lg); object-fit: cover; box-shadow: 0 20px 40px rgba(0,0,0,0.12); }
+  .actions { display: flex; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: var(--radius-full); font-weight: 600; font-size: 15px; text-decoration: none; }
+  .btn-primary { background: var(--color-brand); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .pills { display: flex; gap: 8px; margin-top: 28px; }
+  .pill { padding: 4px 12px; border-radius: var(--radius-full); background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .features { padding: 80px 64px; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-6); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 28px; }
+  .card .icon { width: 44px; height: 44px; border-radius: 12px; background: var(--color-brand); display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+  .card h3 { margin: 0 0 8px; font-size: 20px; }
+  .card p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+  .footer { padding: 32px 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+</style>
+</head>
+<body>
+  <header class="header">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--color-brand)"/><path d="M7 13h10v3a3 3 0 01-3 3h-4a3 3 0 01-3-3z" fill="#fff"/></svg>
+      Potluck
+    </div>
+    <nav class="nav"><a href="#">Recipes</a><a href="#">Groups</a><a href="#">Pricing</a><a href="#">Sign in</a></nav>
+  </header>
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>Cook together,<br>eat better.</h1>
+      <p>Plan shared meals with friends, split the shopping list, and keep every recipe your group loves in <strong>one place</strong>.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#">Start a potluck</a>
+        <a class="btn btn-primary" href="#">Join</a>
+        <a class="btn btn-ghost" href="#">See how it works</a>
+      </div>
+      <div class="pills"><span class="pill">Vegan</span><span class="pill">Gluten free</span><span class="pill">Under 30 minutes</span></div>
+    </div>
+    <img src="pot.png" alt="A cooking pot">
+  </section>
+  <section class="features">
+    <article class="card">
+      <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <h3>Shared lists</h3>
+      <p>Everyone adds what they bring. Nobody shows up with a fourth potato salad.</p>
+    </article>
+    <article class="card">
+      <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <h3>Recipe box</h3>
+      <p>Save the dishes your group loves, with notes on who made them best.</p>
+    </article>
+    <article class="card">
+      <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <h3>Smart splits</h3>
+      <p>Track who paid for what and settle up in one tap after dinner.</p>
+    </article>
+  </section>
+  <footer class="footer"><span>© 2026 Potluck</span><span class="sr-only">Hidden</span><span>Made for hungry friends</span><a class="btn btn-ghost" href="#">Contact us</a></footer>
+</body>
+</html>
