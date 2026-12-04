@@ -6,6 +6,8 @@ number.
 
 ## Unreleased
 
+## 0.1.7 — 2026-12-04
+
 - The documentation and `kaku --help` present `.kaku` as the format at the
   centre, with Penpot and Figma as places to export a drawing to. The help's
   examples use `.kaku` drawings; `.penpot` files work as before.
@@ -16,6 +18,9 @@ number.
   Claude draws with instead of ASCII art, the picture under a `kaku` command
   that renders, proposals drawn above a question that offers `.kaku` files,
   a `/kaku-pane` that follows the drawing being worked on, and `/kaku-show`.
+- Rendering, `lint`, `describe` and `kaku figma` read a `.kaku` drawing
+  straight from memory instead of through a `.penpot` file: 25–40% faster
+  on larger drawings (7–10% for PNG renders), with the same results.
 
 ## 0.1.6 — 2026-12-04
 
