@@ -29,7 +29,7 @@ impl Emitter<'_> {
     /// `parent_lay`: the layout of the board `it` is in.
     pub(super) fn emit(
         &mut self,
-        it: &Item,
+        it: Item,
         parent: &str,
         frame: &str,
         index: usize,
@@ -83,8 +83,8 @@ impl Emitter<'_> {
         m.insert("flipY".into(), Value::Null);
         m.insert("proportionLock".into(), json!(false));
         m.insert("proportion".into(), json!(1));
-        m.insert("fills".into(), Value::Array(it.fills.clone()));
-        m.insert("strokes".into(), Value::Array(it.strokes.clone()));
+        m.insert("fills".into(), Value::Array(it.fills));
+        m.insert("strokes".into(), Value::Array(it.strokes));
         if matches!(it.body, Body::Rect | Body::Board { .. }) {
             for (k, r) in ["r1", "r2", "r3", "r4"].iter().zip(it.radii) {
                 m.insert((*k).into(), json!(r));
@@ -102,10 +102,9 @@ impl Emitter<'_> {
         if !it.shadows.is_empty() {
             let shadows: Vec<Value> = it
                 .shadows
-                .iter()
+                .into_iter()
                 .enumerate()
-                .map(|(k, s)| {
-                    let mut s = s.clone();
+                .map(|(k, mut s)| {
                     s["id"] = json!(make_id(&format!("{id}|shadow|{k}")));
                     s
                 })
@@ -200,24 +199,26 @@ impl Emitter<'_> {
                 m.insert("layoutItemAlignSelf".into(), json!(a.penpot()));
             }
         }
-        match &it.body {
+        match it.body {
             Body::Board { clip, children } => {
                 m.insert("hideFillOnExport".into(), json!(false));
                 if !clip {
                     m.insert("showContent".into(), json!(true));
                 }
                 let lay = it.lay.as_deref();
+                // Grid cells need each child's flow, which emitting moves.
+                let flows: Vec<Flow> = children.iter().map(|c| c.flow.clone()).collect();
                 let mut ids: Vec<String> = children
-                    .iter()
+                    .into_iter()
                     .enumerate()
                     .map(|(i, c)| self.emit(c, &id, &id, i, &path, lay))
                     .collect();
                 if let Some(lay) = lay {
                     if lay.mode == Mode::Grid {
-                        let placed: Vec<(&Flow, String)> = children
+                        let placed: Vec<(&Flow, String)> = flows
                             .iter()
                             .zip(&ids)
-                            .map(|(c, cid)| (&c.flow, cid.clone()))
+                            .map(|(f, cid)| (f, cid.clone()))
                             .collect();
                         let cell_id = |r: usize, c: usize| make_id(&format!("{id}|cell|{r}|{c}"));
                         m.insert(
@@ -232,7 +233,7 @@ impl Emitter<'_> {
             }
             Body::Group { children } => {
                 let ids: Vec<Value> = children
-                    .iter()
+                    .into_iter()
                     .enumerate()
                     .map(|(i, c)| json!(self.emit(c, &id, frame, i, &path, None)))
                     .collect();
@@ -240,7 +241,7 @@ impl Emitter<'_> {
             }
             Body::Text { content, grow } => {
                 m.insert("growType".into(), json!(grow));
-                m.insert("content".into(), content.clone());
+                m.insert("content".into(), content);
             }
             _ => {}
         }

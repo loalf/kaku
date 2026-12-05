@@ -885,7 +885,7 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
             comp_meta: &c.comp_meta,
         };
         let top: Vec<Value> = items
-            .iter()
+            .into_iter()
             .enumerate()
             .map(|(i, it)| json!(em.emit(it, ROOT_ID, ROOT_ID, i, "", None)))
             .collect();
