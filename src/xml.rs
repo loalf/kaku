@@ -1,7 +1,5 @@
 //! A tiny SVG element tree with serialization.
 
-use std::fmt::Write;
-
 #[derive(Debug, Clone)]
 pub enum Node {
     El(El),
@@ -98,12 +96,19 @@ impl El {
         out.push('<');
         out.push_str(&self.tag);
         for (k, v) in &self.attrs {
-            let _ = write!(out, " {}=\"{}\"", k, escape(v));
+            out.push(' ');
+            out.push_str(k);
+            out.push_str("=\"");
+            escape_into(out, v);
+            out.push('"');
         }
         if !self.style.is_empty() {
             out.push_str(" style=\"");
             for (k, v) in &self.style {
-                let _ = write!(out, "{}:{};", k, escape(v));
+                out.push_str(k);
+                out.push(':');
+                escape_into(out, v);
+                out.push(';');
             }
             out.push('"');
         }
@@ -115,7 +120,9 @@ impl El {
         for c in &self.children {
             c.write(out);
         }
-        let _ = write!(out, "</{}>", self.tag);
+        out.push_str("</");
+        out.push_str(&self.tag);
+        out.push('>');
     }
 }
 
@@ -131,7 +138,7 @@ impl Node {
     pub fn write(&self, out: &mut String) {
         match self {
             Node::El(e) => e.write(out),
-            Node::Text(t) => out.push_str(&escape(t)),
+            Node::Text(t) => escape_into(out, t),
         }
     }
 }
@@ -142,19 +149,63 @@ impl From<El> for Node {
     }
 }
 
-pub fn escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&apos;"),
+/// Append `s` to `out`, escaped for XML text and quoted attribute values.
+pub fn escape_into(out: &mut String, s: &str) {
+    // Copy the runs between the bytes that need escaping whole: most values
+    // (numbers, ids, base64 image data) have none. Those bytes are all
+    // ASCII, which never occurs inside a multi-byte UTF-8 character, so the
+    // runs are whole characters.
+    let mut run = 0;
+    for (i, b) in s.bytes().enumerate() {
+        let entity = match b {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' => "&quot;",
+            b'\'' => "&apos;",
             // Characters that are not allowed in XML 1.0.
-            c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
-            c => out.push(c),
-        }
+            b if b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r') => "",
+            _ => continue,
+        };
+        out.push_str(&s[run..i]);
+        out.push_str(entity);
+        run = i + 1;
     }
-    out
+    out.push_str(&s[run..]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn escaped(s: &str) -> String {
+        let mut out = String::from("[");
+        escape_into(&mut out, s);
+        out
+    }
+
+    #[test]
+    fn escapes_markup_and_drops_characters_xml_does_not_allow() {
+        assert_eq!(escaped("plain 1.5"), "[plain 1.5");
+        assert_eq!(
+            escaped(r#"<a href="x">Tom & 'Jo'</a>"#),
+            "[&lt;a href=&quot;x&quot;&gt;Tom &amp; &apos;Jo&apos;&lt;/a&gt;"
+        );
+        assert_eq!(escaped("a\u{1}b\tc\nd\re\u{1f}"), "[ab\tc\nd\re");
+        assert_eq!(escaped("café <ñ> 日本&"), "[café &lt;ñ&gt; 日本&amp;");
+        assert_eq!(escaped(""), "[");
+    }
+
+    #[test]
+    fn writes_attributes_styles_and_text_escaped() {
+        let mut el = El::new("text")
+            .attr("title", "a<b")
+            .child(Node::Text("x & y".into()));
+        el.set_style("font-family", "\"Noto Sans\"");
+        assert_eq!(
+            el.to_string(),
+            r#"<text title="a&lt;b" style="font-family:&quot;Noto Sans&quot;;">x &amp; y</text>"#
+        );
+        assert_eq!(El::new("rect").attr("x", 1).to_string(), r#"<rect x="1"/>"#);
+    }
 }
