@@ -6,6 +6,19 @@ version number.
 
 ## Unreleased
 
+## 0.1.10 — 2026-12-05
+
+- Large drawings render much faster, and look the same. On a 14-page app
+  design of 11,000 lines, one page takes 0.37 s instead of 2.4 s, and every
+  page 15 s instead of 44 s. Font files from `--fonts-dir` and `fonts`
+  folders are read once instead of for every text measured, each text and
+  image is measured or read once, and only the page drawn is turned into
+  shapes. `lint` and `describe` are faster too.
+- html2kaku (`html2kaku/`) captures a live web page as a `.kaku` drawing:
+  the layers the browser drew, components for the parts that repeat, and
+  design tokens from the page's CSS variables, with Light and Dark themes
+  when the page has a dark mode. See its README.
+
 ## 0.1.9 — 2026-12-04
 
 - `kaku serve drawing.kaku` shows a drawing in the browser with the VS Code
