@@ -760,3 +760,17 @@ fn ids_are_stable() {
     let b = build(src).unwrap();
     assert_eq!(shape(&a, "R")["id"], shape(&b, "R")["id"]);
 }
+
+#[test]
+fn an_image_used_many_times_is_embedded_once() {
+    // The same file twice, and again by another path.
+    let b = build(
+        "board B 300x100\n  image A 0,0 10x10 \"docs/examples/cooking-pot.png\"\n  image C 20,0 10x10 \"docs/examples/cooking-pot.png\"\n  image D 40,0 10x10 \"docs/examples/./cooking-pot.png\"\n",
+    )
+    .unwrap();
+    assert_eq!(b.media.len(), 1);
+    let id = |name| shape(&b, name)["fills"][0]["fillImage"]["id"].clone();
+    assert_eq!(id("A"), b.media[0].media["id"]);
+    assert_eq!(id("C"), id("A"));
+    assert_eq!(id("D"), id("A"));
+}

@@ -331,11 +331,32 @@ impl Compiler<'_> {
         line: usize,
     ) -> Result<Value, Diag> {
         let path = self.ctx.base_dir.join(src);
-        let bytes = std::fs::read(&path).map_err(|e| {
+        let (id, w, h, mime) = match self.media_paths.get(&path) {
+            Some(m) => m.clone(),
+            None => {
+                let m = self.read_image(&path, src, line)?;
+                self.media_paths.insert(path, m.clone());
+                m
+            }
+        };
+        let name = Path::new(src)
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        Ok(
+            json!({"fillOpacity": 1, "fillImage": {"id": id, "width": w, "height": h, "mtype": mime,
+                                                  "name": name, "keepAspectRatio": keep_ratio}}),
+        )
+    }
+
+    /// The media for the image at `path` (written `src`), added to the file
+    /// unless an image with the same content already was.
+    fn read_image(&mut self, path: &Path, src: &str, line: usize) -> Result<MediaRef, Diag> {
+        let bytes = std::fs::read(path).map_err(|e| {
             Diag::error(line, format!("cannot read image '{}': {e}", path.display()))
         })?;
         let hash = hex(&Blake2b::<U32>::digest(&bytes));
-        let (id, w, h, mime) = match self.media_ids.get(&hash) {
+        Ok(match self.media_ids.get(&hash) {
             Some(m) => m.clone(),
             None => {
                 let reader = image::ImageReader::new(Cursor::new(&bytes))
@@ -374,14 +395,6 @@ impl Compiler<'_> {
                 self.media_ids.insert(hash, entry.clone());
                 entry
             }
-        };
-        let name = Path::new(src)
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
-        Ok(
-            json!({"fillOpacity": 1, "fillImage": {"id": id, "width": w, "height": h, "mtype": mime,
-                                                  "name": name, "keepAspectRatio": keep_ratio}}),
-        )
+        })
     }
 }

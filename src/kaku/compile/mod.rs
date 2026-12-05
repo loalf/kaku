@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Cursor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use blake2::{Blake2b, Digest, digest::consts::U32};
 use serde_json::{Map, Value, json};
@@ -125,8 +125,11 @@ struct Compiler<'a> {
     ctx: &'a Ctx<'a>,
     errors: Vec<Diag>,
     media: Vec<BuiltMedia>,
-    /// content hash -> (media id, width, height, mime)
-    media_ids: HashMap<String, (String, u32, u32, &'static str)>,
+    /// content hash -> the media made from that content
+    media_ids: HashMap<String, MediaRef>,
+    /// Image path -> its media, so an image used many times is read and
+    /// hashed once.
+    media_paths: HashMap<PathBuf, MediaRef>,
     next_board_x: f64,
     file_id: String,
     /// Component definitions by name, compiled on first use.
@@ -151,6 +154,9 @@ struct Compiler<'a> {
     /// Line -> the styles the text uses (none of which sets a font).
     font_default: BTreeMap<usize, Option<String>>,
 }
+
+/// An image's media id, width, height and mime type.
+type MediaRef = (String, u32, u32, &'static str);
 
 /// A number, and the token it came from.
 type NumToken = (f64, Option<String>);
@@ -771,6 +777,7 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
         errors: Vec::new(),
         media: Vec::new(),
         media_ids: HashMap::new(),
+        media_paths: HashMap::new(),
         next_board_x: 0.0,
         file_id: file_id.clone(),
         comp_nodes: HashMap::new(),
