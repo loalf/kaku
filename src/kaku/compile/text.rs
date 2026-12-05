@@ -567,6 +567,16 @@ impl Compiler<'_> {
             },
             (None, None) => ("auto-width", 1.0e6, 0.0),
         };
+        if align != "left" && n.props.iter().any(|(k, _)| k == "align") {
+            let noop = grow == "auto-width" && !content.contains('\n');
+            let entry = self
+                .align_noop
+                .entry(line)
+                .or_insert(Some((align.clone(), in_flow)));
+            if !noop {
+                *entry = None;
+            }
+        }
         let (w, h) = self.measure_text(w, h, grow, &root)?;
         let mut it = Item::new(
             n,

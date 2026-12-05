@@ -46,6 +46,106 @@ fn read_quoted(chars: &[char], i: &mut usize, line: usize) -> Result<String, Dia
     ))
 }
 
+/// An option key that quotes a name with spaces, as an override target can:
+/// `"Meta text"=`, `"Meta text".color=`, `Cta/"Meta text"=`. Each
+/// `/`-separated part is bare or quoted, a quoted one followed directly by
+/// `/`, `.` or `=`, and `.attr` may follow the last part. Returns the key
+/// and the position after its `=`, or `None` when the token is no such key.
+fn quoted_key(chars: &[char], start: usize) -> Option<(String, usize)> {
+    let mut key = String::new();
+    let mut j = start;
+    let mut quoted = false;
+    loop {
+        if chars.get(j) == Some(&'"') {
+            j += 1;
+            loop {
+                match *chars.get(j)? {
+                    '"' => break,
+                    '\\' => {
+                        key.push(match *chars.get(j + 1)? {
+                            'n' => '\n',
+                            't' => '\t',
+                            other => other,
+                        });
+                        j += 2;
+                    }
+                    c => {
+                        key.push(c);
+                        j += 1;
+                    }
+                }
+            }
+            j += 1;
+            quoted = true;
+        } else {
+            while let Some(&c) = chars.get(j) {
+                if matches!(c, '/' | '.' | '=' | '"' | '(' | ')') || c.is_whitespace() {
+                    break;
+                }
+                key.push(c);
+                j += 1;
+            }
+        }
+        match chars.get(j) {
+            Some('/') => {
+                key.push('/');
+                j += 1;
+            }
+            Some('.' | '=') => break,
+            _ => return None,
+        }
+    }
+    if !quoted {
+        return None;
+    }
+    if chars[j] == '.' {
+        key.push('.');
+        j += 1;
+        while let Some(&c) = chars.get(j) {
+            if c == '=' {
+                break;
+            }
+            if matches!(c, '"' | '/' | '.' | '(' | ')') || c.is_whitespace() {
+                return None;
+            }
+            key.push(c);
+            j += 1;
+        }
+    }
+    (chars.get(j) == Some(&'=')).then_some((key, j + 1))
+}
+
+/// An option's value, from `i` (just after its `=`). A quoted value is a
+/// string; in a list or a path, an item may be quoted too
+/// (`hide=Status,"Action bar"`).
+fn read_value(chars: &[char], i: &mut usize, line: usize) -> Result<String, Diag> {
+    let mut buf = String::new();
+    let mut depth = 0usize;
+    while *i < chars.len() {
+        let c = chars[*i];
+        if depth == 0 && c.is_whitespace() {
+            break;
+        }
+        if c == '"' && depth == 0 && (buf.is_empty() || buf.ends_with([',', '/'])) {
+            buf.push_str(&read_quoted(chars, i, line)?);
+            if !matches!(chars.get(*i), Some(',' | '/')) {
+                break;
+            }
+            continue;
+        }
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if !(depth > 0 && c.is_whitespace()) {
+            buf.push(c);
+        }
+        *i += 1;
+    }
+    Ok(buf)
+}
+
 fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
     let chars: Vec<char> = text.chars().collect();
     let mut toks = Vec::new();
@@ -53,6 +153,12 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
     while i < chars.len() {
         if chars[i].is_whitespace() {
             i += 1;
+            continue;
+        }
+        if let Some((key, after)) = quoted_key(&chars, i) {
+            i = after;
+            let value = read_value(&chars, &mut i, line)?;
+            toks.push(Tok::Kv(key, value));
             continue;
         }
         if chars[i] == '"' {
@@ -70,14 +176,11 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
             match c {
                 '(' => depth += 1,
                 ')' => depth = depth.saturating_sub(1),
-                '=' if key.is_none() && depth == 0 => {
+                '=' if depth == 0 => {
                     key = Some(std::mem::take(&mut buf));
                     i += 1;
-                    if i < chars.len() && chars[i] == '"' {
-                        buf = read_quoted(&chars, &mut i, line)?;
-                        break;
-                    }
-                    continue;
+                    buf = read_value(&chars, &mut i, line)?;
+                    break;
                 }
                 _ => {}
             }
@@ -90,7 +193,9 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
             Some(k) if k.is_empty() => {
                 return Err(Diag::error(
                     line,
-                    format!("missing option name before '={buf}'"),
+                    format!(
+                        "missing option name before '={buf}' (quote a name with spaces right before its =: \"Meta text\"=...)"
+                    ),
                 ));
             }
             Some(k) => toks.push(Tok::Kv(k, buf)),
@@ -173,6 +278,42 @@ mod tests {
                 Tok::Word("10x10".into()),
                 Tok::Kv("fill".into(), "linear(#fff,#000,90)".into()),
             ]
+        );
+    }
+
+    #[test]
+    fn quoted_names_in_keys_and_lists() {
+        let kv = |k: &str, v: &str| Tok::Kv(k.into(), v.into());
+        assert_eq!(
+            toks(r#"use Row "Meta text"="20 min" "Meta text".color=#fff Cta/"Big label"=Go"#)[2..],
+            [
+                kv("Meta text", "20 min"),
+                kv("Meta text.color", "#fff"),
+                kv("Cta/Big label", "Go"),
+            ]
+        );
+        assert_eq!(
+            toks(r#"use Row hide=Status,"Action bar" show="Tab bar"/Label,Icon"#)[2..],
+            [
+                kv("hide", "Status,Action bar"),
+                kv("show", "Tab bar/Label,Icon"),
+            ]
+        );
+        // A string followed by anything else is still a string.
+        assert_eq!(
+            toks(r#"text T "Hi"size=12 "a"b"#)[2..],
+            [
+                Tok::Str("Hi".into()),
+                kv("size", "12"),
+                Tok::Str("a".into()),
+                Tok::Word("b".into()),
+            ]
+        );
+        assert!(
+            lex_line(r#"use Row "Meta text" ="x""#, 1)
+                .unwrap_err()
+                .msg
+                .contains("quote a name with spaces right before its =")
         );
     }
 

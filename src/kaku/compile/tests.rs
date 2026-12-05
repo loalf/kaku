@@ -783,3 +783,155 @@ fn an_image_used_many_times_is_embedded_once() {
     assert_eq!(id("C"), id("A"));
     assert_eq!(id("D"), id("A"));
 }
+
+fn first_error(src: &str) -> String {
+    match build(src) {
+        Err(e) => e[0].msg.clone(),
+        Ok(_) => panic!("no error in {src}"),
+    }
+}
+
+#[test]
+fn quoted_names_are_override_and_hide_targets() {
+    let b = build(
+        "component Row w=200 h=hug layout=column\n  text \"Meta text\" \"a\"\n  text Status \"b\"\n  text \"Side note\" \"c\"\nboard B 400x100\n  use Row 0,0 \"Meta text\"=\"20 min\" \"Meta text\".color=#ff0000 hide=Status,\"Side note\"\n",
+    )
+    .unwrap();
+    let shapes = b.pages[0].shapes();
+    // The copy's shapes come after the main's.
+    let meta = shapes.iter().rfind(|s| s["name"] == "Meta text").unwrap();
+    let leaf = &meta["content"]["children"][0]["children"][0]["children"][0];
+    assert_eq!(leaf["text"], "20 min");
+    assert_eq!(leaf["fills"][0]["fillColor"], "#FF0000");
+    let hidden: Vec<_> = shapes
+        .iter()
+        .filter(|s| s["hidden"] == true)
+        .map(|s| s["name"].clone())
+        .collect();
+    assert_eq!(hidden, [json!("Status"), json!("Side note")]);
+    // And in a variant line.
+    assert!(
+        build(
+            "component C w=100 h=hug layout=column\n  variant S=A\n  variant S=B \"Meta text\"=\"x\" hide=\"Side note\"\n  text \"Meta text\" \"a\"\n  text \"Side note\" \"b\"\n",
+        )
+        .is_ok()
+    );
+    assert!(first_error("palette \"my red\"=#FF0000\n").contains("palette names are one word"));
+}
+
+#[test]
+fn what_copies_cannot_change_is_explained() {
+    let card = "component Card w=200 h=hug layout=column padding=16\n  rect Bar w=fill h=20 #000000\n  text Title \"Hi\"\n";
+    let e = first_error(&format!(
+        "{card}board B 400x200\n  use Card 0,0 padding=24\n"
+    ));
+    assert!(
+        e.starts_with("a copy can't set 'padding=': a copy takes w=, h="),
+        "{e}"
+    );
+    assert!(
+        e.ends_with("give 'Card' a variant with padding=24 and pick it on the copy"),
+        "{e}"
+    );
+    let e = first_error(&format!("{card}board B 400x200\n  use Card 0,0 Bar.w=20\n"));
+    assert!(e.starts_with("a copy can't change 'Bar.w=':"), "{e}");
+    assert!(e.contains("size the copy itself (w=20)"), "{e}");
+    let e = first_error(&format!(
+        "{card}board B 400x200\n  use Card 0,0 Bar.stroke=#000/1\n"
+    ));
+    assert!(
+        e.contains("for another stroke, give 'Card' a variant with Bar.stroke=#000/1"),
+        "{e}"
+    );
+    let e = first_error(&format!(
+        "{card}board B 400x200\n  use Card 0,0 Bar.color=#fff\n"
+    ));
+    assert!(
+        e.contains("'Bar' isn't one: set its fill with Bar=C"),
+        "{e}"
+    );
+    let e = first_error(&format!(
+        "{card}board B 400x200\n  use Card 0,0 Title.fill=#fff\n"
+    ));
+    assert!(e.contains("set its colour with Title.color=C"), "{e}");
+    // A variant that sets a copy's own layout options.
+    let e = first_error(&format!(
+        "{card}component F w=300 h=hug layout=column\n  variant D=A\n  variant D=B Cook.padding=8\n  use Card name=Cook\n"
+    ));
+    assert!(
+        e.starts_with("'Cook' is a copy of 'Card', and a copy can't set 'padding='"),
+        "{e}"
+    );
+    assert!(
+        e.contains("give component 'Card' a variant with padding=8"),
+        "{e}"
+    );
+    // A variant may still size a copy.
+    assert!(
+        build(&format!(
+            "{card}component F w=300 h=hug layout=column\n  variant D=A\n  variant D=B Cook.w=100\n  use Card name=Cook\n"
+        ))
+        .is_ok()
+    );
+}
+
+#[test]
+fn unknown_names_are_listed_closest_first() {
+    let e = first_error(
+        "tokens Core\n  typography web.logo font=Inter size=20\nstyle body size=14\nboard B 100x100\n  text T 0,0 \"x\" style=logo\n",
+    );
+    assert_eq!(
+        e,
+        "unknown style 'logo' (styles: body); for the typography token, write typo={web.logo}"
+    );
+    let e = first_error(
+        "component Icon/pen 10x10\n  rect R 0,0 5x5\ncomponent Logo/Full 10x10\n  rect R 0,0 5x5\nboard B 100x100\n  use Brand/Logo 0,0\n",
+    );
+    assert!(e.contains("(components: Logo/Full, Icon/pen)"), "{e}");
+    let many: Vec<String> = (0..30).map(|i| format!("n{i:02}")).collect();
+    let list = known_names(many.iter().map(String::as_str).collect(), "x");
+    assert!(list.ends_with("n19, ... and 10 more"), "{list}");
+    let e = first_error("board B w=hug h=hug layout=row gap=-10\n");
+    assert!(
+        e.starts_with("gap can't be negative ('-10'): to overlap shapes"),
+        "{e}"
+    );
+}
+
+#[test]
+fn align_on_a_text_without_a_box_is_a_warning() {
+    let warned = |src: &str| -> Vec<String> {
+        build(src)
+            .unwrap()
+            .notes
+            .iter()
+            .filter(|d| d.msg.contains("does nothing here"))
+            .map(|d| format!("{}: {}", d.line.unwrap_or(0), d.msg))
+            .collect()
+    };
+    let w = warned("board B 300x100\n  text T 10,10 \"Hi\" align=center\n");
+    assert_eq!(
+        w,
+        [
+            "2: align=center does nothing here: a text without a box is as wide as its line. Give it w=N or WxH to align it in that width"
+        ]
+    );
+    let w = warned("board B w=300 h=hug layout=column\n  text T \"Hi\" align=right\n");
+    assert!(
+        w[0].ends_with("Give it w=fill to align it across its layout, or w=N"),
+        "{w:?}"
+    );
+    // A box, more than one line, a style's alignment, a variant that
+    // gives it a box, a copy whose text has two lines: nothing to say.
+    for src in [
+        "board B 300x100\n  text T 10,10 w=200 \"Hi\" align=center\n",
+        "board B 300x100\n  text T 10,10 200x40 \"Hi\" align=center\n",
+        "board B 300x100\n  text T 10,10 \"Hi\\nthere\" align=center\n",
+        "board B 300x100\n  text T 10,10 \"Hi\" align=left\n",
+        "style c align=center\nboard B 300x100\n  text T 10,10 \"Hi\" style=c\n",
+        "component C w=hug h=hug layout=column\n  variant S=A\n  variant S=B T.w=100\n  text T \"Hi\" align=center\n",
+        "component C w=hug h=hug layout=column\n  text T \"Hi\" align=center\nboard B 300x100\n  use C 0,0 T=\"Two\\nlines\"\n",
+    ] {
+        assert!(warned(src).is_empty(), "{src}");
+    }
+}

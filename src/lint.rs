@@ -290,6 +290,19 @@ pub(crate) fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
     Some((rgb, fill.fill_opacity.unwrap_or(1.0), size, weight))
 }
 
+/// The font size from which a word alone on a text's last line is reported.
+const ORPHAN_SIZE: f64 = 24.0;
+
+/// A contrast ratio to one decimal (`3.9`), or to two, rounded down, when
+/// one would hide that it falls short of `needed` (`4.47`, not `4.5`).
+pub(crate) fn fmt_ratio(ratio: f64, needed: f64) -> String {
+    if ratio < needed && (ratio * 10.0).round() / 10.0 >= needed {
+        format!("{:.2}", (ratio * 100.0).floor() / 100.0)
+    } else {
+        format!("{ratio:.1}")
+    }
+}
+
 /// How a text stands out from what is behind it.
 pub(crate) struct TextContrast {
     pub(crate) ratio: f64,
@@ -683,6 +696,19 @@ impl<'a> Linter<'a> {
                     ),
                 ));
             }
+            // Display type only: in running text a short last line is
+            // normal, while a headline's stands out (24px and up, where
+            // WCAG's large text starts).
+            if let Some(word) = &m.orphan
+                && text_style(s).is_some_and(|(_, _, size, _)| size >= ORPHAN_SIZE)
+            {
+                found.push((
+                    Level::Hint,
+                    format!(
+                        "'{word}' is alone on the last line: shorten the text, widen its box, or break the line earlier with \\n"
+                    ),
+                ));
+            }
             if let Some((word, w)) = m.too_wide {
                 found.push((
                     Level::Warning,
@@ -701,8 +727,10 @@ impl<'a> Linter<'a> {
             found.push((
                 Level::Warning,
                 format!(
-                    "low contrast {:.1}:1 against '{}' (aim for {}:1)",
-                    c.ratio, c.backdrop, c.needed
+                    "low contrast {}:1 against '{}' (aim for {}:1)",
+                    fmt_ratio(c.ratio, c.needed),
+                    c.backdrop,
+                    c.needed
                 ),
             ));
         }
@@ -1658,5 +1686,40 @@ mod tests {
             off.iter().any(|m| m.contains("left edge is 1px off 'A'")),
             "{off:?}"
         );
+    }
+
+    #[test]
+    fn a_headline_word_alone_on_its_last_line_is_a_hint() {
+        // FakeRes: each character is half the font size wide, so at 40px
+        // "aa bb " is 120 wide and "cc" goes to a line of its own.
+        let orphans = |text: &str, size: u32, w: u32| -> Vec<String> {
+            let src =
+                format!("board B 400x400\n  text T 0,0 w={w} \"{text}\" font=Inter size={size}\n");
+            lint_all(&src)
+                .into_iter()
+                .filter(|m| m.contains("alone on the last line"))
+                .collect()
+        };
+        assert_eq!(
+            orphans("aa bb cc", 40, 130),
+            [
+                "2: 'cc' is alone on the last line: shorten the text, widen its box, or break the line earlier with \\n"
+            ]
+        );
+        // Body text, a line break written into the text, two words that
+        // wrap one per line, a text that fits: nothing.
+        assert!(orphans("aa bb cc", 20, 65).is_empty());
+        assert!(orphans("aa bb\\ncc", 40, 130).is_empty());
+        assert!(orphans("aa bb", 40, 70).is_empty());
+        assert!(orphans("aa bb cc", 40, 200).is_empty());
+    }
+
+    #[test]
+    fn contrast_just_short_of_the_aim_shows_it() {
+        assert_eq!(fmt_ratio(4.47, 4.5), "4.47");
+        assert_eq!(fmt_ratio(4.499, 4.5), "4.49");
+        assert_eq!(fmt_ratio(3.94, 4.5), "3.9");
+        assert_eq!(fmt_ratio(2.96, 3.0), "2.96");
+        assert_eq!(fmt_ratio(7.04, 4.5), "7.0");
     }
 }

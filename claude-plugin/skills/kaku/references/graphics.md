@@ -35,8 +35,6 @@ section of `kaku.md` (a cooking pot, 20 lines) is a model illustration.
 - Use `mirror=center` for symmetric parts, `repeat=` for rows, `rotate=` for
   tilt, `opacity=` or `@0.3` colours for highlights and shadows,
   `blend=multiply` for shading.
-- Lint's "hidden behind" and "nearly invisible" findings catch shapes lost
-  under others or blending into the background.
 
 ## Social and marketing graphics
 

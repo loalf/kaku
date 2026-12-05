@@ -127,8 +127,8 @@ pub(crate) struct OutputArgs {
     )]
     pub(crate) export_scale: f64,
 
-    /// Node or page to export, by id or exact name. Default: the first page with content.
-    #[arg(short = 'n', long = "export-node", value_name = "ID|NAME")]
+    /// Node or page to export, by id, exact name or layer path (`Board/Group/Layer`, as lint prints it). Default: the first page with content.
+    #[arg(short = 'n', long = "export-node", value_name = "ID|NAME|PATH")]
     pub(crate) export_node: Option<String>,
 
     /// Export this page (id or name), or restrict --export-node name lookups to it.

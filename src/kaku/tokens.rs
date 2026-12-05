@@ -719,7 +719,7 @@ pub fn resolve(sets: &[TokenSet], themes: &[ThemeDef], pick: &[String]) -> (Toke
                     errors.push(Diag::error(
                         t.line,
                         format!(
-                            "token '{}' sits inside token '{head}': a token can't also be a group",
+                            "token '{}' sits inside token '{head}': a token can't also be a group, so rename '{head}' to a leaf of it, such as '{head}.default'",
                             t.name
                         ),
                     ));

@@ -272,6 +272,12 @@ impl Builder {
             "palette" => {
                 for t in rest {
                     match t {
+                        Tok::Kv(k, _) if k.contains(char::is_whitespace) => {
+                            self.errors.push(Diag::error(
+                                l.line,
+                                format!("palette names are one word, as shapes use them: '{k}' has a space"),
+                            ))
+                        }
                         Tok::Kv(k, v) => {
                             self.doc.palette.insert(k.clone(), (v.clone(), l.line));
                         }

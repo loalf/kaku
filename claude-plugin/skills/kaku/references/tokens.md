@@ -28,8 +28,6 @@ success, warning, danger and info, each with a background and a foreground.
 
 - Lower-case, dot-separated, general to specific: `color.fg.muted`,
   `type.heading`, `radius.lg`.
-- A name can't also be a group: `color.text` and `color.text.muted` cannot
-  both exist. Use a leaf such as `default`: `color.fg.default`.
 - Numeric scales for primitives (`gray.50 ... gray.950`, `space.1 ...
   space.16` on a 4 px base), t-shirt or role names for semantic tokens.
 - Use the same names the code will use. If a codebase already has tokens or

@@ -69,16 +69,15 @@ at a time.
 ## iOS
 
 - Status bar 54 pt high (time on the left, signal and battery on the
-  right). Leave the Dynamic Island out: it is hardware, and in Dark it is
-  black on black (lint: "nearly invisible").
+  right). Leave the Dynamic Island out: it is hardware.
 - Navigation: a large title (34 pt bold) at about y = 96-114, 16 pt side
   margins. Standard nav bar 44 pt.
 - Tab bar: 49 pt plus the 34 pt home indicator area (83 total), 2-5 tabs,
   icons about 24-28 pt over 10 pt labels, the selected tab in the accent
   colour. Home indicator 134x5 pt, 8 pt above the bottom.
-- Lists: rows at least 44 pt, insets 16 pt, amounts and values right-aligned
-  in a fixed text box; grouped lists on a
-  `#F2F2F7`-style background with white rounded sections in Light.
+- Lists: rows at least 44 pt, insets 16 pt, amounts and values
+  right-aligned; grouped lists on a `#F2F2F7`-style background with white
+  rounded sections in Light.
 - Type: SF Pro isn't on Google Fonts: Inter is the stand-in, unless the
   user has the SF files. Body 17, subhead 15, footnote
   13, caption 12, tab label 10.

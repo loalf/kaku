@@ -6,8 +6,7 @@ The syntax every design job needs; "Look it up" says where the rest is.
 
 `keyword Name arguments... options...`; indentation nests under a
 `board`, `group` or `component`; later lines paint on top. `X,Y` is from
-the board's top-left. Names: bare words or `"quoted"`, unique among
-siblings; one that copies override or hide must have no spaces.
+the board's top-left. Names: bare words or `"quoted"`.
 
 ```
 board Card 400x240 white                  # no X,Y: boards go left to right
@@ -42,14 +41,13 @@ board Notes 360x200 white
 ```
 
 - No size: fits the text; `w=N` wraps; `w=fill` wraps in a layout; `WxH`
-  is fixed. No `h=`. `\n` breaks a line. Also `ls=`, `color=`,
-  `typo={token}`, `italic underline upper`...
-- `align=` on an auto-width text does nothing: give it a box (`Amount`).
-- Every text needs a font: a style with `font=` or `typo=`; every
-  typography token `font= size= weight= lh=`. Else: Source Sans Pro.
+  is fixed. `\n` breaks a line. Also `ls=`, `color=`, `typo={token}`,
+  `italic underline upper`...
+- Give every text a font (`font=`, or a style or `typo=` with one), and
+  every typography token `font= size= weight= lh=`.
 - Only Google Fonts download. Others (SF Pro, a brand's): their files in
-  a `fonts` folder next to the drawing, found by itself (`--fonts-dir` is
-  for one elsewhere), or the closest Google font, and say so.
+  a `fonts` folder next to the drawing, or the closest Google font, and
+  say so.
 - A shape's own options win over its styles, later styles over earlier.
 
 ## Tokens and themes
@@ -71,10 +69,9 @@ board Home 400x200 {color.bg}
 ```
 
 - `TYPE [GROUP] name=value`; types also `border-radius`, `sizing`,
-  `font-family`... Always braced. A name can't also be a group.
+  `font-family`...
 - The first theme is active, later sets win; theme sets hold only what
   changes. `--theme Dark` renders another.
-- `{color.blue}@0.5` loses the token link: make a tint token.
 
 ## Components and variants
 
@@ -88,9 +85,9 @@ board Bar 400x80 #F8FAFC
   use Button 120,20 Kind=Ghost Label="Cancel" name=Cancel
 ```
 
-- A copy overrides only texts (`Label="Go"`), images (`Photo="b.png"`),
-  fills (`Back=C`), `Label.color=C`, nested parts (`Cta/Label=`, a copy
-  named `name=Cta`) and `hide=A,B`. Strokes, sizes, layouts: variants.
+- A copy overrides texts (`Label="Go"`), images (`Photo="b.png"`), fills
+  (`Back=C`), `Label.color=C`, nested parts (`Cta/Label=`, a copy named
+  `name=Cta`) and `hide=A,B`; the rest is a variant.
 - A variant line gives every property, then component options (fill,
   `w=`, `layout=`...), `Shape=` and `Shape.option=` (every shape of that
   name), `hide=`, `show=` (for `hidden` shapes). No new shapes. A copy
@@ -110,7 +107,7 @@ board Page w=1200 h=hug white layout=column gap=24 padding=48,120
 
 - Children have no X,Y (`absolute` keeps it). Also `align-items=`,
   `wrap`, `cols=1fr,240,auto`; on a child `align-self=`, `col=`, `span=2`.
-- `w=`/`h=`: a number, `fill` or `hug`; `fill` in a hug board gets 0.
+- `w=`/`h=`: a number, `fill` or `hug`.
 
 ## Commands
 

@@ -99,6 +99,15 @@ inside parentheses. While scanning:
   error.
 - Later `=` signs are part of the value.
 
+**Quoted names in options.** So that a name with spaces can be an override
+target (section 10.3), an option's key may quote it: `"Meta text"="20 min"`,
+`"Meta text".color=C`, `Cta/"Meta text"="Go"`. A key is one or more parts
+separated by `/`, each a bare word or a string, then optionally `.` and an
+attribute, then `=`; a string part must be followed directly by `/`, `.` or
+`=`. A string followed by anything else stays a string. In a value, a
+string may also start an item after `,` or `/`: `hide=Status,"Action bar"`
+is the list `Status` and `Action bar`.
+
 **Comments at the end of a line.** A word that is exactly `#`, or that
 starts with `//`, ends the line: it and everything after it are ignored. A
 `#` glued to other text (`#E4572E`, `a#b`) is not a comment. An option's
@@ -744,7 +753,9 @@ is an error. Overrides keep the copy linked to its component.
 A target is a path of shape names separated by `/`. Each part is looked up
 below the shape found so far: first among its direct children, then depth
 first through their descendants. The first match is taken. A target that
-matches nothing is an error, and the message lists the names available.
+matches nothing is an error, and the message lists the names available. A
+name with spaces is quoted (section 3.1): `"Meta text"="20 min"`,
+`hide="Action bar"`.
 
 Names of nested copies are the names given with `name=` in the component, so
 `Cta/Label="Go"` reaches `Label` inside the copy named `Cta`.
@@ -971,8 +982,8 @@ syntax errors, and so is the line for findings that are not about a line
 
 **Lint** *(informative)*. On a valid document, `kaku lint` adds warnings and
 hints about likely design mistakes: clipped or covered shapes, text overflow,
-low contrast, edges behind text, uneven spacing and near-misses in
-alignment. These are not part of validity: a document with warnings is
+low contrast, edges behind text, alignment that does nothing, a headline's
+last word alone on its line, uneven spacing and near-misses in alignment. These are not part of validity: a document with warnings is
 still valid. The list of checks is in [kaku.md](kaku.md#what-lint-checks).
 
 ## 13. Exporting to Penpot and Figma (informative)

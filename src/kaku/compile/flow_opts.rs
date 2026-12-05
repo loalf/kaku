@@ -75,6 +75,12 @@ impl Compiler<'_> {
                     toks.push(("row-gap", rt.clone()));
                     toks.push(("column-gap", ct.clone()));
                 }
+                _ if g.split(',').any(|v| parse_num(v).is_some_and(|v| v < 0.0)) => self.err(
+                    line,
+                    format!(
+                        "gap can't be negative ('{g}'): to overlap shapes (a stack of avatars), place them with X,Y in a board without layout="
+                    ),
+                ),
                 _ => self.err(
                     line,
                     format!("gap must be N or ROW,COLUMN (numbers or tokens), not '{g}'"),

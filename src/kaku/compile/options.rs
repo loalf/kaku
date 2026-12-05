@@ -238,6 +238,33 @@ pub(super) fn parse_num(s: &str) -> Option<f64> {
 }
 
 impl Compiler<'_> {
+    /// `unknown style 'logo'`, with the styles there are, and the
+    /// typography token the name may have meant (`typo={web.logo}`).
+    fn unknown_style(&self, name: &str) -> String {
+        let styles: Vec<&str> = self.doc.styles.keys().map(String::as_str).collect();
+        let known = if styles.is_empty() {
+            "no styles are defined".to_string()
+        } else {
+            format!("styles: {}", super::known_names(styles, name))
+        };
+        let mut typos: Vec<&str> = self
+            .tokens
+            .map
+            .iter()
+            .filter(|(k, (_, v))| {
+                matches!(v, Resolved::Typo(_)) && (*k == name || k.ends_with(&format!(".{name}")))
+            })
+            .map(|(k, _)| k.as_str())
+            .collect();
+        typos.sort();
+        match typos.first() {
+            Some(t) => format!(
+                "unknown style '{name}' ({known}); for the typography token, write typo={{{t}}}"
+            ),
+            None => format!("unknown style '{name}' ({known})"),
+        }
+    }
+
     pub(super) fn props(&mut self, n: &Node, in_layout: bool) -> Props {
         let own_keys: Vec<&str> = n.props.iter().map(|(k, _)| k.as_str()).collect();
         let mut kv: Vec<Opt> = Vec::new();
@@ -270,7 +297,10 @@ impl Compiler<'_> {
                             }
                         }
                     }
-                    None => self.err(n.line, format!("unknown style '{name}'")),
+                    None => {
+                        let msg = self.unknown_style(name);
+                        self.err(n.line, msg);
+                    }
                 }
             }
         }

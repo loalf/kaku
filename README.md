@@ -202,7 +202,7 @@ Everything here works the same on `.penpot` files (see
 | `-e, --export <PATH>` | Output file (alias `-o, --out`), or `-` for standard output (pass `-t` then, PNG otherwise). Default: `<input name>.<ext>` in the current directory |
 | `-t, --export-type <TYPE>` | `png`, `jpeg`, `webp`, `pdf` or `svg`. Default: from the output extension, else `png` |
 | `-s, --export-scale <N>` | Scale factor, default `1` |
-| `-n, --export-node <ID\|NAME>` | Shape (usually a board) or page to export. Default: first page with content |
+| `-n, --export-node <ID\|NAME\|PATH>` | Shape (usually a board) or page to export, or a layer by its path as lint prints it (`Board/Group/Layer`). Default: first page with content |
 | `-p, --page <ID\|NAME>` | Export this page, or restrict `--export-node` name lookups to it |
 | `-b, --background <COLOR\|none>` | Page exports default to the page's canvas color; node exports to transparent |
 | `--crop <X,Y,WxH>` | Render only this area, in canvas coordinates (as in `.kaku` files and lint output), with the design around it in place |

@@ -119,6 +119,27 @@ pub fn paint_order<'a>(page: &'a Page, root: Option<&str>) -> Vec<Layer<'a>> {
     out
 }
 
+/// The layers a path that matches none may mean: those named like its
+/// last part whose paths hold its other parts in order (`Screen/Bar/Tab`
+/// for `Screen/Tab`).
+pub fn path_candidates<'a, 'p>(layers: &'a [Layer<'p>], sel: &str) -> Vec<&'a Layer<'p>> {
+    let parts: Vec<&str> = sel.split('/').collect();
+    let [first, .., last] = parts.as_slice() else {
+        return Vec::new();
+    };
+    layers
+        .iter()
+        .filter(|l| l.shape.name == *last)
+        .filter(|l| {
+            let mut have = l.path.split('/');
+            have.next() == Some(*first)
+                && parts[1..parts.len() - 1]
+                    .iter()
+                    .all(|p| have.any(|h| h == *p))
+        })
+        .collect()
+}
+
 /// The layer `sel` names: an id, a path (`Board/Group/Layer`) or a name
 /// used by only one layer.
 pub fn find_layer<'a, 'p>(layers: &'a [Layer<'p>], sel: &str) -> Result<&'a Layer<'p>> {
@@ -136,7 +157,18 @@ pub fn find_layer<'a, 'p>(layers: &'a [Layer<'p>], sel: &str) -> Result<&'a Laye
         .filter(|l| l.shape.parent_id.as_deref() == Some(crate::model::ROOT_ID))
         .collect();
     match named.as_slice() {
-        [] => bail!("no visible layer with id, path or name '{sel}'"),
+        [] => match path_candidates(layers, sel).as_slice() {
+            [] => bail!("no visible layer with id, path or name '{sel}'"),
+            found => bail!(
+                "no visible layer with path '{sel}': a path names every layer on the way, as in {}",
+                found
+                    .iter()
+                    .take(5)
+                    .map(|l| l.path.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        },
         [one] => Ok(one),
         _ if top.len() == 1 => Ok(top[0]),
         many => {
@@ -381,6 +413,31 @@ mod tests {
             .find(|s| s.name == "B")
             .unwrap();
         assert_eq!(paths(Some(&b.id)), ["B", "B/R4"]);
+    }
+
+    #[test]
+    fn a_path_that_skips_a_layer_gets_the_full_one() {
+        let built = build(
+            "board Screen 100x100\n  group Bar\n    group Tabs\n      rect Tab 0,0 10x10\n  rect Tab 20,0 10x10\nboard Other 50x50\n  rect Tab 0,0 5x5\n",
+        )
+        .unwrap();
+        let doc = built.into_document();
+        let page = doc.load_page(doc.pages().next().unwrap()).unwrap();
+        let layers = paint_order(&page, None);
+        let near = |sel: &str| -> Vec<String> {
+            path_candidates(&layers, sel)
+                .into_iter()
+                .map(|l| l.path.clone())
+                .collect()
+        };
+        assert_eq!(near("Screen/Tabs/Tab"), ["Screen/Bar/Tabs/Tab"]);
+        assert_eq!(near("Screen/Tab"), ["Screen/Bar/Tabs/Tab", "Screen/Tab"]);
+        assert!(near("Tab").is_empty());
+        let err = find_layer(&layers, "Screen/Tabs/Tab").err().unwrap();
+        assert_eq!(
+            err.to_string(),
+            "no visible layer with path 'Screen/Tabs/Tab': a path names every layer on the way, as in Screen/Bar/Tabs/Tab"
+        );
     }
 
     #[test]

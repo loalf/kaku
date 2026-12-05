@@ -4,6 +4,7 @@
 //! makes: options of the component, and edits to the shapes in it. Both are
 //! applied to the source tree, so a variant compiles like any component.
 
+use super::components::{COPY_KEYS, is_shape_option};
 use super::{Arg, Diag, Kind, Node, allowed_keys, component_names, flag_names};
 use crate::kaku::parse::VariantDef;
 
@@ -461,6 +462,17 @@ fn one_edit(
         (Kind::Use, "") => Err(format!(
             "'{target}' is a copy: change a shape in it ({target}/Shape=...) or one of its options or properties ({target}.w=fill, {target}.Size=L)"
         )),
+        (Kind::Use, _) if is_shape_option(attr) && !COPY_KEYS.contains(&attr) => {
+            let of = if n.name == target {
+                String::new()
+            } else {
+                format!(" of '{}'", n.name)
+            };
+            Err(format!(
+                "'{target}' is a copy{of}, and a copy can't set '{attr}=' (only w=, h=, hide=, its properties and overrides): give component '{}' a variant with {attr}={val}, and pick it here with {target}.PROPERTY=VALUE",
+                n.name
+            ))
+        }
         (Kind::Use, _) => {
             n.props.retain(|(k, _)| k != attr);
             n.props.push((attr.to_string(), val.to_string()));

@@ -164,7 +164,7 @@ component Stats 0,1400 w=1440 h=hug {color.bg.subtle} layout=grid cols=4 gap={sp
 # Each card picks its icon variant.
 component Features 0,1900 w=1440 h=hug {color.bg.default} layout=column align-items=center gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
-  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Grid.cols=1 Grid.gap={space.lg}
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Header/Title="Fast hardware,\nhonest pricing" Grid.cols=1 Grid.gap={space.lg}
   use SectionHeader name=Header Eyebrow="Why Basalt" Title="Fast hardware, honest pricing" Lead="The same machines we run our own platform on, without the cloud-tax: no egress fees, no surprise line items."
   board Grid w=fill h=hug none layout=grid cols=3 gap={space.xl}
     use Feature w=fill Icon=Cpu Title="Dedicated vCPUs" Body="AMD EPYC cores reserved for your server, never shared or oversold."
@@ -178,7 +178,7 @@ component Features 0,1900 w=1440 h=hug {color.bg.default} layout=column align-it
 # Standard is the Featured variant of Plan.
 component Pricing 0,3800 w=1440 h=hug {color.bg.subtle} layout=column align-items=center gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
-  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Plans.cols=1 Plans.gap={space.lg} Note.w=fill
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Header.Device=Mobile Header.w=fill Header/Title="Simple,\npredictable pricing" Plans.cols=1 Plans.gap={space.lg} Note.w=fill
   use SectionHeader name=Header Eyebrow="Pricing" Title="Simple, predictable pricing" Lead="Billed by the hour and capped at the monthly price. Bandwidth, IPv4 and snapshots included."
   board Plans w=fill h=hug none layout=grid cols=4 gap={space.xl}
     use Plan w=fill
@@ -190,7 +190,7 @@ component Pricing 0,3800 w=1440 h=hug {color.bg.subtle} layout=column align-item
 # A panel inside the section's margins: a row on desktop, a column on mobile.
 component Cta 0,6400 w=1440 h=hug {color.bg.default} layout=column padding={space.section},{space.margin}
   variant Device=Desktop
-  variant Device=Mobile w=390 padding={space.sectionM},{space.marginM} Panel.layout=column Panel.align-items=start Panel.gap={space.xl} Panel.padding={space.xxl},{space.xl} CtaTitle.style=h2m CtaLead.style=leadM Actions.layout=column Actions.w=fill Primary.w=fill Secondary.w=fill
+  variant Device=Mobile w=390 padding={space.sectionM},{space.marginM} Panel.layout=column Panel.align-items=start Panel.gap={space.xl} Panel.padding={space.xxl},{space.xl} CtaTitle.style=h2m CtaTitle="Your first server\nis on us" CtaLead.style=leadM Actions.layout=column Actions.w=fill Primary.w=fill Secondary.w=fill
   board Panel w=fill h=hug {color.accent.soft} r={radius.xl} layout=row justify-content=space-between align-items=center gap={space.xxl} padding={space.xxxl},{space.sectionM}
     board Text w=fill h=hug none layout=column gap={space.md}
       text CtaTitle w=fill "Your first server is on us" style=h2

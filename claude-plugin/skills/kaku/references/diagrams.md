@@ -145,8 +145,7 @@ boards, each a value text, a `rect Bar w=56 h=VALUE` and an axis label.
   back between two boxes in a row can curve below them:
   `path Back "M300,88 C300,140 84,140 84,88"`.
 - Labels 12 px and muted, 8 px right of a vertical arrow, or with y about
-  20 above a horizontal one (a text's y is its top). Lint warns when an
-  arrow runs through one.
+  20 above a horizontal one (a text's y is its top).
 - A box fits its label at about 8 px per character (14 px text) plus 32.
 - Few colours: neutral boxes, one accent for what matters (start and end,
   the main path), a second fill only to mark a kind (external, a queue).

@@ -131,6 +131,33 @@ pub fn select(doc: &Document, page: Option<&str>, node: Option<&str>) -> Result<
         }
     }
     match by_name.len() {
+        // A layer's path, as lint, describe and --around print it.
+        0 if sel.contains('/') => {
+            let mut near = Vec::new();
+            for info in &pages {
+                let loaded = doc.load_page(info)?;
+                let layers = view::paint_order(&loaded, None);
+                if let Some(l) = layers.iter().find(|l| l.path == sel) {
+                    let id = l.shape.id.clone();
+                    return Ok(Target::Node(loaded, id));
+                }
+                near.extend(
+                    view::path_candidates(&layers, sel)
+                        .iter()
+                        .map(|l| l.path.clone()),
+                );
+            }
+            if near.is_empty() {
+                bail!(
+                    "no node or page with id, name or path '{sel}' (use --list to see boards and pages)"
+                )
+            }
+            near.truncate(5);
+            bail!(
+                "no layer with path '{sel}': a path names every layer on the way, as in {}",
+                near.join(", ")
+            )
+        }
         0 => bail!("no node or page with id or name '{sel}' (use --list to see boards and pages)"),
         1 => {
             let (page_id, _, shape_id, _) = by_name.remove(0);
@@ -399,6 +426,29 @@ mod tests {
         // Already small enough: unchanged.
         assert_eq!(preview_scale(480.0, 360.0, 1.0, 800), 1.0);
         assert_eq!(preview_scale(400.0, 400.0, 2.0, 800), 2.0);
+    }
+
+    #[test]
+    fn a_node_is_selected_by_its_layer_path() {
+        let src = "board Screen 200x100\n  group Bar\n    group Tabs\n      rect Tab 0,0 20x20\n  rect Tab 50,0 20x20\n";
+        let input = Input::bytes(src.as_bytes().to_vec(), Some("t.kaku".into()));
+        let opened = open::open(&input, &open::Options::default())
+            .unwrap()
+            .unwrap_or_else(|d| panic!("{d:?}"));
+        let Target::Node(page, id) =
+            select(&opened.doc, None, Some("Screen/Bar/Tabs/Tab")).unwrap()
+        else {
+            panic!("not a node")
+        };
+        assert_eq!(page.get(&id).unwrap().x, 0.0);
+        let err = select(&opened.doc, None, Some("Screen/Tabs/Tab"))
+            .err()
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            err,
+            "no layer with path 'Screen/Tabs/Tab': a path names every layer on the way, as in Screen/Bar/Tabs/Tab"
+        );
     }
 
     #[test]

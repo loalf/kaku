@@ -118,9 +118,8 @@ kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one pa
 - `lint` and `check` lint the whole file; `-n` only picks what to render.
   `check` without `-e` writes `F.png` in the current directory: `lint` is
   the pass with no image.
-- Render `-n` takes a name or an id (`--list`); `describe -n` and `--around`
-  also take the full path lint prints (`Screen/Bar/Tab`, not `Screen/Tab`).
-  A name several layers share needs its own `name=`, or the id.
+- `-n` and `--around` take a name, an id (`--list`) or the path lint
+  prints.
 - Edit with targeted edits rather than rewriting the file, and avoid
   `sed -i` (it differs between macOS and Linux).
 
@@ -155,14 +154,10 @@ called flawed work "polished": be strict, and name what is still wrong.
   unless deliberately not.
 - **Alignment**: everything sits on the grid; rows start at the same x;
   centred things are really centred (check, don't assume).
-- **Text**: nothing touches or crowds; headlines break in sensible places
-  (no single orphan word; `\n` for display type); every text uses its
-  intended font, none falls back to Source Sans Pro.
-- **Colour**: text contrast 4.5:1 (3:1 at 24px+, or 18.66px+ bold); every
-  shape visible against what it sits on, in every theme; accents sparing.
-  Muted greys pass on white and fail on a tinted canvas; white on mid
-  orange, red or green usually fails 4.5:1 (a deeper fill, or dark text).
-  Lint checks the real background: trust it over intuition.
+- **Text**: nothing touches or crowds; headlines break in sensible places;
+  every text uses its intended font.
+- **Colour**: lint checks contrast in the theme it renders, so lint every
+  theme; accents sparing.
 - **Completeness**: every icon drawn, no placeholder left by accident, no
   leftover default grey shapes; the frame sized to the content, no stray
   empty space.

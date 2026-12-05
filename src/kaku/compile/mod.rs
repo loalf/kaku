@@ -165,6 +165,11 @@ struct Compiler<'a> {
     font_set: BTreeMap<usize, String>,
     /// Line -> the styles the text uses (none of which sets a font).
     font_default: BTreeMap<usize, Option<String>>,
+    /// Text lines with their own `align=`: the alignment and whether the
+    /// text is in a layout, while every text made from the line is one line
+    /// that sizes to fit (so the alignment does nothing); `None` once one
+    /// isn't.
+    align_noop: BTreeMap<usize, Option<(String, bool)>>,
     /// Text sizes already measured: every copy of a component, and every
     /// pass of a layout, measures its texts again.
     text_sizes: RefCell<HashMap<TextKey, Option<(f64, f64)>>>,
@@ -198,6 +203,35 @@ fn token_types_for(attr: &str) -> &'static [&'static str] {
         "width" | "height" => &["sizing", "dimension"],
         _ => &[],
     }
+}
+
+/// Known names for an "unknown name" error: those like `wanted` first (with
+/// its last part in them, `Logo/Full` for `Brand/Logo`, or their last part
+/// in it), and at most 20, so a large file's list stays readable.
+pub(super) fn known_names(mut names: Vec<&str>, wanted: &str) -> String {
+    const MAX: usize = 20;
+    let last = |s: &str| {
+        s.rsplit(['/', '.'])
+            .next()
+            .unwrap_or(s)
+            .trim()
+            .to_lowercase()
+    };
+    let w = last(wanted);
+    let like = |s: &str| {
+        let l = last(s);
+        l == w
+            || (w.len() >= 3 && s.to_lowercase().contains(&w))
+            || (l.len() >= 3 && w.contains(&l))
+    };
+    names.sort();
+    names.dedup();
+    names.sort_by_key(|s| !like(s));
+    let mut out = names[..names.len().min(MAX)].join(", ");
+    if names.len() > MAX {
+        out.push_str(&format!(", ... and {} more", names.len() - MAX));
+    }
+    out
 }
 
 /// `font-size` -> `fontSize` (Penpot's JSON keys).
@@ -810,6 +844,7 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
         notes: Vec::new(),
         font_set: BTreeMap::new(),
         font_default: BTreeMap::new(),
+        align_noop: BTreeMap::new(),
         text_sizes: RefCell::default(),
     };
     let (resolved, token_errors) = tokens::resolve(&doc.token_sets, &doc.themes, ctx.themes);
@@ -928,6 +963,24 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
             drawing: Arc::clone(&drawing),
         })
         .collect();
+    for (line, noop) in std::mem::take(&mut c.align_noop) {
+        let Some((align, in_flow)) = noop else {
+            continue;
+        };
+        let fix = if in_flow {
+            "Give it w=fill to align it across its layout, or w=N"
+        } else {
+            "Give it w=N or WxH to align it in that width"
+        };
+        let mut d = Diag::error(
+            line,
+            format!(
+                "align={align} does nothing here: a text without a box is as wide as its line. {fix}"
+            ),
+        );
+        d.level = crate::diag::Level::Warning;
+        c.notes.push(d);
+    }
     if let Some((&first, family)) = c.font_set.iter().next() {
         let family = family.clone();
         for (line, styles) in std::mem::take(&mut c.font_default) {

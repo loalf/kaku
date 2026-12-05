@@ -124,6 +124,7 @@ board Home 600x380
   differences variants.
   `A/B` reaches B inside A (e.g. a nested copy renamed with `name=`).
   `hide=A,B` hides shapes, `name="Layer"` renames the copy, `repeat=` works.
+  Quote a name with spaces: `"Meta text"="20 min"`, `hide=A,"Action bar"`.
 - Copies have the component's size; texts with auto width/height re-measure.
   Overrides are recorded as Penpot overrides, so the copy stays linked.
 - Palette colours become the file's library colours and text styles with
@@ -360,7 +361,9 @@ that come from one line (a component's copies, `repeat=` copies) are
 reported once, on that line.
 
 - syntax and option errors (with the expected arguments, e.g. `w=312` for
-  a text's wrap width), unknown colours (with the palette's names)
+  a text's wrap width), unknown colours (with the palette's names), options
+  a copy can't change (`Bar.w=`, `padding=` on a copy: with what it can, and
+  the variant to make instead)
 - design tokens: unknown names, a token of the wrong type for the option
   (a colour as a radius), loops, maths that doesn't work out, a theme
   whose sets leave a reference undefined; hints when a token colour can't
@@ -372,6 +375,8 @@ reported once, on that line.
 - shapes completely hidden behind an opaque rectangle
 - a shape with `w=fill` or `h=fill` that its layout gives no space
 - text overflowing a fixed box, or a word wider than its box
+- `align=center` or `right` written on a text without a box, where it does
+  nothing (the text is as wide as its one line): give it `w=` or `WxH`
 - text contrast below WCAG (4.5:1, or 3:1 for large text)
 - a shape drawn across text, or a shape's edge running behind the letters
   (e.g. a wave line through a title, a horizon splitting a word)
@@ -384,11 +389,14 @@ reported once, on that line.
   other texts set one
 - two texts side by side on one line with almost no space between them
   (less than 0.3 × the larger font size)
-- hints: uneven spacing in a card or panel (one gap between rows much
-  bigger than the others; space below the last row that doesn't match the
-  top or side margin); edges or centres 0.5–1px off alignment (not across
-  the thickness of a 1–2px rule); duplicate names among siblings (not in a
-  component with variants, whose lines change every shape with a name)
+- hints: a word alone on the last line of a headline that wraps (24px and
+  up, where it stands out; body text is left alone): shorten the text,
+  widen its box or break it earlier with `\n`; uneven spacing in a card or
+  panel (one gap between rows much bigger than the others; space below the
+  last row that doesn't match the top or side margin); edges or centres
+  0.5–1px off alignment (not across the thickness of a 1–2px rule);
+  duplicate names among siblings (not in a component with variants, whose
+  lines change every shape with a name)
 
 For example, after lengthening the title of a recipe card so it
 wraps onto the line below:

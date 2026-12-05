@@ -137,6 +137,9 @@ pub struct Measure {
     pub height: f64,
     /// First word that is wider than the box on its own (wrapping texts only).
     pub too_wide: Option<(String, f64)>,
+    /// First word left alone on the last line of a paragraph that wraps,
+    /// after a line of two words or more (an orphan).
+    pub orphan: Option<String>,
 }
 
 pub fn layout(shape: &Shape, res: &dyn Resources) -> Vec<PositionData> {
@@ -240,6 +243,21 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
 
     // Break into lines.
     let mut lines: Vec<(Line, &str)> = Vec::new();
+    let mut orphan = None;
+    // The lines a run of text between line breaks wrapped into: a single
+    // word on the last one, after a fuller line, is an orphan.
+    let mut check_orphan = |run: &[(Line, &str)]| {
+        let words = |l: &Line| -> Vec<String> {
+            let text: String = l.tokens.iter().map(|t| t.text.as_str()).collect();
+            text.split_whitespace().map(str::to_string).collect()
+        };
+        if let [.., (before, _), (last, _)] = run {
+            let last = words(last);
+            if orphan.is_none() && last.len() == 1 && words(before).len() >= 2 {
+                orphan = last.into_iter().next();
+            }
+        }
+    };
     for p in &paragraphs {
         let mut line = Line {
             tokens: Vec::new(),
@@ -247,6 +265,7 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
         };
         let mut width = 0.0;
         let mut pushed_any = false;
+        let mut run_start = lines.len();
         for t in &p.tokens {
             if t.hard_break {
                 let base = line.tokens.last().map(|t| t.style).unwrap_or(t.style);
@@ -260,6 +279,10 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
                     ),
                     &p.align,
                 ));
+                if wrap {
+                    check_orphan(&lines[run_start..]);
+                }
+                run_start = lines.len();
                 pushed_any = true;
                 width = 0.0;
                 continue;
@@ -286,6 +309,9 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
         }
         if !line.tokens.is_empty() || !pushed_any || p.tokens.last().is_some_and(|t| t.hard_break) {
             lines.push((line, &p.align));
+        }
+        if wrap {
+            check_orphan(&lines[run_start..]);
         }
     }
 
@@ -378,6 +404,7 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
             width: widest,
             height: total,
             too_wide,
+            orphan,
         },
     )
 }

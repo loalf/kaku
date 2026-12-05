@@ -12,14 +12,14 @@ guide's section (docs/kaku.md), or with --spec the specification's
   path          0.4 KB  path: SVG path data
   styles        0.5 KB  style=: saved options and how they merge; also page and file
   components    1.7 KB  component and use: copies, overrides, nested copies
-  overrides     2.0 KB  what a copy can change: texts, colours, images, hide=; A/B targets
-  names         1.0 KB  names, and paths such as Card/Title that reach a shape inside
+  overrides     2.1 KB  what a copy can change: texts, colours, images, hide=; A/B targets
+  names         1.1 KB  names, and paths such as Card/Title that reach a shape inside
   variants      2.2 KB  variant: one component in several versions; picking one with use
   layout        2.9 KB  layout=row|column|grid: gap, padding, fill and hug, alignment
   grid          1.4 KB  layout=grid: cols=, rows=, col=, row=, span=
   tokens        3.4 KB  design tokens: sets, types, {references}, maths, themes
   themes        0.8 KB  theme: which token sets apply; --theme
-  checks        3.6 KB  what kaku lint checks; kaku check, --diff, --crop, --around
+  checks        4.0 KB  what kaku lint checks; kaku check, --diff, --crop, --around
   export        2.2 KB  what kaku build (Penpot) and kaku figma make of a drawing
   grammar       1.8 KB  the format's grammar, in EBNF
   limitations   1.5 KB  what the format can't do yet

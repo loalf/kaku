@@ -347,7 +347,11 @@ impl<'a> Describer<'a> {
             } else {
                 String::new()
             };
-            out.push(format!("contrast {:.1}:1 on {}{low}", c.ratio, c.backdrop));
+            out.push(format!(
+                "contrast {}:1 on {}{low}",
+                lint::fmt_ratio(c.ratio, c.needed),
+                c.backdrop
+            ));
         }
         out
     }

@@ -6,6 +6,21 @@ version number.
 
 ## Unreleased
 
+- Overrides, variant lines and `hide=`/`show=` reach shapes whose names have
+  spaces, quoted: `use Row "Meta text"="20 min" hide=Status,"Action bar"`.
+- `-n` takes a layer's path as lint prints it (`Screen/Bar/Tab`) besides a
+  name or id, and a path that skips a layer, given to `-n`, `--around` or
+  `describe -n`, is answered with the full one.
+- lint warns about `align=center` or `right` on a text without a box, where
+  it does nothing, and hints at a word left alone on the last line of a
+  headline (24px and up). A contrast just short of the aim shows two
+  decimals (`4.47:1`, not `4.5:1`).
+- Errors say what to do instead: an option a copy can't change (`Bar.w=`,
+  `padding=` on a copy, or on a copy in a variant line) lists what a copy
+  can change and the variant to make; an unknown style points to a
+  typography token of that name (`typo={web.logo}`); unknown components
+  and styles are listed closest first, at most 20; a negative `gap`, a token
+  that is also a group and a palette name with a space say how to fix them.
 - `kaku help TOPIC` prints one part of the format docs, which are built
   into kaku: `kaku help variants` the guide's section on variants, `--spec`
   the specification's. `kaku help` lists the topics with their sizes; any

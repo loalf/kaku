@@ -30,6 +30,51 @@ pub(super) fn component_id(file_id: &str, name: &str) -> String {
     make_id(&format!("{file_id}|component|{name}"))
 }
 
+/// Whether `key` is an option some shape takes (so `use Card padding=24`
+/// means the option, not a shape named `padding`).
+pub(super) fn is_shape_option(key: &str) -> bool {
+    [Kind::Board, Kind::Rect, Kind::Text, Kind::Image, Kind::Path]
+        .into_iter()
+        .any(|k| allowed_keys(k, true).contains(&key))
+}
+
+/// The options a copy takes itself (besides its variant's properties).
+pub(super) const COPY_KEYS: &[&str] = &[
+    "w",
+    "h",
+    "name",
+    "hide",
+    "repeat",
+    "align-self",
+    "justify-self",
+    "col",
+    "row",
+    "span",
+];
+
+/// What a copy can change, for errors about what it can't.
+const COPY_CAN: &str = "a copy takes w=, h=, name=, hide= and repeat=, and overrides texts (Label=\"Go\"), text colours (Label.color=C), fills and images (Back=C)";
+
+/// `use Card padding=24`: an option the copy itself doesn't take.
+pub(super) fn copy_option_error(comp: &str, key: &str, value: &str) -> String {
+    format!(
+        "a copy can't set '{key}=': {COPY_CAN}; for another {key}, give '{comp}' a variant with {key}={value} and pick it on the copy"
+    )
+}
+
+/// `use Bar Fill.w=20`: an option of a part that copies can't override.
+pub(super) fn part_option_error(comp: &str, target: &str, attr: &str, value: &str) -> String {
+    let variant =
+        format!("give '{comp}' a variant with {target}.{attr}={value} and pick it on the copy");
+    let fix = match attr {
+        "w" | "h" => format!(
+            "for another size, size the copy itself ({attr}={value}) with '{target}' set to {attr}=fill in a component with layout=, or {variant}"
+        ),
+        _ => format!("for another {attr}, {variant}"),
+    };
+    format!("a copy can't change '{target}.{attr}=': {COPY_CAN}; {fix}")
+}
+
 impl Compiler<'_> {
     /// A component whose variant lines have errors (reported once, on them).
     pub(super) fn broken_set(&self, name: &str) -> bool {
@@ -76,12 +121,11 @@ impl Compiler<'_> {
             return None;
         }
         let Some(node) = self.comp_nodes.get(name).copied() else {
-            let mut names: Vec<&str> = self.comp_nodes.keys().map(String::as_str).collect();
-            names.sort();
+            let names: Vec<&str> = self.comp_nodes.keys().map(String::as_str).collect();
             let known = if names.is_empty() {
                 "no components defined".to_string()
             } else {
-                format!("components: {}", names.join(", "))
+                format!("components: {}", known_names(names, name))
             };
             self.err(line, format!("unknown component '{name}' ({known})"));
             return None;
@@ -369,7 +413,11 @@ impl Compiler<'_> {
     ) {
         let (target, attr) = key.split_once('.').unwrap_or((key, ""));
         if it.find_mut(target).is_none() {
-            self.no_child(it, comp, target, line);
+            if attr.is_empty() && is_shape_option(target) {
+                self.err(line, copy_option_error(comp, key, value));
+            } else {
+                self.no_child(it, comp, target, line);
+            }
             return;
         }
         let c = it.find_mut(target).unwrap();
@@ -392,7 +440,10 @@ impl Compiler<'_> {
                 Err(e) => self.errors.push(e),
             },
             "" if is_image => {
-                let keep = c.fills.iter().find_map(|f| f["fillImage"]["keepAspectRatio"].as_bool());
+                let keep = c
+                    .fills
+                    .iter()
+                    .find_map(|f| f["fillImage"]["keepAspectRatio"].as_bool());
                 match self.image_fill(value, keep.unwrap_or(true), line) {
                     Ok(f) => {
                         c.fills = vec![f];
@@ -412,12 +463,17 @@ impl Compiler<'_> {
                 }
                 Err(e) => self.errors.push(e),
             },
-            _ => self.err(
+            "fill" => self.err(
+                line,
+                format!("'{target}' is a text: set its colour with {target}.color=C"),
+            ),
+            "color" => self.err(
                 line,
                 format!(
-                    "'{key}=' can't be changed: use {target}=\"text\" for a text, {target}.color=C for its colour, {target}=colour or {target}=\"image.png\" for a shape"
+                    "'{key}=' is for a text, and '{target}' isn't one: set its fill with {target}=C"
                 ),
             ),
+            _ => self.err(line, part_option_error(comp, target, attr, value)),
         }
     }
 
@@ -425,6 +481,12 @@ impl Compiler<'_> {
         let Body::Text { content, grow } = &mut c.body else {
             return;
         };
+        // On more than one line, the text's alignment matters.
+        if value.contains('\n')
+            && let Some(noop) = self.align_noop.get_mut(&c.line)
+        {
+            *noop = None;
+        }
         let para = content["children"][0]["children"][0].clone();
         let mut attrs = para.clone();
         if let Some(m) = attrs.as_object_mut() {
