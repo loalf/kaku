@@ -285,8 +285,97 @@ pub fn push_num(out: &mut String, v: f64) {
         out.push('0');
         return;
     }
-    let r = (v * 1e6).round() / 1e6;
+    let micros = (v * 1e6).round();
+    if micros.abs() < MAX_FIXED_MICROS {
+        push_micros(out, micros as i64);
+        return;
+    }
+    let r = micros / 1e6;
     let r = if r == 0.0 { 0.0 } else { r };
     // Writing to a String cannot fail.
     let _ = write!(out, "{r}");
+}
+
+/// Below this many millionths (1e9 units), a double is precise to far finer
+/// than a millionth, so the shortest decimal that reads back as
+/// `micros / 1e6` (what `{}` writes) is that number of millionths itself.
+const MAX_FIXED_MICROS: f64 = 1e15;
+
+/// Append `micros` millionths as a decimal without trailing zeros, the way
+/// `{}` writes `micros as f64 / 1e6`, digit by digit: float formatting, and
+/// even `write!`, dominate writing long path data.
+fn push_micros(out: &mut String, micros: i64) {
+    // The digits, last first, at least seven: six decimals and a unit.
+    let mut digits = [0u8; 20];
+    let mut len = 0;
+    let mut rest = micros.unsigned_abs();
+    while rest > 0 || len < 7 {
+        digits[len] = b'0' + (rest % 10) as u8;
+        rest /= 10;
+        len += 1;
+    }
+    let zeros = digits[..6].iter().take_while(|d| **d == b'0').count();
+    if micros < 0 {
+        out.push('-');
+    }
+    out.extend(digits[6..len].iter().rev().map(|d| char::from(*d)));
+    if zeros < 6 {
+        out.push('.');
+        out.extend(digits[zeros..6].iter().rev().map(|d| char::from(*d)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What `push_num` wrote before it had a fixed-point path.
+    fn via_float_formatting(v: f64) -> String {
+        let r = (v * 1e6).round() / 1e6;
+        let r = if r == 0.0 { 0.0 } else { r };
+        format!("{r}")
+    }
+
+    #[test]
+    fn fmt_num_rounds_to_millionths_without_trailing_zeros() {
+        for (v, s) in [
+            (0.0, "0"),
+            (-0.0, "0"),
+            (-0.0000001, "0"),
+            (3.0, "3"),
+            (-1.5, "-1.5"),
+            (0.1 + 0.2, "0.3"),
+            (12.3456789, "12.345679"),
+            (-0.000001, "-0.000001"),
+            (0.00105, "0.00105"),
+            (1e12, "1000000000000"),
+            (f64::NAN, "0"),
+        ] {
+            assert_eq!(fmt_num(v), s, "{v}");
+        }
+    }
+
+    #[test]
+    fn fixed_point_writes_what_float_formatting_writes() {
+        // A deterministic spread of magnitudes and digits, both sides of the
+        // fixed-point limit.
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        for _ in 0..200_000 {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let mantissa = (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5;
+            let v = mantissa * 10f64.powi((seed % 22) as i32 - 6);
+            assert_eq!(fmt_num(v), via_float_formatting(v), "{v:e}");
+        }
+        for v in [
+            999_999_999.999_999,
+            1e9,
+            -1e9 + 0.5,
+            0.999_999_5,
+            9.999_999_5,
+        ] {
+            assert_eq!(fmt_num(v), via_float_formatting(v), "{v:e}");
+        }
+    }
 }
