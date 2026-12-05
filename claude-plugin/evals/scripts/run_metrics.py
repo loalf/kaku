@@ -2,6 +2,10 @@
 """Efficiency metrics of one eval run, from its `claude -p` stream-json transcript.
 
     run_metrics.py TRANSCRIPT PLUGIN_DIR      print the metrics.json for a transcript
+    run_metrics.py --rebuild RUN_DIR...        rewrite runs/<label>/<brief>/<n>/metrics.json
+                                               from its transcript (plugin dir from
+                                               meta.json; a timeout's status and the
+                                               wall time of a run without a result kept)
 
 How each count is made (see README.md, "metrics.json"):
 
@@ -24,8 +28,14 @@ How each count is made (see README.md, "metrics.json"):
 - `doc_reads` counts reads of the skill's files, by their path under
   `skills/kaku/`: Read calls, Bash reads (cat, head, tail, sed, awk, grep,
   rg, less, more, nl, bat) naming them, and a Skill call of `kaku`, which
-  loads SKILL.md. `doc_bytes_read` adds up the full size of the file for
-  each read, partial reads included.
+  loads SKILL.md. `doc_bytes_read` adds up what those reads returned: the
+  bytes of each one's tool result (for a Read, without its line-number
+  prefixes; for the Skill call, the skill text that arrives in the message
+  after it), at most the full size of the files it read, so the output of
+  other commands in the same Bash call doesn't count. An output too large
+  to return whole counts its preview, and later reads of the file it was
+  saved to count too, up to the same limit. `doc_file_bytes` adds up the
+  full size of the file for each read, partial reads included.
 - `failed_commands` counts tool results with `is_error`, of any tool.
 - `finished` is true when the session ended with a `result` event of
   subtype `success`; `status` says how it ended (`success`, a result's
@@ -55,7 +65,7 @@ def empty() -> dict:
         'turns': 0, 'tool_calls': 0, 'tool_calls_by_name': {},
         'kaku_checks': 0, 'kaku_describes': 0, 'kaku_renders': 0,
         'image_reads': 0, 'kaku_draws': 0, 'doc_reads': {},
-        'doc_bytes_read': 0, 'failed_commands': 0, 'finished': False,
+        'doc_bytes_read': 0, 'doc_file_bytes': 0, 'failed_commands': 0, 'finished': False,
         'status': 'crash',
     }
 
@@ -177,6 +187,37 @@ def _add_usage(m: dict, u: dict, camel: bool) -> None:
         m[dst] += int(u.get(src) or 0)
 
 
+PERSISTED = re.compile(r'<persisted-output>.*?Full output saved to: (\S+)', re.S)
+PREVIEW = re.compile(r'Preview \([^)]*\):\n(.*?)(?:</persisted-output>|\Z)', re.S)
+REMINDER = re.compile(r'\s*<system-reminder>.*?</system-reminder>\s*', re.S)
+LINE_NO = re.compile(r'(?m)^ *\d+\t')
+SKILL_LOADED = 'Base directory for this skill:'
+
+
+def _text(content) -> str:
+    """A tool result's text: a string, or the text blocks of a list."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return ''.join(b.get('text') or '' for b in content
+                       if isinstance(b, dict) and b.get('type') == 'text')
+    return ''
+
+
+def returned_bytes(tool: str, content) -> int:
+    """The bytes of file text a read gave the agent: the result's text, without
+    the Read tool's line-number prefixes and system reminders, and of a
+    persisted (too large) output only its preview."""
+    text = REMINDER.sub('\n', _text(content))
+    m = PERSISTED.search(text)
+    if m:
+        p = PREVIEW.search(text)
+        text = p.group(1) if p else ''
+    if tool == 'Read':
+        text = LINE_NO.sub('', text)
+    return len(text.encode('utf-8'))
+
+
 def compute(lines, plugin_dir: str, status: str | None = None, wall_s: float = 0) -> dict:
     """metrics.json from the transcript's lines. `status` overrides how it ended
     (`timeout`); `wall_s` is the duration when there is no result event."""
@@ -184,13 +225,29 @@ def compute(lines, plugin_dir: str, status: str | None = None, wall_s: float = 0
     skill_root = os.path.join(plugin_dir, 'skills', 'kaku')
     result = None
     usage_by_msg: dict[str, dict] = {}
+    # Reads of the skill's files waiting for their result: tool_use id ->
+    # (tool, bytes they can count at most: the files' full sizes).
+    pending: dict[str, tuple[str, int]] = {}
+    # Saved outputs of such reads that were too large to return whole: path
+    # -> bytes still countable, for the reads of that file that follow.
+    persisted: dict[str, int] = {}
+    skill_loading = 0  # a Skill call's SKILL.md, still to arrive (its size)
 
-    def doc(rel: str) -> None:
+    def doc(rel: str) -> int:
         m['doc_reads'][rel] = m['doc_reads'].get(rel, 0) + 1
         try:
-            m['doc_bytes_read'] += os.path.getsize(os.path.join(skill_root, rel))
+            size = os.path.getsize(os.path.join(skill_root, rel))
         except OSError:
-            pass
+            return 0
+        m['doc_file_bytes'] += size
+        return size
+
+    def continued(text: str) -> tuple[str | None, int]:
+        """A read of a saved output of a skill-file read: (its path, budget)."""
+        for path, left in persisted.items():
+            if path in text:
+                return path, left
+        return None, 0
 
     for line in lines:
         line = line.strip()
@@ -214,31 +271,57 @@ def compute(lines, plugin_dir: str, status: str | None = None, wall_s: float = 0
                 inp = b.get('input') or {}
                 m['tool_calls'] += 1
                 m['tool_calls_by_name'][name] = m['tool_calls_by_name'].get(name, 0) + 1
+                budget, again = 0, None
                 if name == 'Bash':
                     cmd = str(inp.get('command') or '')
                     for k, v in kaku_calls(cmd).items():
                         m[k] += v
                     for rel in bash_doc_reads(cmd):
-                        doc(rel)
+                        budget += doc(rel)
+                    if not budget:
+                        again, budget = continued(cmd)
                 elif name == 'Read':
                     path = str(inp.get('file_path') or '')
                     if path.lower().endswith(IMAGE_EXT):
                         m['image_reads'] += 1
                     hit = SKILL_PATH.search(path)
                     if hit:
-                        doc(hit.group(1))
+                        budget = doc(hit.group(1))
+                    else:
+                        again, budget = continued(path)
                 elif name == 'Skill':
                     if str(inp.get('skill') or '').split(':')[-1] == 'kaku':
-                        doc('SKILL.md')
+                        skill_loading = doc('SKILL.md')
                 elif name.endswith('kaku_draw'):
                     m['image_reads'] += 1
                     m['kaku_draws'] += 1
+                if budget and b.get('id'):
+                    pending[b['id']] = (name, budget, again)
         elif kind == 'user':
             content = (e.get('message') or {}).get('content')
             if isinstance(content, list):
                 for b in content:
-                    if isinstance(b, dict) and b.get('type') == 'tool_result' and b.get('is_error'):
-                        m['failed_commands'] += 1
+                    if not isinstance(b, dict):
+                        continue
+                    if b.get('type') == 'tool_result':
+                        if b.get('is_error'):
+                            m['failed_commands'] += 1
+                        if b.get('tool_use_id') in pending:
+                            tool, budget, again = pending.pop(b['tool_use_id'])
+                            got = min(budget, returned_bytes(tool, b.get('content')))
+                            m['doc_bytes_read'] += got
+                            text = _text(b.get('content'))
+                            saved = PERSISTED.search(text)
+                            if again is not None:
+                                persisted[again] = budget - got
+                            elif saved and budget > got:
+                                persisted[saved.group(1)] = budget - got
+                    elif (b.get('type') == 'text' and skill_loading
+                          and b.get('text', '').startswith(SKILL_LOADED)):
+                        # The Skill call's result only says it launched; the
+                        # skill's text comes in the message after it.
+                        m['doc_bytes_read'] += min(skill_loading, len(b['text'].encode('utf-8')))
+                        skill_loading = 0
 
     if result is not None:
         model_usage = result.get('modelUsage')
@@ -291,7 +374,35 @@ def init_event(lines) -> dict | None:
     return None
 
 
+def rebuild(run_dir: str) -> dict:
+    """metrics.json of a run folder again, from its transcript, counted the way
+    this file counts now. What the transcript can't tell is kept from the old
+    metrics.json: a timeout (run.py's status) and the wall time of a run that
+    has no result event."""
+    d = os.path.abspath(run_dir)
+    with open(os.path.join(os.path.dirname(os.path.dirname(d)), 'meta.json'), encoding='utf-8') as f:
+        plugin = json.load(f)['plugin_dir']
+    try:
+        with open(os.path.join(d, 'metrics.json'), encoding='utf-8') as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    with open(os.path.join(d, 'transcript.jsonl'), encoding='utf-8', errors='replace') as f:
+        lines = f.read().splitlines()
+    status = old.get('status') if old.get('status') == 'timeout' else None
+    m = compute(lines, plugin, status=status, wall_s=float(old.get('duration_s') or 0))
+    with open(os.path.join(d, 'metrics.json'), 'w', encoding='utf-8') as f:
+        f.write(json.dumps(m, indent=2) + '\n')
+    return m
+
+
 if __name__ == '__main__':
+    if len(sys.argv) >= 3 and sys.argv[1] == '--rebuild':
+        for run_dir in sys.argv[2:]:
+            m = rebuild(run_dir)
+            print(f"{run_dir}: {m['status']}, doc_bytes_read {m['doc_bytes_read']} "
+                  f"(doc_file_bytes {m['doc_file_bytes']})")
+        sys.exit(0)
     if len(sys.argv) != 3:
         sys.exit(__doc__.split('\n\n')[1])
     with open(sys.argv[1], encoding='utf-8') as f:

@@ -12,11 +12,11 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
   instead (and a note says so);
 - every run is measured with one kaku, so that runs of different commits
   compare (the kaku a run's agent used may predate `kaku stats`, or lint
-  differently): --kaku PATH, else this working tree's release build
-  (`cargo build --release`, run first; it does nothing when the build is up
-  to date), else `kaku` on PATH. auto.json's `measured_with` records it:
-  {path, version, sha} (sha: HEAD, for the working tree's build, with
-  `dirty` when src/ or Cargo.toml has changes);
+  differently): --kaku PATH, else a clean release build of HEAD's commit,
+  exported and built as run.py does (.cache/<sha>/bin/kaku, built first
+  when missing; uncommitted changes never reach it), else `kaku` on PATH.
+  auto.json's `measured_with` records it: {path, version, sha} (sha: the
+  commit built, with `dirty` false; none for --kaku or PATH);
 - runs that already have auto.json are skipped, unless --force;
 - themes come from `kaku stats --format json`; lint runs once per theme
   (`--theme`), and once with none when the drawing has no themes (key
@@ -66,6 +66,9 @@ import tempfile
 import traceback
 import unicodedata
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import run as runner  # noqa: E402  (run.py: the export and build of a commit)
 
 EVALS = Path(__file__).resolve().parent.parent
 REPO = EVALS.parent.parent
@@ -241,28 +244,21 @@ class Kaku:
 
 
 def measuring_kaku(override: str | None) -> Kaku:
-    """--kaku; else this working tree's release build (built now if missing
-    or stale: cargo decides); else `kaku` on PATH."""
+    """--kaku; else a clean release build of HEAD's commit, exported and
+    built as run.py does it (.cache/<sha>/bin/kaku; built now if missing),
+    so uncommitted changes in the working tree never reach a measurement;
+    else (no git or cargo) `kaku` on PATH."""
     if override:
         return Kaku(str(Path(override).resolve()) if Path(override).exists() else override)
-    built = REPO / 'target' / 'release' / 'kaku'
-    if shutil.which('cargo') and (REPO / 'Cargo.toml').is_file():
-        print('building the measuring kaku (cargo build --release)...', file=sys.stderr, flush=True)
-        p = subprocess.run(['cargo', 'build', '--release', '--quiet'], cwd=REPO,
-                           capture_output=True, text=True)
-        if p.returncode != 0:
-            print(f'cargo build --release failed:\n{p.stderr.strip()[-2000:]}', file=sys.stderr)
-    if built.is_file():
-        def git(*a: str) -> subprocess.CompletedProcess:
-            return subprocess.run(['git', '-C', str(REPO), *a], capture_output=True, text=True)
-
-        sha = git('rev-parse', 'HEAD').stdout.strip() or None
-        # Only what the build reads: the CLI's sources and manifest.
-        dirty = bool(git('status', '--porcelain', '--', 'src', 'Cargo.toml', 'Cargo.lock').stdout.strip())
-        return Kaku(str(built), sha, dirty)
+    p = subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--verify', 'HEAD^{commit}'],
+                       capture_output=True, text=True)
+    sha = p.stdout.strip() if p.returncode == 0 else None
+    if sha and (shutil.which('cargo') or (runner.CACHE / sha / 'bin' / 'kaku').is_file()):
+        kaku_bin, _, _ = runner.prepare(sha)
+        return Kaku(str(kaku_bin), sha, dirty=False)
     found = shutil.which('kaku')
     if not found:
-        sys.exit('no kaku to measure with: give --kaku PATH, or build this repository')
+        sys.exit('no kaku to measure with: give --kaku PATH, or install git and cargo')
     return Kaku(found)
 
 
@@ -341,7 +337,13 @@ def check_requirement(r: dict, ctx: dict) -> tuple[bool, str]:
         want = fold(r.get('text', ''))
         for where, texts in (('a text', ctx['texts']), ('describe', ctx['describe_texts']),
                              ('the source only', ctx['source_strings'])):
-            hit = next((x for x in texts if want in fold(x)), None)
+            hits = [x for x in texts if want in fold(x)]
+            # Shown: the text itself, else one with it as a whole word,
+            # else any ("Open" before "reopens"). The pass is the same.
+            word = re.compile(r'(?<!\w)' + re.escape(want) + r'(?!\w)')
+            hit = next((x for x in hits if fold(x) == want), None) \
+                or next((x for x in hits if word.search(fold(x))), None) \
+                or (hits[0] if hits else None)
             if hit is not None:
                 shown = re.sub(r'\s+', ' ', hit)
                 shown = shown if len(shown) <= 60 else shown[:57] + '...'
@@ -651,7 +653,7 @@ def main() -> None:
     ap.add_argument('runs', nargs='*', help='run folders (runs/<label>/<brief>/<n>)')
     ap.add_argument('--label', help='check every run under runs/LABEL')
     ap.add_argument('--jobs', type=int, default=os.cpu_count() and min(4, os.cpu_count()) or 2)
-    ap.add_argument('--kaku', help="the kaku to measure with (default: this working tree's release build)")
+    ap.add_argument('--kaku', help="the kaku to measure with (default: a clean release build of HEAD)")
     ap.add_argument('--force', action='store_true', help='check runs that already have auto.json again')
     ap.add_argument('--briefs-dir', type=Path, default=BRIEFS)
     ap.add_argument('--no-renders', action='store_true', help='skip the renders (faster)')
@@ -665,7 +667,9 @@ def main() -> None:
             print(f'skipping {len(done)} run(s) that have auto.json (--force checks them again)')
         dirs = [d for d in dirs if d not in done]
     if not dirs:
-        sys.exit('no runs to check')
+        # Everything is checked already: not a failure (eval.py carries on).
+        print('no runs to check')
+        return
     kaku = measuring_kaku(args.kaku)
     print(f"measuring with {kaku.info['path']} ({kaku.info['version']}"
           + (f", {kaku.info['sha'][:7]}{' + changes' if kaku.info.get('dirty') else ''}" if kaku.info['sha'] else '')

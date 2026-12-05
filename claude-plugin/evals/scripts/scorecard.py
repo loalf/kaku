@@ -17,8 +17,9 @@ over its runs) and overall (the mean over all runs),
   score, and what the judge cost;
 - efficiency, from metrics.json: tokens (input + cache read + cache write +
   output) and output tokens, cost, duration, turns, tool calls, kaku checks,
-  describes and renders, image reads, doc bytes read, failed commands, and
-  the runs that didn't finish.
+  describes and renders, image reads, doc bytes read (what the reads
+  returned) and the files' whole sizes, failed commands, and the runs that
+  didn't finish.
 
 --compare A B writes compare/A-vs-B/scorecard.json and scorecard.md: B's
 wins, losses and ties against A from the pairwise verdicts (overall and per
@@ -86,6 +87,7 @@ METRICS = [
     M('kaku_renders', 'kaku renders', 'efficiency', 'metrics', None, 'num'),
     M('image_reads', 'Image reads', 'efficiency', 'metrics', None, 'num'),
     M('doc_bytes_read', 'Doc bytes read', 'efficiency', 'metrics', None, 'bytes'),
+    M('doc_file_bytes', 'Doc bytes, whole files', 'efficiency', 'metrics', None, 'bytes'),
     M('failed_commands', 'Failed commands', 'efficiency', 'metrics', 'lower', 'num'),
     M('unfinished', 'Unfinished runs (total)', 'efficiency', 'metrics', 'lower', 'int', 'sum'),
 ]
@@ -149,7 +151,8 @@ def run_values(run_dir: Path) -> dict:
                                          'cache_write_tokens', 'output_tokens')]
         v['tokens'] = sum(p or 0 for p in parts) if any(p is not None for p in parts) else None
         for k in ('output_tokens', 'cost_usd', 'duration_s', 'turns', 'tool_calls', 'kaku_checks',
-                  'kaku_describes', 'kaku_renders', 'image_reads', 'doc_bytes_read', 'failed_commands'):
+                  'kaku_describes', 'kaku_renders', 'image_reads', 'doc_bytes_read', 'doc_file_bytes',
+                  'failed_commands'):
             v[k] = num(m.get(k))
         v['unfinished'] = 0.0 if m.get('finished') else 1.0
         info['status'] = m.get('status') or ('success' if m.get('finished') else 'unknown')

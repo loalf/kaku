@@ -126,20 +126,27 @@ def measured(label: str) -> set[str | None]:
     return out
 
 
+def clean(sha: str | None) -> bool:
+    """A measurement by a clean build of a commit (checks.py's default): not
+    one without a sha (--kaku, PATH) or with uncommitted changes (+dirty)."""
+    return bool(sha) and not sha.endswith('+dirty')
+
+
 def consistent(labels: list[str]) -> bool:
     shas = set().union(*(measured(lbl) for lbl in labels))
-    return len(shas) == 1 and None not in shas
+    return len(shas) == 1 and all(clean(s) for s in shas)
 
 
 def stale(labels: list[str]) -> list[str]:
     """The labels to measure again: those whose runs disagree among
-    themselves, and those not measured at HEAD (all, when none is)."""
+    themselves, and those not measured by the clean build of HEAD that
+    checks.py measures with now (all, when none is)."""
     head = git('rev-parse', 'HEAD') or ''
     out = []
     for lbl in labels:
         shas = measured(lbl)
         sha = next(iter(shas)) if len(shas) == 1 else None
-        if sha is None or not (sha.startswith(head[:7]) or head.startswith(sha)):
+        if not clean(sha) or sha != head:
             out.append(lbl)
     return out or list(labels)
 

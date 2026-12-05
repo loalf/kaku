@@ -31,11 +31,13 @@ A and B are labels or refs (a ref stands for its short hash's label).
 5. `scorecard.py L`: `runs/L/scorecard.json` and `scorecard.md`.
 
 `just eval-compare A B` first makes sure both runs were measured by the same
-kaku: checks.py measures every run with one kaku (this working tree's
-release build, or `--kaku`) and records it in auto.json as `measured_with`;
-when the `measured_with.sha` of A's and B's runs differ, or some run has
-none, the stale label gets `checks.py --label X --force` (and a new
-scorecard). Then `judge.py compare A B` writes the pairwise verdicts and
+kaku: checks.py measures every run with one kaku (a clean release build
+of HEAD's commit, or `--kaku`) and records it in auto.json as
+`measured_with`; when the `measured_with.sha` of A's and B's runs differ,
+some run has none, or a run was measured by a build with uncommitted
+changes (`dirty`), the label not measured at HEAD gets
+`checks.py --label X --force` (and a new scorecard). Then
+`judge.py compare A B` writes the pairwise verdicts and
 `scorecard.py --compare A B` the comparison. `just eval-rate A B` runs
 `rate.py A B`.
 
@@ -57,8 +59,8 @@ Per brief (the mean over its runs) and overall (over all runs):
   answered yes, the honesty score, the judge's cost;
 - efficiency, from metrics.json: tokens (input + cache read + cache write +
   output) and output tokens, cost, duration, turns, tool calls, kaku checks,
-  describes and renders, image reads, doc bytes read, failed commands,
-  unfinished runs.
+  describes and renders, image reads, doc bytes read (and the whole files'
+  size), failed commands, unfinished runs.
 
 The comparison has B's wins, losses and ties against A (a tie counts half
 in the win rate), both scorecards side by side with B - A and whether that
@@ -119,13 +121,21 @@ The deliverable is the `.kaku` file the brief names (every brief says
  "turns": 0, "tool_calls": 0, "tool_calls_by_name": {"Bash": 0},
  "kaku_checks": 0, "kaku_describes": 0, "kaku_renders": 0,
  "image_reads": 0, "doc_reads": {"references/kaku.md": 1},
- "doc_bytes_read": 0, "failed_commands": 0, "finished": true,
+ "doc_bytes_read": 0, "doc_file_bytes": 0, "failed_commands": 0, "finished": true,
  "kaku_draws": 0, "status": "success|timeout|crash|<claude error subtype>"}
 ```
 
 `kaku_checks` counts `kaku check` and `kaku lint` calls; `doc_reads` counts
-reads of the skill's own files (SKILL.md, references, examples), and
-`doc_bytes_read` their total size.
+reads of the skill's own files (SKILL.md, references, examples).
+`doc_bytes_read` is how much of them the agent actually got: the bytes each
+read's tool result returned (a Read's without its line numbers, the Skill
+call's SKILL.md text, a too-large output's preview and the later reads of
+the file it was saved to), at most the full size of the files read, so a
+section read with `offset`/`limit`, `grep` or `sed` counts only that
+section. `doc_file_bytes` adds up the full size of the file for every read,
+partial or not (what `doc_bytes_read` was before).
+`run_metrics.py --rebuild RUN_DIR...` rewrites runs' metrics.json from
+their transcripts, so older runs count the way the script counts now.
 
 ### auto.json
 
@@ -142,15 +152,14 @@ reads of the skill's own files (SKILL.md, references, examples), and
 ```
 
 Every run is measured with one kaku, not the one it ran with: `--kaku`,
-else this working tree's release build, else `kaku` on PATH. So versions
-compare fairly, `just eval-compare` re-measures a label whose
+else a clean release build of HEAD's commit (exported and built like a
+run's, in `.cache/<sha>/bin/kaku`, so uncommitted changes in the working
+tree never reach a measurement; `dirty` is false), else `kaku` on PATH. So
+versions compare fairly, `just eval-compare` re-measures a label whose
 `measured_with.sha` differs. `file` is the file actually checked; the lint
 key is `default` for a drawing without themes. `text-contains` searches the
 full texts (from `kaku figma`'s JSON); `uses-colour` passes on any colour a
 shape takes in any theme, a palette or token value, or a literal.
-
-```
-```
 
 `gate` is true when the file exists and parses, lint has no errors or
 warnings in any theme, there are no font fallbacks, build and figma succeed,

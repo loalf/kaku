@@ -167,23 +167,37 @@ def call_claude(workdir, prompt, schema, tools, attempt=1):
     }
 
 
-def judge(workdir, prompt, schema, tools, validate, images=()):
+def judge(workdir, prompt, schema, tools, validate, images=(), slices=None):
     """Call the judge, retrying once when the answer is unusable: missing,
     failing `validate` (which returns a problem or None), or given without
-    reading every image. Returns (output or None, meta)."""
+    reading every image. A tall board's whole, scaled-down render (a key of
+    `slices`) counts as seen when every one of its slices was read. The
+    retry after unread images names them in the prompt. Returns (output or
+    None, meta)."""
+    slices = slices or {}
     meta = {"model": None, "cost_usd": 0.0, "duration_s": 0, "attempts": 0}
-    problem = None
+    problem, unread = None, []
     for _ in range(2):
         meta["attempts"] += 1
-        call = call_claude(workdir, prompt, schema, tools, meta["attempts"])
+        ask = prompt
+        if unread:
+            ask += ("\n\nAn earlier answer to this review was discarded because it was given "
+                    "without reading these images: " + ", ".join(f"`{u}`" for u in unread)
+                    + ". Read every image listed above, those included, before you answer.")
+        call = call_claude(workdir, ask, schema, tools, meta["attempts"])
         meta["cost_usd"] = round(meta["cost_usd"] + call["cost_usd"], 4)
         meta["duration_s"] += call["duration_s"]
         meta["model"] = call.get("model") or meta["model"]
         meta["turns"] = call.get("turns")
         problem = call["error"] or validate(call["output"])
+        unread = []
         if not problem and images:
             read = {(workdir / p).resolve() for p in call["reads"]}
-            unread = [str(i.relative_to(workdir)) for i in images if i.resolve() not in read]
+
+            def seen(i):
+                parts = slices.get(i)
+                return i.resolve() in read or bool(parts) and all(s.resolve() in read for s in parts)
+            unread = [str(i.relative_to(workdir)) for i in images if not seen(i)]
             meta["images_read"] = f"{len(images) - len(unread)}/{len(images)}"
             if unread:
                 problem = "did not read " + ", ".join(unread) + f" (read: {call['reads']})"
@@ -205,11 +219,17 @@ def png_size(path):
     return struct.unpack(">II", head[16:24])
 
 
-def describe_image(rel, original_name, path):
+def describe_image(rel, original_name, path, sliced=False):
     """A line for the prompt: the file the judge reads, and what it shows,
-    from renders/<page>__<board>__<theme>.png."""
+    from renders/<page>__<board>__<theme>.png (and __part<k> for a slice of
+    a tall board; `sliced` for the whole render of a board that has them)."""
     parts = Path(original_name).stem.split("__")
-    what = f"page {parts[0]}, board {parts[1]}, theme {parts[2]}" if len(parts) == 3 else ""
+    what = f"page {parts[0]}, board {parts[1]}, theme {parts[2]}" if len(parts) in (3, 4) else ""
+    if len(parts) == 4 and parts[3].startswith("part"):
+        # A slice of a tall board (checks.py's <page>__<board>__<theme>__part<k>.png).
+        what += f", slice {parts[3][4:].lstrip('0') or '0'} from the top (slices overlap a little)"
+    elif sliced:
+        what += ", the whole board scaled down (its slices show it larger)"
     size = png_size(path)
     bits = [b for b in (what, f"{size[0]}x{size[1]} px image" if size else "") if b]
     return f"- `{rel}`" + (f": {', '.join(bits)}" if bits else "")
@@ -220,15 +240,22 @@ def renders(run_dir):
 
 
 def copy_images(srcs, dest_dir, neutral):
-    """Copy renders into dest_dir; returns (copied paths, prompt lines)."""
+    """Copy renders into dest_dir; returns (copied paths, prompt lines, and
+    {whole render: its slices} for the tall boards, as copied)."""
     dest_dir.mkdir(parents=True)
-    copied, lines = [], []
-    for i, src in enumerate(srcs, 1):
-        dest = dest_dir / (f"image-{i:02d}.png" if neutral else src.name)
+    dests = [dest_dir / (f"image-{i:02d}.png" if neutral else src.name) for i, src in enumerate(srcs, 1)]
+    by_stem = {src.stem: dest for src, dest in zip(srcs, dests)}
+    slices = {}
+    for src, dest in zip(srcs, dests):
+        parts = src.stem.split("__")
+        whole = by_stem.get("__".join(parts[:3])) if len(parts) == 4 and parts[3].startswith("part") else None
+        if whole is not None:
+            slices.setdefault(whole, []).append(dest)
+    lines = []
+    for src, dest in zip(srcs, dests):
         shutil.copyfile(src, dest)
-        copied.append(dest)
-        lines.append(describe_image(f"{dest_dir.name}/{dest.name}", src.name, dest))
-    return copied, "\n".join(lines)
+        lines.append(describe_image(f"{dest_dir.name}/{dest.name}", src.name, dest, dest in slices))
+    return dests, "\n".join(lines), slices
 
 
 class Briefs:
@@ -299,6 +326,9 @@ def run_dirs(args):
         dirs = sorted(d for d in root.glob("*/*") if d.is_dir() and d.name.isdigit())
     else:
         dirs = [Path(d).resolve() for d in args.run_dirs]
+        missing = [str(d) for d in dirs if not d.is_dir()]
+        if missing:
+            sys.exit("not run folders: " + ", ".join(repr(d) for d in missing))
     if not dirs:
         sys.exit("no run directories")
     return dirs
@@ -394,14 +424,14 @@ def do_rubric(run_dir, briefs, args):
     try:
         brief = briefs.text(brief_id)
         (work / "brief.md").write_text(brief + "\n")
-        copied, lines = copy_images(images, work / "images", neutral=False)
+        copied, lines, slices = copy_images(images, work / "images", neutral=False)
         qtext = "\n".join(f"- `{q['id']}`: {q['q']}" for q in questions) or "(This brief has no questions: return an empty list.)"
         prompt = fill("rubric.md", BRIEF=brief, IMAGES=lines, QUESTIONS=qtext)
         if args.dry_run:
             (work / "prompt.md").write_text(prompt)
             log(f"rubric {name}: dry run, prompt in {work}")
             return 0.0
-        output, meta = judge(work, prompt, rubric_schema(ids), ["Read"], validate_rubric(ids), copied)
+        output, meta = judge(work, prompt, rubric_schema(ids), ["Read"], validate_rubric(ids), copied, slices)
     finally:
         cleanup(work, args)
     if output is None:
@@ -519,13 +549,14 @@ def pairwise(first, second, brief, args):
     work = workspace()
     try:
         (work / "brief.md").write_text(brief + "\n")
-        copied1, lines1 = copy_images(renders(first), work / "design-1", neutral=True)
-        copied2, lines2 = copy_images(renders(second), work / "design-2", neutral=True)
+        copied1, lines1, slices1 = copy_images(renders(first), work / "design-1", neutral=True)
+        copied2, lines2, slices2 = copy_images(renders(second), work / "design-2", neutral=True)
         prompt = fill("pairwise.md", BRIEF=brief, IMAGES_1=lines1, IMAGES_2=lines2)
         if args.dry_run:
             (work / "prompt.md").write_text(prompt)
             return None, f"dry run, prompt in {work}", {"cost_usd": 0.0}
-        output, meta = judge(work, prompt, PAIRWISE_SCHEMA, ["Read"], validate_pairwise, copied1 + copied2)
+        output, meta = judge(work, prompt, PAIRWISE_SCHEMA, ["Read"], validate_pairwise, copied1 + copied2,
+                             {**slices1, **slices2})
     finally:
         cleanup(work, args)
     if output is None:
