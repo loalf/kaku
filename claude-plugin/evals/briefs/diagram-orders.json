@@ -1,0 +1,26 @@
+{
+  "id": "diagram-orders",
+  "title": "Order pipeline architecture diagram",
+  "kind": "diagram",
+  "file": "order-pipeline.kaku",
+  "requirements": [
+    {"id": "gateway", "type": "text-contains", "text": "API gateway"},
+    {"id": "orders", "type": "text-contains", "text": "Orders service"},
+    {"id": "postgres", "type": "text-contains", "text": "Postgres"},
+    {"id": "topic", "type": "text-contains", "text": "order-events"},
+    {"id": "payments", "type": "text-contains", "text": "Payments"},
+    {"id": "inventory", "type": "text-contains", "text": "Inventory"},
+    {"id": "redis", "type": "text-contains", "text": "Redis"},
+    {"id": "email", "type": "text-contains", "text": "Email worker"},
+    {"id": "stripe", "type": "text-contains", "text": "Stripe"},
+    {"id": "postmark", "type": "text-contains", "text": "Postmark"}
+  ],
+  "questions": [
+    {"id": "flow-reads", "q": "Can the flow be followed from the web and mobile apps through the API gateway to the Orders service and on to Postgres and the Kafka topic, with arrows pointing the right way?"},
+    {"id": "consumers", "q": "Do the Payments service, the Inventory service and the Email worker each have an arrow coming from the order-events topic?"},
+    {"id": "dashed-async", "q": "Are the arrows through Kafka dashed and the synchronous calls solid, consistently?"},
+    {"id": "legend", "q": "Is there a legend that explains solid versus dashed arrows?"},
+    {"id": "third-parties", "q": "Do Stripe and Postmark look clearly different from the in-house services (a different shape, colour or border)?"},
+    {"id": "no-crossings", "q": "Is the diagram free of arrows crossing over boxes or labels?"}
+  ]
+}

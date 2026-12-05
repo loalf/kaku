@@ -1,0 +1,25 @@
+{
+  "id": "ios-plants",
+  "title": "Sprout plant care, iPhone home screen",
+  "kind": "screen",
+  "file": "sprout-home.kaku",
+  "requirements": [
+    {"id": "frame-size", "type": "board-size", "w": 393, "h": 852},
+    {"id": "themes", "type": "themes", "names": ["Light", "Dark"]},
+    {"id": "greeting", "type": "text-contains", "text": "Good morning, Ana"},
+    {"id": "needs-water", "type": "text-contains", "text": "Needs water today"},
+    {"id": "monstera", "type": "text-contains", "text": "Monstera"},
+    {"id": "fig", "type": "text-contains", "text": "Fiddle leaf fig"},
+    {"id": "pothos", "type": "text-contains", "text": "Pothos"},
+    {"id": "all-plants", "type": "text-contains", "text": "All plants"},
+    {"id": "tab-schedule", "type": "text-contains", "text": "Schedule"}
+  ],
+  "questions": [
+    {"id": "water-rows", "q": "Does the 'Needs water today' section list three plants, each with its own button to mark it watered?"},
+    {"id": "overdue", "q": "Is the Monstera visibly marked as overdue, distinct from the other two?"},
+    {"id": "grid", "q": "Is 'All plants' a two-column grid of cards, each with an image placeholder, a plant name and a room?"},
+    {"id": "tab-bar", "q": "Is there a tab bar at the bottom with four tabs (Home, Plants, Schedule, Settings), each with an icon, and Home shown as selected?"},
+    {"id": "ios-chrome", "q": "Does the screen have an iOS status bar at the top and a home indicator at the bottom, with content clear of both?"},
+    {"id": "dark-mode", "q": "Does the Dark version look like a deliberate dark design (not just inverted), with everything readable?"}
+  ]
+}

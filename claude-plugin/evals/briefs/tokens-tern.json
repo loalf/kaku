@@ -1,0 +1,22 @@
+{
+  "id": "tokens-tern",
+  "title": "Tern design tokens with Light and Dark, foundations sheet",
+  "kind": "tokens",
+  "file": "tern-tokens.kaku",
+  "requirements": [
+    {"id": "themes", "type": "themes", "names": ["Light", "Dark"]},
+    {"id": "foundations", "type": "board", "name": "Foundations"},
+    {"id": "primary", "type": "uses-colour", "value": "#0F766E"},
+    {"id": "accent", "type": "uses-colour", "value": "#F59E0B"},
+    {"id": "heading-font", "type": "text-contains", "text": "Manrope"},
+    {"id": "body-font", "type": "text-contains", "text": "Inter"}
+  ],
+  "questions": [
+    {"id": "roles-documented", "q": "Does the foundations sheet show the semantic colour roles (background, surface, text, muted text, border, primary action, focus, success, warning, danger) as swatches, each labelled with a token name and a hex value?"},
+    {"id": "type-scale", "q": "Does the sheet show a type scale of at least five steps, from a display size down to a caption, with the font names and sizes?"},
+    {"id": "spacing-radii", "q": "Does the sheet show the spacing scale and the corner radii visually, not only as numbers?"},
+    {"id": "dark-works", "q": "In the Dark render, is the sheet properly dark (dark background and surfaces, light text) and still fully readable?"},
+    {"id": "components-in-use", "q": "Are a primary button and a text field shown on the sheet, in the teal brand colour, looking right in both themes?"},
+    {"id": "accent-restraint", "q": "Is the amber accent used only for highlights, never for body text?"}
+  ]
+}

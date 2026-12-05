@@ -1,0 +1,21 @@
+{
+  "id": "android-transit",
+  "title": "Transit departures, Android Material 3 screen",
+  "kind": "screen",
+  "file": "departures.kaku",
+  "requirements": [
+    {"id": "frame-size", "type": "board-size", "w": 412, "h": 915},
+    {"id": "stop", "type": "text-contains", "text": "Rosenthaler Platz"},
+    {"id": "chip-tram", "type": "text-contains", "text": "Tram"},
+    {"id": "chip-bus", "type": "text-contains", "text": "Bus"},
+    {"id": "nav-map", "type": "text-contains", "text": "Map"},
+    {"id": "nav-tickets", "type": "text-contains", "text": "Tickets"}
+  ],
+  "questions": [
+    {"id": "material", "q": "Does the screen read as Android Material 3 (top app bar, Material-style chips and a bottom navigation bar with an active-indicator pill), not as an iOS screen?"},
+    {"id": "chips", "q": "Are there three filter chips, All, Tram and Bus, with one clearly selected?"},
+    {"id": "departure-rows", "q": "Does each departure row show a line badge, a destination and the minutes until departure, with the minutes lined up on the right?"},
+    {"id": "enough-rows", "q": "Are there at least five departures, with plausible Berlin line numbers and destinations?"},
+    {"id": "bottom-nav", "q": "Is there a bottom navigation bar with Departures, Map and Tickets, each with an icon, and Departures selected?"}
+  ]
+}

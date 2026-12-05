@@ -1,0 +1,35 @@
+{
+  "id": "brand-bakery",
+  "title": "Miga bakery logo and brand sheet",
+  "kind": "brand",
+  "file": "miga-brand.kaku",
+  "requirements": [
+    {
+      "id": "name",
+      "type": "text-contains",
+      "text": "Miga"
+    }
+  ],
+  "questions": [
+    {
+      "id": "has-logo",
+      "q": "Is there a clear logo for Miga that reads as a bakery (not just the name typed in a default font)?"
+    },
+    {
+      "id": "palette-codes",
+      "q": "Does the sheet show the brand colours as swatches with their hex (or other) codes written next to them?"
+    },
+    {
+      "id": "fonts",
+      "q": "Does the sheet name the fonts and show a sample of each?"
+    },
+    {
+      "id": "tone",
+      "q": "Does the identity feel warm and hand-made rather than corporate, without being cute or twee?"
+    },
+    {
+      "id": "print-ready",
+      "q": "Is the brand sheet a tidy single page with clear sections (logo, colours, fonts) that a sign maker or printer could work from?"
+    }
+  ]
+}

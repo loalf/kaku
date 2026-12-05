@@ -1,0 +1,109 @@
+{
+  "id": "landing-ledgerly",
+  "title": "Ledgerly responsive landing page, desktop and mobile",
+  "kind": "screen",
+  "file": "ledgerly-landing.kaku",
+  "requirements": [
+    {
+      "id": "desktop",
+      "type": "board",
+      "name": "Desktop"
+    },
+    {
+      "id": "mobile",
+      "type": "board",
+      "name": "Mobile"
+    },
+    {
+      "id": "desktop-width",
+      "type": "board-size",
+      "w": 1440
+    },
+    {
+      "id": "mobile-width",
+      "type": "board-size",
+      "w": 390
+    },
+    {
+      "id": "headline",
+      "type": "text-contains",
+      "text": "Bookkeeping that does itself"
+    },
+    {
+      "id": "cta",
+      "type": "text-contains",
+      "text": "Start free trial"
+    },
+    {
+      "id": "secondary",
+      "type": "text-contains",
+      "text": "See how it works"
+    },
+    {
+      "id": "feature-1",
+      "type": "text-contains",
+      "text": "Automatic categories"
+    },
+    {
+      "id": "feature-2",
+      "type": "text-contains",
+      "text": "Invoices in one click"
+    },
+    {
+      "id": "feature-3",
+      "type": "text-contains",
+      "text": "Quarterly tax estimates"
+    },
+    {
+      "id": "testimonial",
+      "type": "text-contains",
+      "text": "Priya Natarajan"
+    },
+    {
+      "id": "closing",
+      "type": "text-contains",
+      "text": "Try Ledgerly free for 30 days"
+    },
+    {
+      "id": "green",
+      "type": "uses-colour",
+      "value": "#1A7F5A"
+    },
+    {
+      "id": "ink",
+      "type": "uses-colour",
+      "value": "#14231C"
+    },
+    {
+      "id": "page",
+      "type": "uses-colour",
+      "value": "#F7F5EF"
+    }
+  ],
+  "questions": [
+    {
+      "id": "sections-order",
+      "q": "Do both versions have all six sections in the order given: nav, hero, three features, testimonial, closing call to action, footer?"
+    },
+    {
+      "id": "hero-layout",
+      "q": "On desktop, does the screenshot placeholder sit beside the hero text, and on mobile below it?"
+    },
+    {
+      "id": "mobile-nav",
+      "q": "On mobile, are the nav links replaced by a menu button, with nothing squeezed or overflowing?"
+    },
+    {
+      "id": "fonts",
+      "q": "Are the headings set in a display serif (DM Serif Display) and the body in a sans (DM Sans)?"
+    },
+    {
+      "id": "focal",
+      "q": "Is the hero headline the clear focal point of each version, with the green 'Start free trial' button as the main action?"
+    },
+    {
+      "id": "mobile-readable",
+      "q": "Is the mobile version a real phone layout (stacked single column, comfortable text size and margins) rather than a shrunk desktop?"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "components-plex",
+  "title": "Admin component library: Button, Input, Card with variants",
+  "kind": "components",
+  "file": "admin-components.kaku",
+  "requirements": [
+    {"id": "button", "type": "component", "name": "Button"},
+    {"id": "input", "type": "component", "name": "Input"},
+    {"id": "card", "type": "component", "name": "Card"},
+    {"id": "button-kinds", "type": "variant", "component": "Button", "property": "Kind",
+     "values": ["Primary", "Secondary", "Ghost", "Destructive"]},
+    {"id": "button-states", "type": "variant", "component": "Button", "property": "State",
+     "values": ["Default", "Hover", "Pressed", "Disabled"]},
+    {"id": "input-states", "type": "variant", "component": "Input", "property": "State",
+     "values": ["Default", "Focus", "Error", "Disabled"]},
+    {"id": "card-media", "type": "variant", "component": "Card", "property": "Media",
+     "values": ["Image", "None"]},
+    {"id": "purple", "type": "uses-colour", "value": "#6D28D9"},
+    {"id": "red", "type": "uses-colour", "value": "#B91C1C"}
+  ],
+  "questions": [
+    {"id": "full-matrix", "q": "Are all sixteen button variants (four kinds by four states) visible, arranged so kinds and states can be compared at a glance?"},
+    {"id": "states-distinct", "q": "Are Hover, Pressed and Disabled visibly different from Default for each kind, with Disabled clearly reading as unavailable?"},
+    {"id": "input-states", "q": "Does the input show a label above and helper text below, a distinct focus ring in Focus, and a red border with an error message in Error?"},
+    {"id": "card-media", "q": "Are both card variants shown, one with an image area on top and one without?"},
+    {"id": "example", "q": "Is there an example board with a 'Create project' form in a card that uses the button, input and card together?"},
+    {"id": "consistent", "q": "Do the three components look like one system (same font, corner radii, spacing and colours)?"}
+  ]
+}

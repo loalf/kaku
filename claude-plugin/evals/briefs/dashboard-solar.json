@@ -1,0 +1,26 @@
+{
+  "id": "dashboard-solar",
+  "title": "Helio Ops solar fleet dashboard, desktop dark UI",
+  "kind": "screen",
+  "file": "helio-dashboard.kaku",
+  "requirements": [
+    {"id": "frame-size", "type": "board-size", "w": 1440, "h": 1024},
+    {"id": "brand", "type": "text-contains", "text": "Helio Ops"},
+    {"id": "kpi-output", "type": "text-contains", "text": "48.2 MWh"},
+    {"id": "kpi-capacity", "type": "text-contains", "text": "23.4%"},
+    {"id": "kpi-availability", "type": "text-contains", "text": "99.1%"},
+    {"id": "kpi-revenue", "type": "text-contains", "text": "€6,940"},
+    {"id": "site-alcora", "type": "text-contains", "text": "Alcora"},
+    {"id": "site-ecija", "type": "text-contains", "text": "Écija"},
+    {"id": "col-severity", "type": "text-contains", "text": "Severity"},
+    {"id": "col-inverter", "type": "text-contains", "text": "Inverter"}
+  ],
+  "questions": [
+    {"id": "kpis", "q": "Is there a row of four KPI tiles (output, capacity factor, availability, revenue) above the charts, with the +6% change shown on the output tile?"},
+    {"id": "line-chart", "q": "Is there a line chart of output by hour from 06:00 to 18:00 with two series, today and yesterday, distinguishable and labelled (legend or direct labels)?"},
+    {"id": "bar-chart", "q": "Is there a bar chart with one bar per site for all six sites, with bar heights consistent with the values given (Alcora and Daimiel tallest, Écija and Fraga shortest)?"},
+    {"id": "alerts-table", "q": "Is there an alerts table with the columns Site, Inverter, Issue, Since and Severity and five rows, with severity shown by colour plus a text label?"},
+    {"id": "dark-wall", "q": "Is the whole dashboard a dark UI with readable text and a clear hierarchy (KPIs most prominent) suitable for viewing from a distance?"},
+    {"id": "sidebar", "q": "Is there a left sidebar with Helio Ops and the five nav items, with Overview marked as current?"}
+  ]
+}

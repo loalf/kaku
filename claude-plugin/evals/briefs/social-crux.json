@@ -1,0 +1,76 @@
+{
+  "id": "social-crux",
+  "title": "Crux Lab bouldering wall launch, three Instagram posts",
+  "kind": "graphic",
+  "file": "crux-posts.kaku",
+  "requirements": [
+    {
+      "id": "post-size",
+      "type": "board-size",
+      "w": 1080,
+      "h": 1350
+    },
+    {
+      "id": "teaser",
+      "type": "text-contains",
+      "text": "Something big is going up."
+    },
+    {
+      "id": "announce",
+      "type": "text-contains",
+      "text": "The Overhang opens 14 February"
+    },
+    {
+      "id": "problems",
+      "type": "text-contains",
+      "text": "40 new problems"
+    },
+    {
+      "id": "event",
+      "type": "text-contains",
+      "text": "Opening night"
+    },
+    {
+      "id": "booking",
+      "type": "text-contains",
+      "text": "cruxlab.de"
+    },
+    {
+      "id": "logo",
+      "type": "text-contains",
+      "text": "Crux Lab"
+    },
+    {
+      "id": "orange",
+      "type": "uses-colour",
+      "value": "#FF5A36"
+    },
+    {
+      "id": "ink",
+      "type": "uses-colour",
+      "value": "#111827"
+    }
+  ],
+  "questions": [
+    {
+      "id": "three-posts",
+      "q": "Are there three separate portrait posts, the teaser, the announcement and the opening night event, each with its own copy?"
+    },
+    {
+      "id": "series",
+      "q": "Do the three posts clearly read as one series (shared layout, type and colour) while each still looks different?"
+    },
+    {
+      "id": "thumbnail",
+      "q": "Is each headline large and short enough to read at thumbnail size in a feed?"
+    },
+    {
+      "id": "logo-every",
+      "q": "Does every post carry the Crux Lab wordmark in the same place?"
+    },
+    {
+      "id": "event-details",
+      "q": "Does the opening night post show the free entry, the 18:00–22:00 time and the cruxlab.de booking address clearly enough to act on?"
+    }
+  ]
+}

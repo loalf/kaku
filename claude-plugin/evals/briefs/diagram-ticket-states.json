@@ -1,0 +1,21 @@
+{
+  "id": "diagram-ticket-states",
+  "title": "Support ticket state diagram",
+  "kind": "diagram",
+  "file": "ticket-states.kaku",
+  "requirements": [
+    {"id": "new", "type": "text-contains", "text": "New"},
+    {"id": "open", "type": "text-contains", "text": "Open"},
+    {"id": "waiting", "type": "text-contains", "text": "Waiting on customer"},
+    {"id": "resolved", "type": "text-contains", "text": "Resolved"},
+    {"id": "closed", "type": "text-contains", "text": "Closed"},
+    {"id": "seven-days", "type": "text-contains", "text": "7 days"}
+  ],
+  "questions": [
+    {"id": "five-states", "q": "Does the diagram show exactly the five states New, Open, Waiting on customer, Resolved and Closed as distinct nodes?"},
+    {"id": "reopen", "q": "Is there an arrow from Resolved back to Open, labelled as a reopen?"},
+    {"id": "customer-reply", "q": "Is there an arrow from Waiting on customer back to Open, labelled with the customer reply?"},
+    {"id": "auto-close", "q": "Is there an arrow from Resolved to Closed labelled with the 7-day automatic close?"},
+    {"id": "labels-attached", "q": "Is every transition labelled, with each label clearly next to its own arrow and not overlapping another?"}
+  ]
+}
