@@ -2,3 +2,4 @@ runs/
 local/
 .cache/
 compare/
+__pycache__/

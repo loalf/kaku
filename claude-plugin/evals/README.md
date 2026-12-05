@@ -36,12 +36,13 @@ evaluates commits only, never uncommitted changes.
 ```
 runs/<label>/
   meta.json                     {ref, sha, date, model, briefs, repeats, kaku_version,
-                                 kaku_bin, plugin_dir}
+                                 kaku_bin, plugin_dir, claude_version, effort}
   <brief-id>/<n>/               n = 1, 2, 3
     work/                       the agent's working folder, as it left it
     transcript.jsonl            claude -p --output-format stream-json
     report.md                   the agent's final message
     metrics.json                efficiency (below)
+    stderr.log                  the agent's standard error
     renders/<page>__<board>__<theme>.png   canonical renders made by the checks, not the agent
     auto.json                   automatic checks (below)
     rubric.json                 judge's rubric scores (below)
@@ -64,7 +65,8 @@ The deliverable is the `.kaku` file the brief names (every brief says
  "turns": 0, "tool_calls": 0, "tool_calls_by_name": {"Bash": 0},
  "kaku_checks": 0, "kaku_describes": 0, "kaku_renders": 0,
  "image_reads": 0, "doc_reads": {"references/kaku.md": 1},
- "doc_bytes_read": 0, "failed_commands": 0, "finished": true}
+ "doc_bytes_read": 0, "failed_commands": 0, "finished": true,
+ "kaku_draws": 0, "status": "success|timeout|crash|<claude error subtype>"}
 ```
 
 `kaku_checks` counts `kaku check` and `kaku lint` calls; `doc_reads` counts
