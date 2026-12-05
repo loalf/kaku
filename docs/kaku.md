@@ -57,7 +57,7 @@ board "Cooking pot" 400x400 cream
 | `group NAME` | Groups the indented shapes under it. |
 | `rect NAME X,Y WxH [fill]` | Rectangle. `r=` rounds corners. |
 | `ellipse NAME X,Y WxH [fill]` | Ellipse in that box. |
-| `circle NAME CX,CY R [fill]` | Circle by centre and radius. |
+| `circle NAME CX,CY R [fill]` | Circle by centre and radius. Lint compares box edges: to line it up with a neighbour's top, put CY at that top + R. |
 | `poly NAME X,Y X,Y X,Y ... [fill]` | Closed polygon. |
 | `line NAME X1,Y1 X2,Y2` | Straight line; default stroke black 1px. |
 | `path NAME "d" [fill]` | SVG path data (M L H V C S Q T A Z, absolute or relative). No fill unless given. |
@@ -118,6 +118,9 @@ board Home 600x380
 - `use` places a copy. Override a shape inside it by name:
   `Child="text"` for a text, `Child="image.png"` for an image,
   `Child=colour` for a shape's fill, `Child.color=C` for a text's colour.
+  Nothing else: not a stroke, nor a size or layout option of a shape
+  inside, so build a part that copies recolour from fills, and make other
+  differences variants.
   `A/B` reaches B inside A (e.g. a nested copy renamed with `name=`).
   `hide=A,B` hides shapes, `name="Layer"` renames the copy, `repeat=` works.
 - Copies have the component's size; texts with auto width/height re-measure.
@@ -179,6 +182,8 @@ board Shop w=1200 h=hug layout=column gap=32 padding=32
   `repeat=N` without offsets.
 - A shape that fills counts as nothing when its board hugs: `w=fill` in a
   `w=hug` row gets no width (lint warns). Give one of them a size.
+- Layouts have no min/max sizes, margins or grid areas, and no `stretch`:
+  use `fill`.
 - The .penpot file keeps the layout, so Penpot goes on laying the board out
   when you edit it. `kaku figma` turns layouts into fixed positions.
 
@@ -215,7 +220,8 @@ board Shop w=1440 h=hug layout=column padding=48,120
   the new layout doesn't use (`cols=` in a column) are dropped.
   `Shape=VALUE`, `Shape.option=VALUE`, `hide=A,B` and `show=A,B` change
   shapes like `use` overrides do, but every shape with that name:
-  `Card.Shape=Row` turns all the `Card` copies into rows.
+  `Card.Shape=Row` turns all the `Card` copies into rows, so give the
+  copies in a list one name (`name=Card`).
 - `use ProductList View=List` picks a variant; without properties a copy
   is the first variant. `use ... hidden` hides a copy.
 - The component line draws the set: the variants side by side in a board
@@ -259,7 +265,8 @@ board Home 1440x900 {color.bg}
   `font-weight`, `text-case`, `text-decoration`, `typography`.
 - Values can refer to other tokens, `{font.size.base}`, and numbers can use
   maths: `+ - * /`, parentheses, `px` and `%` (quote values with spaces).
-- `{name}` uses a token wherever a value goes: a fill or text colour, stroke
+- `{name}` uses a token wherever a value goes (always in braces: a bare
+  `color.red` is not a token): a fill or text colour, stroke
   colour and width (`stroke={color.ink}/{border.thin}`), `r=` (each corner
   too), `opacity=`, `rotate=`, and the text options `size= font= weight=
   lh= ls=`. `typo={typography.h2}` applies a typography token (the text's
@@ -268,7 +275,7 @@ board Home 1440x900 {color.bg}
   (switching theme or editing the token updates it). Penpot links a colour
   token only to a single fill or stroke, and applies its own opacity, so
   `{color.red}@0.5` or a second fill gets the colour without the link
-  (lint explains it).
+  (lint explains it): define a token for the tint instead.
 - Sets are active through themes: the first theme (or those marked
   `active`, one per `Group/` of themes) decides which sets apply; later
   sets override earlier ones. Without themes every set is active.
@@ -294,8 +301,8 @@ board Home 1440x900 {color.bg}
 - Add opacity with `@`: `black@0.1`, `pot@50%`.
 - `palette name=#hex ...` defines names (any number of `palette` lines).
 - Gradients: `linear(c1,c2,...[,angle])` with a CSS angle (default 180 = top
-  to bottom, 90 = left to right), `radial(c1,c2,...)`. Stops are evenly spaced.
-  Unlike CSS, the angle is applied to the shape's box as if it were square,
+  to bottom, 90 = left to right), `radial(c1,c2,...)`. Stops are evenly
+  spaced, and texts and strokes take no gradients. Unlike CSS, the angle is applied to the shape's box as if it were square,
   then stretched with it: on a wide box `45` runs flatter than 45°, and the
   corners take the end colours only near 0/90/180/270 (see
   [spec.md, gradient geometry](spec.md#53-gradients)).
@@ -347,7 +354,9 @@ options win over its styles, and later styles over earlier ones.
 
 `kaku lint` prints one line per finding,
 `file:line: level: layer/path: message`, and exits 1 on errors (or on
-warnings with `--strict`). Hints can be hidden with `--no-hints`.
+warnings with `--strict`). Hints can be hidden with `--no-hints`. Shapes
+that come from one line (a component's copies, `repeat=` copies) are
+reported once, on that line.
 
 - syntax and option errors (with the expected arguments, e.g. `w=312` for
   a text's wrap width), unknown colours (with the palette's names)
@@ -355,7 +364,9 @@ warnings with `--strict`). Hints can be hidden with `--no-hints`.
   (a colour as a radius), loops, maths that doesn't work out, a theme
   whose sets leave a reference undefined; hints when a token colour can't
   stay linked, or a literal colour equals a token's value in every theme
-- a shape sticking out of the shape it sits on (e.g. a band past a rounded corner)
+- a shape sticking out of the shape it sits on (e.g. a band past a rounded
+  corner, or rows run edge to edge in a rounded card: inset them by its
+  padding)
 - shapes clipped by their board, or completely outside it
 - shapes completely hidden behind an opaque rectangle
 - a shape with `w=fill` or `h=fill` that its layout gives no space

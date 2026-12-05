@@ -1,10 +1,8 @@
 # Playbook: screens for the web and for apps
 
 For websites, landing pages, dashboards, and iOS, iPadOS and Android app
-screens. See `examples/landing-page.kaku` (desktop web),
-`examples/responsive-landing.kaku` (the same page on desktop and mobile,
-from components with Desktop and Mobile variants) and
-`examples/ios-app-screen.kaku` (iPhone) for complete, lint-clean screens.
+screens. Start from `examples/landing-page.kaku`,
+`examples/responsive-landing.kaku` or `examples/ios-app-screen.kaku`.
 Build the tokens and components first (`references/tokens.md`).
 
 ## Frames
@@ -32,10 +30,8 @@ at a time.
   comment and place everything on it. A section's content can be a board
   with `layout=grid cols=12 gap=24` and `span=` per block, which keeps it on
   the grid by construction.
-- **Lists and card grids**: a board with `layout=grid cols=N` (or
-  `layout=column` for a list) holding copies with `w=fill`, never copies
-  placed by hand. Content shown both as a grid and as a list is one
-  component with `variant View=Grid` and `variant View=List` lines
+- **Lists and card grids** are layouts, never copies placed by hand.
+  Content shown both as a grid and as a list is one component with `variant View=Grid` and `variant View=List` lines
   (`examples/product-list.kaku`).
 - **Tablet**: 8 columns, 24 px gutters, 32-48 px margins.
 - **Mobile**: 4 columns, 16 px gutters, 16-20 px margins.
@@ -82,8 +78,8 @@ at a time.
 - Lists: rows at least 44 pt, insets 16 pt, amounts and values right-aligned
   in a fixed text box; grouped lists on a
   `#F2F2F7`-style background with white rounded sections in Light.
-- Type: SF Pro isn't on Google Fonts. Use `--fonts-dir` with the user's SF
-  files, or Inter as a stand-in, and say so. Body 17, subhead 15, footnote
+- Type: SF Pro isn't on Google Fonts: Inter is the stand-in, unless the
+  user has the SF files. Body 17, subhead 15, footnote
   13, caption 12, tab label 10.
 - Dark: `#000000` background, `#1C1C1E` grouped surfaces, `#2C2C2E` fills.
 
@@ -111,8 +107,6 @@ Start from `examples/ios-app-screen.kaku` and swap the chrome:
 
 ## Accessibility
 
-- Text contrast 4.5:1 (3:1 for large text); lint checks every text against
-  what is really behind it, in every theme.
 - Touch targets 44 pt (iOS) and 48 dp (Android); 24 px minimum on the web
   with space around.
 - Don't carry meaning by colour alone: pair status colours with an icon or

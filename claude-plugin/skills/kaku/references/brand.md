@@ -42,19 +42,17 @@ Agree the scope first; a small business rarely needs all of it.
   with `C`/`S` paths rather than many short segments.
 - Make the mark and each lockup a **component** (`component Mark 96x96 0,0
   none`), so every placement on the sheet stays linked and the export is a
-  single node. Size each component exactly to its visible content.
-- Build every part that must change colour from **fills**, not strokes:
-  `use` overrides set fills (`Disc=cream`), so a vein drawn as a thin `rect`
-  can be recoloured in the reversed logo, while a stroked `path` cannot.
+  single node.
+- Build every part that must change colour from **fills**: a vein drawn as
+  a thin `rect` can be recoloured in the reversed logo (`Disc=cream`), a
+  stroked `path` can't.
 - Optical size: round shapes need to be slightly larger than square ones to
   look the same size (overshoot ~2-3%); a mark next to a wordmark usually
   looks right at about 1.5-2 times the cap height.
-- Test small: export the mark at 16, 32 and 64 px (`-s` = px / mark size)
-  and look. Details that vanish at 32 px don't belong in an app icon.
-- **Wordmarks are text.** PNG and PDF exports embed the font, but SVG keeps
-  live `<text>` that only renders where the font is installed. For a logo
-  SVG to hand off, draw the final wordmark as `path`s, or deliver PDF and
-  PNG and say why.
+- Test small: export the mark at 16, 32 and 64 px and look. Details that vanish at 32 px don't belong in an app icon.
+- **Wordmarks are text**, and SVG keeps text live: for a logo SVG to hand
+  off, draw the final wordmark as `path`s, or deliver PDF and PNG and say
+  why.
 
 ## Palette
 
@@ -62,15 +60,14 @@ Agree the scope first; a small business rarely needs all of it.
   ground (off-white or deep), an ink (near-black, rarely pure `#000`), and
   one accent that contrasts with the primary in hue.
 - Check every text pairing you intend to allow: lint reports contrast on
-  real text, so put sample text on each swatch while exploring. White on
-  mid-tone orange, red or green usually fails 4.5:1.
+  real text, so put sample text on each swatch while exploring.
 - In a palette (`palette forest=#1F4D3A ...`) names become the Penpot
   file's library colours. Move to tokens (`references/tokens.md`) when the
   brand needs light and dark themes or feeds a product UI.
 
 ## Type
 
-- Choose from Google Fonts unless the user supplies files (`--fonts-dir`).
+- Choose from Google Fonts unless the user supplies font files.
   Classic pairings: a characterful serif or display face for headlines with
   a neutral sans for text (Fraunces + Figtree, Playfair Display + Inter), or
   one superfamily in two weights.

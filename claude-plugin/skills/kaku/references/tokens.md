@@ -58,13 +58,11 @@ theme Mode/Light sets=Core,Light
 theme Mode/Dark sets=Core,Dark
 ```
 
-- Later sets override earlier ones, in file order.
 - Dark is not inverted Light: use dark grey surfaces (not pure black, except
   on OLED-first iOS designs), raise elevation with lighter surfaces instead
   of shadows, desaturate and lighten brand colours that vibrate on dark.
-- Check every theme: `kaku check F.kaku --theme Dark ... --strict`. Lint
-  flags a shared colour that disappears against one theme's background, and
-  muted text that falls under 4.5:1 on one of the canvases.
+- Check every theme (`--theme Dark`): a shared colour can vanish, or muted
+  text fail contrast, on one theme's canvas only.
 - More axes are more theme groups: `Brand/Acme`, `Brand/Globex` next to
   `Mode/Light`, `Mode/Dark`; `--theme` can be given once per group.
 
@@ -85,9 +83,7 @@ font. Put the token name on the sheet exactly as it is in code.
   Kind=Secondary Size=Medium {color.bg.surface} stroke=...`, `variant
   State=Error Field.stroke={color.fg.danger}/2 show=Message`. In Penpot it
   is a component set, and a copy picks its variant:
-  `use Button Kind=Secondary Size=Small`. A part only one state has (an
-  error message, a badge) is written `hidden` and shown with `show=`.
-  `Path/Name` still groups separate components in the assets panel
+  `use Button Kind=Secondary Size=Small`. `Path/Name` still groups separate components in the assets panel
   (`Icons/Search`).
 - Size components to their content box: buttons 40-52 px high on the web,
   44 pt minimum touch target on iOS, 48 dp on Android.
