@@ -1359,6 +1359,12 @@ impl Fonts {
         text: &str,
     ) -> Option<f64> {
         let primary = self.face_id(family, weight, style)?;
+        // ASCII text is always measured in its own font, so it skips
+        // building the fallback chain: that looks up a face per fallback,
+        // for every word measured.
+        if text.is_ascii() {
+            return self.measure(primary, size, text);
+        }
         let mut chain = vec![primary];
         for f in
             std::iter::once(BUILTIN_FAMILY_NAME).chain(self.fallbacks.iter().map(String::as_str))
@@ -1369,7 +1375,7 @@ impl Fonts {
                 chain.push(id);
             }
         }
-        if chain.len() == 1 || text.is_ascii() {
+        if chain.len() == 1 {
             return self.measure(primary, size, text);
         }
         // Split into runs of characters served by the same face.
