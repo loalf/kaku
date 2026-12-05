@@ -3,23 +3,25 @@
 
     run.py [REF] [--briefs id,id] [--repeats 3] [--jobs 3] [--timeout-min 60]
            [--max-budget-usd N] [--force] [--briefs-dir DIR] [--label LABEL]
-           [--effort LEVEL]
+           [--effort high]
 
 REF (default HEAD) is exported with `git archive` into .cache/<sha>/src and
 its kaku built there in release mode (.cache/<sha>/bin/kaku, with a target
 directory shared by all commits in .cache/target). Each brief runs --repeats
 times, --jobs at a time, in a fresh folder under $TMPDIR, through `claude -p`
-with only that commit's claude-plugin/ loaded. Results go in
-runs/<label>/<brief>/<n>/ as README.md describes; a run whose metrics.json
-says `finished` is skipped unless --force is given. Each run also keeps
-stderr.log, the claude command's own error output.
+with only that commit's claude-plugin/ loaded, at --effort (default high).
+Results go in runs/<label>/<brief>/<n>/ as README.md describes; a run whose
+metrics.json says `finished` is skipped unless --force is given. Each run
+also keeps stderr.log, the claude command's own error output.
 
 Isolation (README.md, "How runs are isolated"): the agent gets
 `--setting-sources ""` (no user, project or local settings: none of the
 user's plugins, hooks, permissions or plugin options), `--settings` with
 auto-memory, bundled skills and Claude Code's built-in plugins turned off,
 `--strict-mcp-config` (no MCP servers but the plugin's own), the exported
-plugin with `--plugin-dir`, CLAUDE_CODE_DISABLE_CLAUDE_MDS=1, and an
+plugin with `--plugin-dir`, `--disallowedTools WebFetch,WebSearch` (the
+plugin points at the online kaku docs, which may not be this commit's),
+CLAUDE_CODE_DISABLE_CLAUDE_MDS=1, and an
 environment without the calling Claude Code session's variables. Auth comes
 from the environment, the keychain, and the provider variables (ANTHROPIC_*,
 AWS_*, CLAUDE_CODE_USE_*...) of the user's settings.json `env`, which are
@@ -55,6 +57,9 @@ REPO = Path(subprocess.run(['git', '-C', str(EVALS), 'rev-parse', '--show-toplev
 CACHE = EVALS / '.cache'
 RUNS = EVALS / 'runs'
 MODEL = 'opus'
+EFFORT = 'high'
+# Tools the agent doesn't get: the docs it reads must be the exported plugin's.
+WEB_TOOLS = ('WebFetch', 'WebSearch')
 SUFFIX = ('\n\n(You are running unattended: no one will answer questions. '
           'Make reasonable choices, state them, and finish the work.)')
 
@@ -154,6 +159,14 @@ def prepare(sha: str) -> tuple[Path, Path, str]:
     return kaku, plugin, version
 
 
+def claude_version() -> str | None:
+    try:
+        return subprocess.run(['claude', '--version'], capture_output=True, text=True,
+                              timeout=60).stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 # ---------------------------------------------------------------------------
 # The agent's environment
 
@@ -197,6 +210,8 @@ def claude_command(plugin: Path, settings: Path, args) -> list[str]:
            '--plugin-dir', str(plugin),
            '--permission-mode', 'bypassPermissions',
            '--permission-prompts', 'none',
+           # The online docs may be another version's than the one under test.
+           '--disallowedTools', ','.join(WEB_TOOLS),
            '--no-session-persistence']
     if args.max_budget_usd is not None:
         cmd += ['--max-budget-usd', str(args.max_budget_usd)]
@@ -222,6 +237,9 @@ def check_init(init: dict | None, plugin: Path, kaku_bin: Path, where: str) -> N
         problems.append(f'other skills {skills}')
     if not any(t.endswith('kaku_draw') for t in init.get('tools') or []):
         problems.append('no kaku_draw tool')
+    web = [t for t in init.get('tools') or [] if t in WEB_TOOLS]
+    if web:
+        problems.append(f'web tools {web}')
     servers = [s.get('name') for s in init.get('mcp_servers') or [] if s.get('name') != 'kaku']
     if servers:
         problems.append(f'MCP servers {servers}')
@@ -337,8 +355,8 @@ def main() -> None:
     p.add_argument('--jobs', type=int, default=3, help='runs at the same time')
     p.add_argument('--timeout-min', type=float, default=60, help='per run')
     p.add_argument('--max-budget-usd', type=float, help="per run, passed to claude")
-    p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh', 'max'],
-                   help="passed to claude (default: claude's own)")
+    p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh', 'max'], default=EFFORT,
+                   help=f'passed to claude (default {EFFORT})')
     p.add_argument('--label', help='run folder name (default: the short sha)')
     p.add_argument('--force', action='store_true', help='rerun finished runs too')
     args = p.parse_args()
@@ -374,6 +392,9 @@ def main() -> None:
         old = {}
     if old.get('sha') not in (None, sha):
         sys.exit(f'{run_dir} holds a run of {old["sha"]}, not {sha}')
+    if old.get('effort') not in (None, args.effort):
+        sys.exit(f'{run_dir} was run at --effort {old["effort"]}, not {args.effort}; '
+                 f'give another --label')
     meta = {
         'ref': args.ref, 'sha': sha,
         'date': old.get('date') or datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
@@ -381,6 +402,7 @@ def main() -> None:
         'briefs': list(dict.fromkeys([*(old.get('briefs') or []), *briefs])),
         'repeats': max(args.repeats, old.get('repeats') or 0),
         'kaku_version': version, 'kaku_bin': str(kaku_bin), 'plugin_dir': str(plugin),
+        'claude_version': claude_version(), 'effort': args.effort,
     }
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
 

@@ -30,6 +30,18 @@ claude-plugin:
     claude plugin validate claude-plugin
     claude plugin test claude-plugin
 
+# Evaluate the kaku skill at a commit: agents do every brief, then checks, judge and scorecard (costly; see claude-plugin/evals/README.md).
+eval REF="HEAD" *ARGS:
+    python3 claude-plugin/evals/scripts/eval.py run {{REF}} {{ARGS}}
+
+# Judge two finished evals (refs or labels) against each other, and their side-by-side scorecard.
+eval-compare A B *ARGS:
+    python3 claude-plugin/evals/scripts/eval.py compare {{A}} {{B}} {{ARGS}}
+
+# Rate two evals' designs yourself, blind, in the browser (calibrates the judge).
+eval-rate A B *ARGS:
+    python3 claude-plugin/evals/scripts/eval.py rate {{A}} {{B}} {{ARGS}}
+
 # kaku-viewer: formatting, lints and a debug build (not in `check`; needs macOS).
 viewer:
     cd viewer && cargo fmt --check
