@@ -446,7 +446,7 @@ impl Compiler<'_> {
         let (grow, content) = (*grow, content.clone());
         c.link.touch("content-group");
         if grow != "fixed"
-            && let Some((w, h)) = self.measure_text(c.x, c.y, c.w, c.h, grow, &content)
+            && let Some((w, h)) = self.measure_text(c.w, c.h, grow, &content)
         {
             if (w - c.w).abs() > 0.01 || (h - c.h).abs() > 0.01 {
                 c.link.touch("geometry-group");

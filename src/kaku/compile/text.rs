@@ -188,26 +188,31 @@ pub fn text_fonts(doc: &Doc, themes: &[String]) -> (Vec<(String, String, String)
 
 impl Compiler<'_> {
     /// Size of a text box after layout (auto-width and auto-height grow).
-    #[allow(clippy::too_many_arguments)]
+    /// Where the box is does not change it.
     pub(super) fn measure_text(
         &self,
-        x: f64,
-        y: f64,
         w: f64,
         h: f64,
-        grow: &str,
+        grow: &'static str,
         content: &Value,
     ) -> Option<(f64, f64)> {
+        let key = (content.to_string(), grow, w.to_bits(), h.to_bits());
+        if let Some(&size) = self.text_sizes.borrow().get(&key) {
+            return size;
+        }
         let probe_w = if grow == "auto-width" { 1.0e6 } else { w };
-        let probe = json!({"id": "probe", "type": "text", "x": x, "y": y, "width": probe_w, "height": h,
+        let probe = json!({"id": "probe", "type": "text", "width": probe_w, "height": h,
                            "growType": grow, "content": content});
-        let shape = Shape::from_json(probe).ok()?;
-        let m = layout::measure(&shape, self.ctx.res);
-        Some(match grow {
-            "auto-width" => (round2(m.width.ceil()), round2(m.height)),
-            "auto-height" => (w, round2(m.height)),
-            _ => (w, h),
-        })
+        let size = Shape::from_json(probe).ok().map(|shape| {
+            let m = layout::measure(&shape, self.ctx.res);
+            match grow {
+                "auto-width" => (round2(m.width.ceil()), round2(m.height)),
+                "auto-height" => (w, round2(m.height)),
+                _ => (w, h),
+            }
+        });
+        self.text_sizes.borrow_mut().insert(key, size);
+        size
     }
 
     /// Library typographies from text styles (styles with font options).
@@ -547,7 +552,7 @@ impl Compiler<'_> {
                     return None;
                 }
                 // As wide as it is unwrapped, until the layout says otherwise.
-                let (mw, _) = self.measure_text(x, y, 1.0e6, 0.0, "auto-width", &root)?;
+                let (mw, _) = self.measure_text(1.0e6, 0.0, "auto-width", &root)?;
                 ("auto-height", mw.max(1.0), 0.0)
             }
             (None, Some(w)) => match parse_num(&w).filter(|v| *v > 0.0) {
@@ -562,7 +567,7 @@ impl Compiler<'_> {
             },
             (None, None) => ("auto-width", 1.0e6, 0.0),
         };
-        let (w, h) = self.measure_text(x, y, w, h, grow, &root)?;
+        let (w, h) = self.measure_text(w, h, grow, &root)?;
         let mut it = Item::new(
             n,
             Body::Text {

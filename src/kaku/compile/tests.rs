@@ -139,6 +139,18 @@ fn text_sizes_itself() {
 }
 
 #[test]
+fn a_text_measured_again_at_another_width_wraps_anew() {
+    let text = "\"aaaa bbbb\" size=10";
+    let b = build(&format!(
+        "board B 300x100\n  text A 10,10 w=40 {text}\n  text C 10,40 w=200 {text}\n  text D 10,70 w=40 {text}\n"
+    ))
+    .unwrap();
+    assert_eq!(shape(&b, "A")["height"], 24.0); // two lines of 10 * 1.2
+    assert_eq!(shape(&b, "C")["height"], 12.0);
+    assert_eq!(shape(&b, "D")["height"], 24.0);
+}
+
+#[test]
 fn styles_palette_and_gradients() {
     let b = build(
         "palette a=#112233@0.5\nstyle s a stroke=#fff/2\nboard B 10x10\n  rect R 0,0 5x5 style=s\n  rect G 0,0 5x5 linear(#000,#fff,90)\n",

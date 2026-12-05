@@ -4,6 +4,7 @@
 //! transform matrices, group bounds, ids, parent links) is derived here, so
 //! the source only states intent.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -153,10 +154,17 @@ struct Compiler<'a> {
     font_set: BTreeMap<usize, String>,
     /// Line -> the styles the text uses (none of which sets a font).
     font_default: BTreeMap<usize, Option<String>>,
+    /// Text sizes already measured: every copy of a component, and every
+    /// pass of a layout, measures its texts again.
+    text_sizes: RefCell<HashMap<TextKey, Option<(f64, f64)>>>,
 }
 
 /// An image's media id, width, height and mime type.
 type MediaRef = (String, u32, u32, &'static str);
+
+/// What decides a text's size: its content (as JSON), grow type, and box
+/// width and height (as bits).
+type TextKey = (String, &'static str, u64, u64);
 
 /// A number, and the token it came from.
 type NumToken = (f64, Option<String>);
@@ -759,7 +767,7 @@ impl Compiler<'_> {
 
 impl flow::Measure for Compiler<'_> {
     fn text_height(&self, content: &Value, w: f64) -> f64 {
-        self.measure_text(0.0, 0.0, w, 0.0, "auto-height", content)
+        self.measure_text(w, 0.0, "auto-height", content)
             .map(|s| s.1)
             .unwrap_or(0.0)
     }
@@ -791,6 +799,7 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
         notes: Vec::new(),
         font_set: BTreeMap::new(),
         font_default: BTreeMap::new(),
+        text_sizes: RefCell::default(),
     };
     let (resolved, token_errors) = tokens::resolve(&doc.token_sets, &doc.themes, ctx.themes);
     c.tokens = resolved;
