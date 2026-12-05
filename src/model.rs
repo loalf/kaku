@@ -433,11 +433,23 @@ pub struct Shape {
     pub layout_item_absolute: Option<String>,
 }
 
+/// Whether a shape's JSON has `svgAttrs` (see [`Shape::has_svg_attrs`]).
+fn names_svg_attrs(v: &Value) -> bool {
+    v.get("svgAttrs").is_some_and(|a| a.is_object())
+}
+
 impl Shape {
     pub fn from_json(v: Value) -> anyhow::Result<Shape> {
-        let has_svg_attrs = v.get("svgAttrs").is_some_and(|a| a.is_object());
+        let has_svg_attrs = names_svg_attrs(&v);
         let mut s: Shape = serde_json::from_value(v)?;
         s.has_svg_attrs = has_svg_attrs;
+        Ok(s)
+    }
+
+    /// [`Shape::from_json`] for JSON that is kept: it is read, not taken.
+    pub fn from_json_ref(v: &Value) -> anyhow::Result<Shape> {
+        let mut s = Shape::deserialize(v)?;
+        s.has_svg_attrs = names_svg_attrs(v);
         Ok(s)
     }
 
@@ -591,5 +603,23 @@ impl Page {
 
     pub fn has_content(&self) -> bool {
         !self.root_shapes().is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_shape_reads_the_same_whether_its_json_is_taken_or_borrowed() {
+        let v = json!({"id": "a", "name": "Blob", "type": "path", "x": 1, "y": 2,
+                       "width": 30, "height": 40, "content": "M0,0L30,40Z",
+                       "fills": [{"fillColor": "#FF0000", "fillOpacity": 1}],
+                       "svgAttrs": {"fillRule": "evenodd"}});
+        let taken = Shape::from_json(v.clone()).unwrap();
+        let read = Shape::from_json_ref(&v).unwrap();
+        assert!(read.has_svg_attrs);
+        assert_eq!(format!("{read:?}"), format!("{taken:?}"));
     }
 }

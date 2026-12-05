@@ -5,12 +5,14 @@ use std::collections::{HashMap, HashSet};
 use anyhow::{Result, anyhow};
 use serde_json::Value;
 
-use super::compile::Built;
+use super::compile::{Built, BuiltPage};
 use crate::document::{Document, FileInfo, PageInfo, Source};
 use crate::model::{MediaRef, Page, Shape};
 
 struct Compiled {
-    pages: Vec<Page>,
+    /// Kept as the compiler's JSON and read into shapes when loaded: a
+    /// render loads one page of many.
+    pages: Vec<BuiltPage>,
     variants: HashSet<String>,
     tokens: Option<Value>,
     /// media id -> storage id
@@ -24,32 +26,18 @@ impl Built {
     /// `origins` and `notes` are left out: take them first if they are
     /// needed.
     pub fn into_document(self) -> Document {
-        let mut infos = Vec::new();
-        let mut pages = Vec::new();
-        for (index, built) in self.pages.into_iter().enumerate() {
-            let mut objects = HashMap::new();
-            for value in built.shapes {
-                match Shape::from_json(value) {
-                    Ok(shape) => {
-                        objects.insert(shape.id.clone(), shape);
-                    }
-                    Err(e) => eprintln!("warning: skipping unreadable shape: {e}"),
-                }
-            }
-            infos.push(PageInfo {
+        let infos = self
+            .pages
+            .iter()
+            .enumerate()
+            .map(|(index, built)| PageInfo {
                 id: built.id.clone(),
                 name: built.name.clone(),
                 index: index as i64,
                 background: built.background.clone(),
                 file_id: self.file_id.clone(),
-            });
-            pages.push(Page {
-                id: built.id,
-                name: built.name,
-                background: built.background,
-                objects,
-            });
-        }
+            })
+            .collect();
 
         let variants = self
             .components
@@ -77,7 +65,7 @@ impl Built {
             pages: infos,
         }];
         let source = Compiled {
-            pages,
+            pages: self.pages,
             variants,
             tokens: self.tokens,
             media,
@@ -89,15 +77,29 @@ impl Built {
 
 impl Source for Compiled {
     fn load_page(&self, info: &PageInfo) -> Result<Page> {
-        let page = self
+        let built = self
             .pages
             .iter()
             .find(|p| p.id == info.id)
             .ok_or_else(|| anyhow!("no page '{}'", info.name))?;
-        if page.objects.is_empty() {
+        let mut objects = HashMap::new();
+        for value in &built.shapes {
+            match Shape::from_json_ref(value) {
+                Ok(shape) => {
+                    objects.insert(shape.id.clone(), shape);
+                }
+                Err(e) => eprintln!("warning: skipping unreadable shape: {e}"),
+            }
+        }
+        if objects.is_empty() {
             return Err(anyhow!("page '{}' has no shapes", info.name));
         }
-        Ok(page.clone())
+        Ok(Page {
+            id: built.id.clone(),
+            name: built.name.clone(),
+            background: built.background.clone(),
+            objects,
+        })
     }
 
     fn variant_components(&self) -> HashSet<String> {
