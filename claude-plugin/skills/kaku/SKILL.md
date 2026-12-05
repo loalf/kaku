@@ -1,6 +1,6 @@
 ---
 name: kaku
-description: Visual design with the kaku CLI, which renders .kaku text drawings to PNG, SVG and PDF, and exports them to Penpot and Figma. Use whenever someone wants something designed, drawn or mocked up as an image or a design file - brand identities, logos and style guides; design token systems with light and dark themes; UI for websites, landing pages, dashboards, iPhone, iPad and Android apps; component libraries; icons, illustrations, social posts, banners and other graphics - or asks to work with .kaku files (or .penpot files).
+description: Visual design with the kaku CLI, which renders .kaku text drawings to PNG, SVG and PDF, and exports them to Penpot and Figma. Use whenever someone wants something designed, drawn or mocked up as an image or a design file - brand identities, logos and style guides; design token systems with light and dark themes; UI for websites, landing pages, dashboards, iPhone, iPad and Android apps; component libraries; icons, illustrations, social posts, banners and other graphics; diagrams, flowcharts and charts - or asks to work with .kaku files (or .penpot files).
 ---
 
 # Designing with kaku
@@ -17,6 +17,17 @@ You write the drawing as text, lint it, read its description, render it,
 look at it, and fix it until it is right. The `.kaku` file is the source of
 truth and doubles as the design spec: keep the grid, spacing and decisions
 in its comments.
+
+## First: a quick diagram or a design job?
+
+- **A quick diagram**: a flowchart, architecture sketch, state or sequence
+  diagram, small chart or rough wireframe that explains something, in an
+  answer or a doc, saved to a file or not. Read only
+  `references/diagrams.md` and follow it. Stop reading this file here, and
+  skip the other references and the examples.
+- **A design job**: anything else (a brand, logos, UI screens, tokens and
+  themes, components, icons, illustration, social graphics, work in an
+  existing design file). Read on.
 
 ## Setup
 

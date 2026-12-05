@@ -66,7 +66,7 @@ with a small illustration (a cooking pot) worth reading as a model.
 ## Diagrams as pictures
 
 For a polished, static diagram (an architecture overview, a process for a
-slide): boxes as rounded `rect`s with a `text` in a fixed box (`WxH`,
-`align=center valign=center`), connectors as `line` or `path` with
-`end=arrow`. Lay boxes on a grid with equal gaps, route connectors
-orthogonally, and keep one accent colour for the main path.
+slide), start from `diagrams.md`: its worked examples and layout rules
+(boxes on a grid with equal gaps, orthogonal connectors with `end=arrow`,
+one accent colour for the main path), then refine the type, colour and
+spacing as for any other graphic.
