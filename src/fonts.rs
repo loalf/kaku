@@ -640,9 +640,13 @@ impl Fonts {
             system_loaded: false,
             warnings: Vec::new(),
         };
+        let mut folder_files = Vec::new();
         for dir in &opts.extra_dirs {
-            fonts.db.load_fonts_dir(dir);
-            collect_font_files(dir, &mut fonts.files);
+            collect_font_files(dir, &mut folder_files);
+        }
+        for path in folder_files {
+            fonts.load_font_file(&path);
+            fonts.files.push(path);
         }
         let cache = opts.cache.clone().unwrap_or_else(default_cache_dir);
 
@@ -848,7 +852,7 @@ impl Fonts {
                     .any(|(n, _)| n.eq_ignore_ascii_case(&f.real))
                     && let fontdb::Source::File(path) = &face.source
                 {
-                    self.db.load_font_file(path).ok();
+                    self.load_font_file(path);
                     self.files.push(path.clone());
                 }
             }
@@ -966,6 +970,17 @@ impl Fonts {
 
     fn has_family(&self, name: &str) -> bool {
         db_has_family(&self.db, name)
+    }
+
+    /// Load a font file under the family names it declares, read into
+    /// memory. fontdb's own `load_font_file` keeps only the path, and then
+    /// opens and maps the file again each time the font is used: for every
+    /// text measured, thousands of times in a large drawing. A file that
+    /// can't be read or isn't a font is skipped, as fontdb does.
+    fn load_font_file(&mut self, path: &Path) {
+        if let Ok(data) = std::fs::read(path) {
+            self.db.load_font_data(data);
+        }
     }
 
     fn add_file(&mut self, real_name: &str, path: &Path) -> Result<()> {
