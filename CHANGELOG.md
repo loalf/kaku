@@ -6,6 +6,12 @@ version number.
 
 ## Unreleased
 
+- `kaku help TOPIC` prints one part of the format docs, which are built
+  into kaku: `kaku help variants` the guide's section on variants, `--spec`
+  the specification's. `kaku help` lists the topics with their sizes; any
+  heading's words or a section number of the specification work too, and an
+  unknown word gets the closest topics. `kaku help lint` and the other
+  commands still print the command's help.
 - Drawings with photos render faster, and look the same: a photo used
   several times is decoded once per render instead of every time it is
   drawn. On a 14-page app design, pages with many photos take 15–40% less

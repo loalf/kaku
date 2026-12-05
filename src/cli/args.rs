@@ -31,7 +31,11 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku serve drawing.kaku                 (a live preview in the browser)\n  \
         kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
         kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
-        kaku design.penpot -e design.png        (.penpot files render too)",
+        kaku design.penpot -e design.png        (.penpot files render too)\n  \
+        kaku help layout                        (one part of the format docs; kaku help lists them)",
+    // `kaku help` is ours: the format docs by topic, and still the help of
+    // a command (`kaku help lint`).
+    disable_help_subcommand = true,
     args_conflicts_with_subcommands = true,
     subcommand_negates_reqs = true
 )]
@@ -413,6 +417,18 @@ pub(crate) enum Command {
         no_open: bool,
         #[command(flatten)]
         fonts: FontArgs,
+    },
+    /// Print one part of the .kaku format docs (`kaku help` lists the
+    /// topics), or a command's help (`kaku help lint`).
+    Help {
+        /// A topic (`variants`), words of a heading (`board options`), a
+        /// section number of the specification (`10.3`), or a command.
+        #[arg(value_name = "TOPIC")]
+        topic: Vec<String>,
+        /// Print the specification's sections instead of the guide's
+        /// (without a topic: list them).
+        #[arg(long)]
+        spec: bool,
     },
 }
 

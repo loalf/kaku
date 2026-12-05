@@ -239,6 +239,7 @@ kaku stats drawing.kaku                   # how it is built: tokens, components,
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 kaku build drawing.kaku -o drawing.penpot # a Penpot file
 kaku figma drawing.kaku                   # for the Figma plugin
+kaku help variants                        # one part of the format docs
 ```
 
 Every command also reads standard input and writes standard output, for
@@ -278,6 +279,17 @@ Beyond shapes, `.kaku` has:
 
 The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
 precisely in [docs/spec.md](docs/spec.md).
+
+Both are built into `kaku`, to read one part at a time instead of a whole
+file. `kaku help` lists the topics, each with what it covers and its size;
+`kaku help variants` prints the guide's section on variants, and
+`kaku help variants --spec` the specification's. A topic can also be asked
+for by an alias (`kaku help typography`, `kaku help dark mode`), by the
+words of any heading (`kaku help board options`) or by a section number of
+the specification (`kaku help 10.3`; `kaku help --spec` lists them). A
+word that is no topic gets the closest ones, and the sections that mention
+it. `kaku help lint` and the other commands still print the command's help
+(`kaku lint --help`), with a pointer to the topic about it.
 
 ### Checking a drawing
 

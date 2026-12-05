@@ -22,6 +22,7 @@
 //! - [`lint`], [`describe`] and [`view`]: checking a drawing, describing it
 //!   as text, and mapping images back to layers; [`stats`]: how a drawing
 //!   is built (tokens, components, layouts, styles), in counts.
+//! - [`help`]: the format docs, built in, found by topic for `kaku help`.
 //! - Other design tools: [`penpot`] reads `.penpot` files and writes
 //!   drawings as them, and
 //!   [`figma`] writes the JSON the Figma plugin (`figma/`) imports.
@@ -33,6 +34,7 @@ pub mod export;
 pub mod figma;
 pub mod fonts;
 pub mod geom;
+pub mod help;
 pub mod kaku;
 pub mod lint;
 pub mod model;

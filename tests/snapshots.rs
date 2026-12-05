@@ -2,7 +2,7 @@
 //! described, linted and counted (`stats`), and the results are compared
 //! with the ones stored in `tests/snapshots/`. They catch changes to what
 //! kaku draws, how it lays drawings out and what it reports, which unit
-//! tests mostly miss.
+//! tests mostly miss. `kaku help`'s list of topics has a snapshot too.
 //!
 //! kaku runs with a home of its own, whose font cache holds the fonts in
 //! `tests/fonts/` (see its README) and nothing else, and with downloads off,
@@ -238,6 +238,42 @@ fn render() {
         failures.extend(compare_image(&expected_path, &out));
     }
     report("image", failures);
+}
+
+/// `kaku help`'s list of topics, which agents read before they look one up:
+/// its names, summaries and sizes.
+#[test]
+fn help_topics() {
+    let output = Command::new(env!("CARGO_BIN_EXE_kaku"))
+        .arg("help")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "kaku help failed");
+    report(
+        "help",
+        check_text(Path::new("help"), "txt", &stdout(&output))
+            .into_iter()
+            .collect(),
+    );
+}
+
+/// `kaku help COMMAND` is still the command's own help, as `--help` prints
+/// it, with a pointer to the topic about it.
+#[test]
+fn help_for_a_command() {
+    let run = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_kaku"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "kaku {} failed", args.join(" "));
+        stdout(&output)
+    };
+    let help = run(&["help", "lint"]);
+    let flag = run(&["lint", "--help"]);
+    assert!(help.starts_with(&flag), "{help}");
+    assert!(help[flag.len()..].contains("kaku help checks"), "{help}");
+    assert_eq!(run(&["help", "serve"]), run(&["serve", "--help"]));
 }
 
 /// Each drawing, built into a .penpot file, renders as the drawing does: what

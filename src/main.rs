@@ -12,6 +12,7 @@ use clap::Parser;
 use cli::args::{Cli, Command};
 use cli::build::{build_cmd, figma_cmd};
 use cli::describe::{DescribeArgs, describe_cmd};
+use cli::help::help_cmd;
 use cli::input::read_input;
 use cli::lint::{check_cmd, lint_cmd};
 use cli::render::run;
@@ -94,6 +95,7 @@ fn main() -> ExitCode {
             no_open,
             fonts,
         }) => serve_cmd(&input, port, no_open, &fonts).map(|_| ExitCode::SUCCESS),
+        Some(Command::Help { topic, spec }) => help_cmd(&topic, spec).map(|_| ExitCode::SUCCESS),
         None => run(cli).map(|_| ExitCode::SUCCESS),
     };
     match result {

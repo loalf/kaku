@@ -17,6 +17,7 @@ how they fit together, how to check a change and how to release.
 | `src/open.rs`, `src/picture.rs` | Opening a file (a drawing compiled, or a `.penpot` file read) with the fonts it needs, and drawing a page or board of it as an image with its layer map: what the CLI's commands, `kaku serve` and an app build on |
 | `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
+| `src/help.rs` | `kaku help`: the format docs, compiled in, by topic (a topic is a set of headings, so a renamed heading fails its tests) |
 | `src/penpot/` | Penpot's file format, used only by `kaku build` and for `.penpot` input: writing drawings as `.penpot` archives, and reading them |
 | `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
 | `src/main.rs`, `src/cli/` | The command line: one module per command, over the library: arguments, standard input and output, and printing. `src/cli/serve.rs` is `kaku serve`, over `src/serve/` (the server, with the preview page in `web/`) |
@@ -92,7 +93,10 @@ A new drawing that uses a font the others don't fails until its font is in
 `docs/kaku.md` and `docs/spec.md` describe the format. The Claude Code skill
 ships its own copy of both in `claude-plugin/skills/kaku/references/`, so it
 works wherever it is installed. Edit the files in `docs/`, then copy them
-over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
+over with `just sync-docs` (`scripts/sync-docs.sh`). Both are also compiled
+into `kaku` for `kaku help`, whose topics (`TOPICS` in `src/help.rs`) name
+the headings they print: after renaming a heading, or adding a section to
+the guide, `cargo test` says which topic to update. `vscode/LICENSE` is a
 copy of `LICENSE` in the same way. `kaku serve` shows the extension's preview
 page, so `src/serve/web/` has copies of its files from `vscode/media/`
 (the crate is published without `vscode/`): edit them in `vscode/media/`.

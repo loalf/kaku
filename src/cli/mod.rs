@@ -4,6 +4,7 @@
 pub mod args;
 pub mod build;
 pub mod describe;
+pub mod help;
 pub mod input;
 pub mod lint;
 pub mod render;
