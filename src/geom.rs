@@ -1,5 +1,7 @@
 //! Minimal 2D geometry used by the renderer (mirrors `app.common.geom.*`).
 
+use std::fmt::Write;
+
 use serde::Deserialize;
 
 use crate::model::de;
@@ -271,11 +273,20 @@ impl Matrix {
 
 /// Format a number compactly for SVG output.
 pub fn fmt_num(v: f64) -> String {
+    let mut s = String::new();
+    push_num(&mut s, v);
+    s
+}
+
+/// Append `v` to `out` as [`fmt_num`] formats it, without a `String` of its
+/// own: for long runs of numbers, such as path data.
+pub fn push_num(out: &mut String, v: f64) {
     if !v.is_finite() {
-        return "0".to_string();
+        out.push('0');
+        return;
     }
     let r = (v * 1e6).round() / 1e6;
     let r = if r == 0.0 { 0.0 } else { r };
-    let s = format!("{r}");
-    s
+    // Writing to a String cannot fail.
+    let _ = write!(out, "{r}");
 }

@@ -3,7 +3,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use crate::geom::fmt_num;
+use crate::geom::push_num;
 
 pub type P = (f64, f64);
 
@@ -315,14 +315,33 @@ pub fn parse(d: &str) -> Result<Vec<Seg>, String> {
     Ok(out)
 }
 
+/// The segments as SVG path data. Drawings have many long paths, so this
+/// writes into one `String` rather than formatting each point on its own.
 pub fn to_d(segs: &[Seg]) -> String {
-    let p = |p: P| format!("{},{}", fmt_num(p.0), fmt_num(p.1));
+    fn point(d: &mut String, (x, y): P) {
+        push_num(d, x);
+        d.push(',');
+        push_num(d, y);
+    }
     let mut d = String::new();
     for s in segs {
         match *s {
-            Seg::M(a) => d.push_str(&format!("M{}", p(a))),
-            Seg::L(a) => d.push_str(&format!("L{}", p(a))),
-            Seg::C(a, b, c) => d.push_str(&format!("C{},{},{}", p(a), p(b), p(c))),
+            Seg::M(a) => {
+                d.push('M');
+                point(&mut d, a);
+            }
+            Seg::L(a) => {
+                d.push('L');
+                point(&mut d, a);
+            }
+            Seg::C(a, b, c) => {
+                d.push('C');
+                point(&mut d, a);
+                d.push(',');
+                point(&mut d, b);
+                d.push(',');
+                point(&mut d, c);
+            }
             Seg::Z => d.push('Z'),
         }
     }
@@ -410,6 +429,17 @@ mod tests {
         let min_y = sample(&s).iter().map(|p| p.1).fold(f64::MAX, f64::min);
         assert!((min_y + 10.0).abs() < 0.1, "{min_y}");
         assert!(parse("M0,0 A10,10 0 01 20,0").is_ok());
+    }
+
+    #[test]
+    fn writes_path_data() {
+        let segs = [
+            Seg::M((0.0, -0.0)),
+            Seg::L((10.5, f64::NAN)),
+            Seg::C((1.0, 2.0), (3.123_456_789, -4.0), (5.0, 6.0)),
+            Seg::Z,
+        ];
+        assert_eq!(to_d(&segs), "M0,0L10.5,0C1,2,3.123457,-4,5,6Z");
     }
 
     #[test]
