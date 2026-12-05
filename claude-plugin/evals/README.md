@@ -22,6 +22,7 @@ evals/
   scripts/             the tools (Python 3, standard library only)
   prompts/             the judge's prompts
   runs/                results, gitignored
+  compare/             A-vs-B verdicts and your ratings, gitignored
   local/               private notes (transcript findings), gitignored
   .cache/              exported plugin and kaku builds per commit, gitignored
 ```
@@ -108,6 +109,18 @@ renders, never the `.kaku` file or report.md.
 ```
 
 `result` is a tie when the two orders disagree.
+
+### compare/.../ratings.json
+
+A list of your picks from `rate.py`; rating a pair again replaces its entry,
+and skipped pairs aren't saved. `a_run` and `b_run` are run folders relative
+to `runs/`.
+
+```json
+[{"brief": "ios-plants", "n": 2, "a_run": "43428ef/ios-plants/2",
+  "b_run": "70251c5/ios-plants/2", "winner": "a|b|tie", "note": "",
+  "shown_left": "a|b", "time": "2026-12-05T20:57:38+00:00"}]
+```
 
 ## Brief checklist: briefs/<id>.json
 
