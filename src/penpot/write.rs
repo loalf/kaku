@@ -186,7 +186,7 @@ pub fn to_zip(b: &Built) -> Result<Vec<u8>> {
             &pretty(&header),
             deflate,
         )?;
-        for shape in &page.shapes {
+        for shape in &page.shapes() {
             let id = shape["id"].as_str().unwrap_or_default();
             put(
                 &mut z,

@@ -34,10 +34,10 @@ pub fn build(src: &str) -> Result<Built, Vec<Diag>> {
     )
 }
 
-fn shape<'a>(b: &'a Built, name: &str) -> &'a Value {
+fn shape(b: &Built, name: &str) -> Value {
     b.pages[0]
-        .shapes
-        .iter()
+        .shapes()
+        .into_iter()
         .find(|s| s["name"] == name)
         .unwrap_or_else(|| panic!("no shape {name}"))
 }
@@ -48,18 +48,18 @@ fn board_relative_coordinates_mirror_and_repeat() {
         "palette metal=#3B3B45\nboard Pot 400x400 100,50\n  group G\n    rect Handle 52,196 50x20 metal r=1,2,3,4 mirror=center\n  path S \"M10,10 L20,20\" stroke=#000/2 repeat=3,40,0\n",
     )
     .unwrap();
-    let h = shape(&b, "Handle");
+    let h = &shape(&b, "Handle");
     assert_eq!(h["x"], 152.0);
     assert_eq!(h["y"], 246.0);
-    let m = shape(&b, "Handle (mirrored)");
+    let m = &shape(&b, "Handle (mirrored)");
     assert_eq!(m["x"], 100.0 + 400.0 - 52.0 - 50.0);
     assert_eq!((m["r1"].clone(), m["r2"].clone()), (json!(2.0), json!(1.0)));
-    let g = shape(&b, "G");
+    let g = &shape(&b, "G");
     assert_eq!(g["selrect"]["x1"], 152.0);
     assert_eq!(g["selrect"]["x2"], 100.0 + 400.0 - 52.0);
     assert_eq!(shape(&b, "S 3")["content"], "M190,60L200,70");
     // Parent links: the handle's parent is the group, its frame the board.
-    let board = shape(&b, "Pot");
+    let board = &shape(&b, "Pot");
     assert_eq!(h["parentId"], g["id"]);
     assert_eq!(h["frameId"], board["id"]);
     assert_eq!(board["parentId"], ROOT_ID);
@@ -114,7 +114,7 @@ fn bare_size_numbers_and_mixed_fonts_are_explained() {
 #[test]
 fn rotation_sets_transform_and_points() {
     let b = build("board B 100x100\n  rect R 40,40 20x10 #000 rotate=90\n").unwrap();
-    let r = shape(&b, "R");
+    let r = &shape(&b, "R");
     assert_eq!(r["rotation"], 90.0);
     assert!((r["transform"]["b"].as_f64().unwrap() - 1.0).abs() < 1e-9);
     // Rotated 90° about its centre (50,45): the top-left corner lands at (55,35).
@@ -126,11 +126,11 @@ fn rotation_sets_transform_and_points() {
 #[test]
 fn text_sizes_itself() {
     let b = build("board B 300x100\n  text T 10,10 \"Hello\" size=20 lh=1.5\n  text W 10,50 w=40 \"aaaa bbbb\" size=10\n").unwrap();
-    let t = shape(&b, "T");
+    let t = &shape(&b, "T");
     assert_eq!(t["growType"], "auto-width");
     assert_eq!(t["width"], 50.0);
     assert_eq!(t["height"], 30.0);
-    let w = shape(&b, "W");
+    let w = &shape(&b, "W");
     assert_eq!(w["growType"], "auto-height");
     assert_eq!(w["height"], 24.0); // two lines of 10 * 1.2
     let leaf = &t["content"]["children"][0]["children"][0]["children"][0];
@@ -156,7 +156,7 @@ fn styles_palette_and_gradients() {
         "palette a=#112233@0.5\nstyle s a stroke=#fff/2\nboard B 10x10\n  rect R 0,0 5x5 style=s\n  rect G 0,0 5x5 linear(#000,#fff,90)\n",
     )
     .unwrap();
-    let r = shape(&b, "R");
+    let r = &shape(&b, "R");
     assert_eq!(r["fills"][0]["fillColor"], "#112233");
     assert_eq!(r["fills"][0]["fillOpacity"], 0.5);
     assert_eq!(r["strokes"][0]["strokeAlignment"], "inner");
@@ -181,7 +181,7 @@ component Button 120x40 red r=20\n  text Label 0,0 120x40 \"Zum Casino\" style=l
 component Card 300x100 #FFFFFF\n  text Title 16,16 \"Name\" size=18\n  use Button 160,30\n\
 board Page 800x400\n  use Card 20,20 Title=\"SlotLords\" Label=\"Zum Bonus\"\n  use Button 20,200 Label.color=#000000 repeat=2,140,0\n";
     let b = build(src).unwrap();
-    let shapes = &b.pages[0].shapes;
+    let shapes = &b.pages[0].shapes();
     let by_id = |id: &Value| shapes.iter().find(|s| &s["id"] == id).unwrap();
     // Two components, each with a main.
     assert_eq!(b.components.len(), 2);
@@ -270,7 +270,7 @@ board B 400x300 {color.bg}
   use Button 150,100 Label.color={color.ink}
 ";
     let b = build(src).unwrap();
-    let card = shape(&b, "Card");
+    let card = &shape(&b, "Card");
     assert_eq!(card["appliedTokens"]["fill"], "color.red");
     assert_eq!(card["appliedTokens"]["strokeColor"], "color.ink");
     assert_eq!(card["appliedTokens"]["r3"], "radius.md");
@@ -279,7 +279,7 @@ board B 400x300 {color.bg}
     assert_eq!(card["fills"][0]["fillColor"], "#D02425");
     assert!(shape(&b, "Faded").get("appliedTokens").is_none());
     assert!(shape(&b, "B")["appliedTokens"]["fill"] == "color.bg");
-    let title = shape(&b, "Title");
+    let title = &shape(&b, "Title");
     assert_eq!(title["appliedTokens"]["typography"], "typography.h2");
     assert_eq!(title["appliedTokens"]["fill"], "color.ink");
     let leaf = &title["content"]["children"][0]["children"][0]["children"][0];
@@ -301,11 +301,8 @@ board B 400x300 {color.bg}
     assert_eq!(big["appliedTokens"]["fontFamily"], "font.family.heading");
     assert!(big["appliedTokens"].get("fontSize").is_none());
     // The copy's label is recoloured with a token, the main's isn't.
-    let labels: Vec<&Value> = b.pages[0]
-        .shapes
-        .iter()
-        .filter(|s| s["name"] == "Label")
-        .collect();
+    let shapes = b.pages[0].shapes();
+    let labels: Vec<&Value> = shapes.iter().filter(|s| s["name"] == "Label").collect();
     assert_eq!(labels.len(), 2);
     assert!(
         labels
@@ -410,14 +407,14 @@ fn flex_rows_share_space_and_align() {
         "board B 300x100 layout=row gap=10 padding=20 align-items=center\n  rect A 50x20 #000\n  rect F h=40 w=fill #000\n  rect C 30x60 #000\nboard J 300x50 layout=row justify-content=space-between\n  rect J1 50x50\n  rect J2 50x50\n  rect J3 50x50\n",
     )
     .unwrap();
-    let xy = |n: &str| (num(shape(&b, n), "x"), num(shape(&b, n), "y"));
+    let xy = |n: &str| (num(&shape(&b, n), "x"), num(&shape(&b, n), "y"));
     assert_eq!(xy("A"), (20.0, 40.0));
     assert_eq!(xy("F"), (80.0, 30.0));
-    assert_eq!(num(shape(&b, "F"), "width"), 160.0);
+    assert_eq!(num(&shape(&b, "F"), "width"), 160.0);
     assert_eq!(xy("C"), (250.0, 20.0));
     // J sits 100 to the right of B.
     assert_eq!(["J1", "J2", "J3"].map(|n| xy(n).0), [400.0, 525.0, 650.0]);
-    let board = shape(&b, "B");
+    let board = &shape(&b, "B");
     assert_eq!(board["layout"], "flex");
     assert_eq!(board["layoutFlexDir"], "row");
     assert_eq!(board["layoutAlignItems"], "center");
@@ -434,14 +431,14 @@ fn columns_hug_their_content_and_texts_wrap_to_fill() {
         "board Card w=100 h=hug layout=column gap=4 padding=10\n  text T \"aaaa bbbb cccc\" w=fill\n  rect R w=fill h=5\n",
     )
     .unwrap();
-    let t = shape(&b, "T");
-    let r = shape(&b, "R");
+    let t = &shape(&b, "T");
+    let r = &shape(&b, "R");
     assert_eq!(num(t, "width"), 80.0);
     assert_eq!(t["growType"], "auto-height");
     assert!(close(num(t, "height"), 33.6), "two lines: {}", t["height"]);
     assert_eq!(num(r, "width"), 80.0);
     assert!(close(num(r, "y"), 10.0 + 33.6 + 4.0));
-    let card = shape(&b, "Card");
+    let card = &shape(&b, "Card");
     assert!(close(num(card, "height"), 10.0 + 33.6 + 4.0 + 5.0 + 10.0));
     assert_eq!(card["layoutItemVSizing"], "auto");
     assert_eq!(t["layoutItemVSizing"], "auto");
@@ -454,14 +451,14 @@ fn grids_place_spans_and_cells() {
     )
     .unwrap();
     let bx = |n: &str| {
-        let s = shape(&b, n);
+        let s = &shape(&b, n);
         [num(s, "x"), num(s, "y"), num(s, "width"), num(s, "height")]
     };
     assert_eq!(bx("A"), [0.0, 0.0, 100.0, 20.0]);
     assert_eq!(bx("B"), [110.0, 0.0, 210.0, 20.0]);
     assert_eq!(bx("C"), [310.0, 30.0, 10.0, 10.0]);
     assert_eq!(bx("D"), [0.0, 30.0, 100.0, 30.0]);
-    let g = shape(&b, "G");
+    let g = &shape(&b, "G");
     assert_eq!(g["layout"], "grid");
     assert_eq!(g["layoutGridColumns"].as_array().unwrap().len(), 3);
     assert_eq!(
@@ -496,10 +493,10 @@ fn copies_in_layouts_fill_reflow_and_hide() {
         "component Card w=100 h=hug layout=column padding=10 gap=5\n  text Title \"aa\" w=fill\n  rect Badge 0,0 10x10 absolute\n  rect Line w=fill h=2\nboard Page 400x300 layout=row gap=20 padding=20\n  use Card w=fill name=One\n  use Card name=Two Title=\"aaaa aaaa aaaa aaaa\" hide=Line\n",
     )
     .unwrap();
-    let main = shape(&b, "Card");
+    let main = &shape(&b, "Card");
     assert!(close(num(main, "height"), 10.0 + 16.8 + 5.0 + 2.0 + 10.0));
-    let one = shape(&b, "One");
-    let two = shape(&b, "Two");
+    let one = &shape(&b, "One");
+    let two = &shape(&b, "Two");
     // Page sits 100 to the right of the component's main (0..100).
     assert_eq!((num(one, "x"), num(one, "width")), (220.0, 240.0));
     assert_eq!((num(two, "x"), num(two, "width")), (480.0, 100.0));
@@ -518,7 +515,7 @@ fn copies_in_layouts_fill_reflow_and_hide() {
     );
     // The title of the wide copy is as wide as it.
     let titles: Vec<f64> = b.pages[0]
-        .shapes
+        .shapes()
         .iter()
         .filter(|s| s["name"] == "Title")
         .map(|s| num(s, "width"))
@@ -526,7 +523,7 @@ fn copies_in_layouts_fill_reflow_and_hide() {
     assert!(titles.contains(&220.0), "{titles:?}");
     // The absolute badge stays where the component put it.
     let badges: Vec<f64> = b.pages[0]
-        .shapes
+        .shapes()
         .iter()
         .filter(|s| s["name"] == "Badge")
         .map(|s| num(s, "x"))
@@ -543,7 +540,7 @@ fn layout_gaps_and_padding_link_tokens() {
         "tokens T\n  spacing s md=12\nboard B w=hug h=hug layout=row gap={s.md} padding={s.md},4\n  rect A 10x10\n  rect C 10x10\n",
     )
     .unwrap();
-    let board = shape(&b, "B");
+    let board = &shape(&b, "B");
     assert_eq!((num(board, "width"), num(board, "height")), (40.0, 34.0));
     let t = &board["appliedTokens"];
     assert_eq!(
@@ -588,7 +585,7 @@ fn layout_mistakes_are_explained() {
     assert!(errs("board B layout=row\n").contains("needs a size"));
     // 'absolute' keeps X,Y.
     let b = build("board B 100x100 layout=row\n  rect R 10,10 5x5 absolute\n").unwrap();
-    assert_eq!(num(shape(&b, "R"), "x"), 10.0);
+    assert_eq!(num(&shape(&b, "R"), "x"), 10.0);
     assert_eq!(shape(&b, "R")["layoutItemAbsolute"], true);
 }
 
@@ -598,7 +595,7 @@ fn variants_make_one_component_set() {
         "component Card w=100 h=40 #FFFFFF layout=row padding=10\n  variant Size=S\n  variant Size=L w=200 #000000 Label.size=20\n  text Label \"Hi\" size=10\nboard Page 0,200 400x200\n  use Card 0,0 name=Small\n  use Card 0,50 name=Large Size=L\n",
     )
     .unwrap();
-    let shapes = &b.pages[0].shapes;
+    let shapes = &b.pages[0].shapes();
     let sets: Vec<&Value> = shapes
         .iter()
         .filter(|s| s["isVariantContainer"] == true)
@@ -637,7 +634,7 @@ fn variants_make_one_component_set() {
     assert_eq!(small["componentId"], record("S")["id"]);
     assert_eq!(large["componentId"], record("L")["id"]);
     assert_eq!(large["shapeRef"], main_of("L")["id"]);
-    assert_eq!(num(large, "width"), 200.0);
+    assert_eq!(num(&large, "width"), 200.0);
     assert_eq!(large["fills"][0]["fillColor"], "#000000");
     assert!(large.get("touched").is_none());
 }
@@ -648,8 +645,8 @@ fn variant_lines_change_layouts_and_every_shape_named() {
         "component Item w=100 h=hug layout=column padding=5 gap=5\n  variant Shape=Tall\n  variant Shape=Row layout=row\n  rect A w=20 h=20\n  rect B w=20 h=20\ncomponent List w=300 h=hug layout=grid cols=3 gap=10\n  variant View=Grid\n  variant View=List layout=column Card.Shape=Row hide=Card/B\n  use Item name=Card w=fill\n  use Item name=Card w=fill\nboard Page 400x400 layout=column\n  use List w=fill View=List name=Products\n  use Item hidden name=Spare\n",
     )
     .unwrap();
-    let shapes = &b.pages[0].shapes;
-    let list = shape(&b, "Products");
+    let shapes = &b.pages[0].shapes();
+    let list = &shape(&b, "Products");
     let cards: Vec<&Value> = shapes
         .iter()
         .filter(|s| s["parentId"] == list["id"])
@@ -670,7 +667,7 @@ fn variant_lines_change_layouts_and_every_shape_named() {
     assert_eq!(list["layoutFlexDir"], "column");
     assert!(list.get("layoutGridColumns").is_none());
     // A copy can be hidden, and takes no room in the layout.
-    let spare = shape(&b, "Spare");
+    let spare = &shape(&b, "Spare");
     assert_eq!(spare["hidden"], true);
     assert_eq!(num(spare, "y"), num(list, "y"));
 }
@@ -681,7 +678,7 @@ fn variants_show_what_the_component_hides() {
         "component Bar w=200 h=hug layout=row gap=10\n  variant Device=Desktop\n  variant Device=Mobile show=Menu,Btn/Icon hide=Links\n  rect Links w=50 h=20\n  rect Menu w=20 h=20 hidden\n  use Btn name=Btn hide=Icon\ncomponent Btn w=hug h=hug layout=row\n  rect Icon w=10 h=10\n  rect Label w=30 h=10\nboard Page 400x400 layout=column\n  use Bar name=Wide\n  use Bar name=Narrow Device=Mobile\n",
     )
     .unwrap();
-    let shapes = &b.pages[0].shapes;
+    let shapes = &b.pages[0].shapes();
     let child = |parent: &Value, name: &str| -> Value {
         shapes
             .iter()
@@ -690,11 +687,11 @@ fn variants_show_what_the_component_hides() {
             .clone()
     };
     let hidden = |s: &Value| s["hidden"] == true;
-    let wide = shape(&b, "Wide");
+    let wide = &shape(&b, "Wide");
     assert!(!hidden(&child(wide, "Links")));
     assert!(hidden(&child(wide, "Menu")));
     assert!(hidden(&child(&child(wide, "Btn"), "Icon")));
-    let narrow = shape(&b, "Narrow");
+    let narrow = &shape(&b, "Narrow");
     assert!(hidden(&child(narrow, "Links")));
     assert!(!hidden(&child(narrow, "Menu")));
     assert!(!hidden(&child(&child(narrow, "Btn"), "Icon")));

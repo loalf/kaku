@@ -1,16 +1,38 @@
 //! Emission: items to Penpot shapes, with ids, parents and derived geometry.
+//!
+//! In two passes. [`Index`] runs over every page as it compiles: it gives
+//! each item its id and records what the whole file needs (where each shape
+//! came from, the components and the ids of their mains' shapes).
+//! [`BuiltPage::shapes`] then emits a page's shapes, only for the pages that
+//! are asked for: a render needs one page of many.
 
 use super::components::{CompMeta, component_id, component_names};
 use super::item::{Body, Item, geom_json, path_key};
 use super::*;
 
-pub(super) struct Emitter<'a> {
-    pub(super) page_id: String,
+/// What emitting a page needs from the whole drawing, shared by its pages.
+pub(super) struct FileContext {
+    pub(super) file_id: String,
+    /// The shape ids of the components' mains, by [`main_key`].
+    pub(super) main_ids: HashMap<String, String>,
+    pub(super) comp_meta: HashMap<String, CompMeta>,
+}
+
+/// The key a component's main shape is known by: the component, and the
+/// shape's child-index path in it.
+fn main_key(component: &str, path: &[usize]) -> String {
+    format!("{component}|{}", path_key(path))
+}
+
+/// The first pass over a page's items.
+pub(super) struct Index<'a> {
+    pub(super) page_id: &'a str,
     pub(super) file_id: &'a str,
-    pub(super) shapes: Vec<Value>,
     pub(super) origins: &'a mut HashMap<String, Origin>,
-    /// "component|path" -> id of that shape in the component's main.
     pub(super) main_ids: &'a mut HashMap<String, String>,
+    /// The main shapes copies point at, to check once every page is
+    /// indexed: a main can be on a later page than its copies.
+    pub(super) refs: &'a mut Vec<String>,
     pub(super) components: &'a mut Vec<Value>,
     pub(super) comp_meta: &'a HashMap<String, CompMeta>,
 }
@@ -25,17 +47,10 @@ pub(super) fn dedup(errors: Vec<Diag>) -> Vec<Diag> {
         .collect()
 }
 
-impl Emitter<'_> {
-    /// `parent_lay`: the layout of the board `it` is in.
-    pub(super) fn emit(
-        &mut self,
-        it: Item,
-        parent: &str,
-        frame: &str,
-        index: usize,
-        prefix: &str,
-        parent_lay: Option<&Lay>,
-    ) -> String {
+impl Index<'_> {
+    /// Give `it` and everything in it their ids. `it` is child `index` of
+    /// `parent`, whose layer path is `prefix`.
+    pub(super) fn item(&mut self, it: &mut Item, parent: &str, index: usize, prefix: &str) {
         let id = make_id(&format!("{}|{parent}|{index}|{}", self.page_id, it.name));
         let path = if prefix.is_empty() {
             it.name.clone()
@@ -49,6 +64,72 @@ impl Emitter<'_> {
                 path: path.clone(),
             },
         );
+        let l = &it.link;
+        if l.main
+            && let Some(c) = &l.comp
+        {
+            let meta = self.comp_meta.get(c);
+            let (path, name, _) = component_names(meta.map_or(c.as_str(), |m| m.name.as_str()));
+            let mut rec = json!({
+                "id": component_id(self.file_id, c), "name": name, "path": path,
+                "mainInstanceId": id, "mainInstancePage": self.page_id,
+            });
+            if let Some(props) = meta.and_then(|m| m.variant.as_ref()) {
+                // A variant: its set is the board it is in.
+                rec["variantId"] = json!(parent);
+                rec["variantProperties"] = props
+                    .iter()
+                    .map(|(k, v)| json!({"name": k, "value": v}))
+                    .collect();
+            }
+            self.components.push(rec);
+        }
+        if let Some((c, p)) = &l.src {
+            self.main_ids.insert(main_key(c, p), id.clone());
+        }
+        if let Some((c, p)) = &l.shape_ref {
+            self.refs.push(main_key(c, p));
+        }
+        if let Some(children) = it.children_mut() {
+            for (i, child) in children.iter_mut().enumerate() {
+                self.item(child, &id, i, &path);
+            }
+        }
+        it.id = id;
+    }
+}
+
+impl BuiltPage {
+    /// The page's shapes as Penpot stores them, its root frame first.
+    pub fn shapes(&self) -> Vec<Value> {
+        let mut em = Emitter {
+            page_id: &self.id,
+            drawing: &self.drawing,
+            shapes: Vec::new(),
+        };
+        let top: Vec<Value> = self
+            .items
+            .iter()
+            .map(|it| json!(em.emit(it, ROOT_ID, ROOT_ID, None)))
+            .collect();
+        let mut shapes = vec![root_frame(&self.id, top)];
+        shapes.extend(em.shapes);
+        shapes
+    }
+}
+
+struct Emitter<'a> {
+    page_id: &'a str,
+    drawing: &'a FileContext,
+    shapes: Vec<Value>,
+}
+
+impl Emitter<'_> {
+    /// Emit `it` and everything in it, and return its id. `parent_lay`: the
+    /// layout of the board `it` is in.
+    fn emit(&mut self, it: &Item, parent: &str, frame: &str, parent_lay: Option<&Lay>) -> String {
+        let id = it.id.clone();
+        let file_id = self.drawing.file_id.as_str();
         let slot = self.shapes.len();
         self.shapes.push(Value::Null);
 
@@ -83,8 +164,8 @@ impl Emitter<'_> {
         m.insert("flipY".into(), Value::Null);
         m.insert("proportionLock".into(), json!(false));
         m.insert("proportion".into(), json!(1));
-        m.insert("fills".into(), Value::Array(it.fills));
-        m.insert("strokes".into(), Value::Array(it.strokes));
+        m.insert("fills".into(), Value::Array(it.fills.clone()));
+        m.insert("strokes".into(), Value::Array(it.strokes.clone()));
         if matches!(it.body, Body::Rect | Body::Board { .. }) {
             for (k, r) in ["r1", "r2", "r3", "r4"].iter().zip(it.radii) {
                 m.insert((*k).into(), json!(r));
@@ -102,9 +183,10 @@ impl Emitter<'_> {
         if !it.shadows.is_empty() {
             let shadows: Vec<Value> = it
                 .shadows
-                .into_iter()
+                .iter()
                 .enumerate()
-                .map(|(k, mut s)| {
+                .map(|(k, s)| {
+                    let mut s = s.clone();
                     s["id"] = json!(make_id(&format!("{id}|shadow|{k}")));
                     s
                 })
@@ -119,8 +201,8 @@ impl Emitter<'_> {
         }
         let l = &it.link;
         if let Some(c) = &l.comp {
-            m.insert("componentId".into(), json!(component_id(self.file_id, c)));
-            m.insert("componentFile".into(), json!(self.file_id));
+            m.insert("componentId".into(), json!(component_id(file_id, c)));
+            m.insert("componentFile".into(), json!(file_id));
         }
         if l.root {
             m.insert("componentRoot".into(), json!(true));
@@ -129,33 +211,26 @@ impl Emitter<'_> {
             && let Some(c) = &l.comp
         {
             m.insert("mainInstance".into(), json!(true));
-            let meta = self.comp_meta.get(c);
-            let (path, name, _) = component_names(meta.map_or(c.as_str(), |m| m.name.as_str()));
-            let mut rec = json!({
-                "id": component_id(self.file_id, c), "name": name, "path": path,
-                "mainInstanceId": id, "mainInstancePage": self.page_id,
-            });
-            if let Some(props) = meta.and_then(|m| m.variant.as_ref()) {
+            if let Some(props) = self
+                .drawing
+                .comp_meta
+                .get(c)
+                .and_then(|m| m.variant.as_ref())
+            {
                 // A variant: its set is the board it is in.
                 m.insert("variantId".into(), json!(parent));
                 let values: Vec<&str> = props.iter().map(|(_, v)| v.as_str()).collect();
                 m.insert("variantName".into(), json!(values.join(", ")));
-                rec["variantId"] = json!(parent);
-                rec["variantProperties"] = props
-                    .iter()
-                    .map(|(k, v)| json!({"name": k, "value": v}))
-                    .collect();
             }
-            self.components.push(rec);
         }
         if it.variant_container {
             m.insert("isVariantContainer".into(), json!(true));
         }
-        if let Some((c, p)) = &l.shape_ref {
-            m.insert(
-                "shapeRef".into(),
-                json!(format!("@ref:{c}|{}", path_key(p))),
-            );
+        // Compiling checked that every copy has its main.
+        if let Some((c, p)) = &l.shape_ref
+            && let Some(main) = self.drawing.main_ids.get(&main_key(c, p))
+        {
+            m.insert("shapeRef".into(), json!(main));
         }
         if !l.touched.is_empty() {
             m.insert("touched".into(), json!(l.touched));
@@ -167,10 +242,6 @@ impl Emitter<'_> {
                 .map(|(k, v)| (camel(k), json!(v)))
                 .collect();
             m.insert("appliedTokens".into(), Value::Object(applied));
-        }
-        if let Some((c, p)) = &l.src {
-            self.main_ids
-                .insert(format!("{c}|{}", path_key(p)), id.clone());
         }
         if let Some(lay) = &it.lay {
             for (k, v) in lay.penpot() {
@@ -199,26 +270,23 @@ impl Emitter<'_> {
                 m.insert("layoutItemAlignSelf".into(), json!(a.penpot()));
             }
         }
-        match it.body {
+        match &it.body {
             Body::Board { clip, children } => {
                 m.insert("hideFillOnExport".into(), json!(false));
                 if !clip {
                     m.insert("showContent".into(), json!(true));
                 }
                 let lay = it.lay.as_deref();
-                // Grid cells need each child's flow, which emitting moves.
-                let flows: Vec<Flow> = children.iter().map(|c| c.flow.clone()).collect();
                 let mut ids: Vec<String> = children
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, c)| self.emit(c, &id, &id, i, &path, lay))
+                    .iter()
+                    .map(|c| self.emit(c, &id, &id, lay))
                     .collect();
                 if let Some(lay) = lay {
                     if lay.mode == Mode::Grid {
-                        let placed: Vec<(&Flow, String)> = flows
+                        let placed: Vec<(&Flow, String)> = children
                             .iter()
                             .zip(&ids)
-                            .map(|(f, cid)| (f, cid.clone()))
+                            .map(|(c, cid)| (&c.flow, cid.clone()))
                             .collect();
                         let cell_id = |r: usize, c: usize| make_id(&format!("{id}|cell|{r}|{c}"));
                         m.insert(
@@ -233,15 +301,14 @@ impl Emitter<'_> {
             }
             Body::Group { children } => {
                 let ids: Vec<Value> = children
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, c)| json!(self.emit(c, &id, frame, i, &path, None)))
+                    .iter()
+                    .map(|c| json!(self.emit(c, &id, frame, None)))
                     .collect();
                 m.insert("shapes".into(), Value::Array(ids));
             }
             Body::Text { content, grow } => {
                 m.insert("growType".into(), json!(grow));
-                m.insert("content".into(), content);
+                m.insert("content".into(), content.clone());
             }
             _ => {}
         }

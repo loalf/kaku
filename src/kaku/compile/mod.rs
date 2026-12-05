@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use blake2::{Blake2b, Digest, digest::consts::U32};
 use serde_json::{Map, Value, json};
@@ -36,7 +37,7 @@ mod variant;
 pub use text::text_fonts;
 
 use components::{CompMeta, component_names};
-use emit::{Emitter, dedup, root_frame};
+use emit::{FileContext, Index, dedup};
 use flow::{Align, Flow, Justify, Lay, Mode, Sizing, Track};
 use item::{Body, Item};
 use options::{BLEND_MODES, allowed_keys, flag_names, parse_num};
@@ -58,7 +59,9 @@ pub struct BuiltPage {
     pub id: String,
     pub name: String,
     pub background: Option<String>,
-    pub shapes: Vec<Value>,
+    /// Emitted as shapes when they are asked for ([`BuiltPage::shapes`]).
+    items: Vec<Item>,
+    drawing: Arc<FileContext>,
 }
 
 pub struct BuiltMedia {
@@ -846,11 +849,12 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
     }
     let mut origins = HashMap::new();
     let mut main_ids = HashMap::new();
+    let mut refs = Vec::new();
     let mut components = Vec::new();
     let mut pages = Vec::new();
     for (index, page) in doc.pages.iter().enumerate() {
         c.next_board_x = 0.0;
-        let items: Vec<Item> = page
+        let mut items: Vec<Item> = page
             .nodes
             .iter()
             .flat_map(|n| {
@@ -875,52 +879,47 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
             None => None,
         };
         let page_id = make_id(&format!("{file_id}|page|{index}|{}", page.name));
-        let mut em = Emitter {
-            page_id: page_id.clone(),
+        let mut indexer = Index {
+            page_id: &page_id,
             file_id: &file_id,
-            shapes: Vec::new(),
             origins: &mut origins,
             main_ids: &mut main_ids,
+            refs: &mut refs,
             components: &mut components,
             comp_meta: &c.comp_meta,
         };
-        let top: Vec<Value> = items
-            .into_iter()
-            .enumerate()
-            .map(|(i, it)| json!(em.emit(it, ROOT_ID, ROOT_ID, i, "", None)))
-            .collect();
-        let mut shapes = vec![root_frame(&page_id, top)];
-        shapes.extend(em.shapes);
-        pages.push(BuiltPage {
-            id: page_id,
-            name: page.name.clone(),
-            background,
-            shapes,
-        });
+        for (i, it) in items.iter_mut().enumerate() {
+            indexer.item(it, ROOT_ID, i, "");
+        }
+        pages.push((page_id, page.name.clone(), background, items));
     }
     if !c.errors.is_empty() {
         return Err(dedup(c.errors));
     }
-    // Copies point at their main's shapes, whose ids are known only now.
-    for page in &mut pages {
-        for s in &mut page.shapes {
-            let Some(key) = s
-                .get("shapeRef")
-                .and_then(|v| v.as_str())
-                .and_then(|r| r.strip_prefix("@ref:"))
-                .map(str::to_string)
-            else {
-                continue;
-            };
-            match main_ids.get(&key) {
-                Some(id) => s["shapeRef"] = json!(id),
-                None => c.err(0, format!("internal error: no main shape for {key}")),
-            }
+    // Every copy points at a shape of its main, which may be on any page.
+    for key in refs {
+        if !main_ids.contains_key(&key) {
+            c.err(0, format!("internal error: no main shape for {key}"));
         }
     }
     if !c.errors.is_empty() {
         return Err(dedup(c.errors));
     }
+    let drawing = Arc::new(FileContext {
+        file_id: file_id.clone(),
+        main_ids,
+        comp_meta: std::mem::take(&mut c.comp_meta),
+    });
+    let pages = pages
+        .into_iter()
+        .map(|(id, name, background, items)| BuiltPage {
+            id,
+            name,
+            background,
+            items,
+            drawing: Arc::clone(&drawing),
+        })
+        .collect();
     if let Some((&first, family)) = c.font_set.iter().next() {
         let family = family.clone();
         for (line, styles) in std::mem::take(&mut c.font_default) {

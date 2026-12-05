@@ -49,6 +49,9 @@ pub(super) enum Body {
 /// A shape in absolute page coordinates, before ids are assigned.
 #[derive(Debug, Clone)]
 pub(super) struct Item {
+    /// Given by [`super::emit::Index`] once the page is built; empty until
+    /// then.
+    pub(super) id: String,
     pub(super) name: String,
     pub(super) line: usize,
     pub(super) body: Body,
@@ -106,6 +109,7 @@ pub(super) fn flip_gradients(values: &mut [Value], horizontal: bool) {
 impl Item {
     pub(super) fn new(n: &Node, body: Body) -> Item {
         Item {
+            id: String::new(),
             name: n.name.clone(),
             line: n.line,
             body,

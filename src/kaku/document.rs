@@ -10,8 +10,8 @@ use crate::document::{Document, FileInfo, PageInfo, Source};
 use crate::model::{MediaRef, Page, Shape};
 
 struct Compiled {
-    /// Kept as the compiler's JSON and read into shapes when loaded: a
-    /// render loads one page of many.
+    /// Emitted and read into shapes when loaded: a render loads one page of
+    /// many.
     pages: Vec<BuiltPage>,
     variants: HashSet<String>,
     tokens: Option<Value>,
@@ -83,8 +83,8 @@ impl Source for Compiled {
             .find(|p| p.id == info.id)
             .ok_or_else(|| anyhow!("no page '{}'", info.name))?;
         let mut objects = HashMap::new();
-        for value in &built.shapes {
-            match Shape::from_json_ref(value) {
+        for value in built.shapes() {
+            match Shape::from_json(value) {
                 Ok(shape) => {
                     objects.insert(shape.id.clone(), shape);
                 }

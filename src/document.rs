@@ -93,6 +93,11 @@ impl Document {
         self.source.load_page(info)
     }
 
+    /// Every page, loaded.
+    pub fn load_pages(&self) -> Result<Vec<Page>> {
+        self.pages().map(|info| self.load_page(info)).collect()
+    }
+
     /// The ids of the components that are variants, in every file.
     pub fn variant_components(&self) -> HashSet<String> {
         self.source.variant_components()

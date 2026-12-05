@@ -2,7 +2,7 @@
 
 use anyhow::{Result, bail};
 
-use ::kaku::open::{Input, Res, collect_fonts, fonts_for};
+use ::kaku::open::{Input, Res, fonts_for, pages_fonts};
 use ::kaku::{describe, view};
 
 use super::args::FontArgs;
@@ -26,19 +26,7 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
         loaded_pages.push(doc.load_page(info)?);
     }
     // Text is measured with the real fonts, as lint and the renderer do.
-    let mut used = Vec::new();
-    let mut fallbacks: Vec<&'static str> = Vec::new();
-    for page in &loaded_pages {
-        let (u, f) = collect_fonts(page, None);
-        used.extend(u);
-        for f in f {
-            if !fallbacks.contains(&f) {
-                fallbacks.push(f);
-            }
-        }
-    }
-    used.sort();
-    used.dedup();
+    let (used, fallbacks) = pages_fonts(&loaded_pages);
     let (fonts, fresh) = fonts_for(input, opened.fonts, &used, &fallbacks, &opts);
     if fresh {
         for w in &fonts.warnings {

@@ -1348,7 +1348,8 @@ pub fn lint_file(
         (opened, Vec::new())
     };
 
-    let (used, fallbacks) = open::document_fonts(&doc)?;
+    let pages = doc.load_pages()?;
+    let (used, fallbacks) = open::pages_fonts(&pages);
     let (loaded, fresh) = open::fonts_for(input, compiled_fonts, &used, &fallbacks, opts);
     if fresh && !input.is_kaku() {
         for w in &loaded.warnings {
@@ -1359,7 +1360,7 @@ pub fn lint_file(
         doc: Some(&doc),
         fonts: &loaded,
     };
-    let mut diags = lint(&doc, &origins, &res)?;
+    let mut diags = lint(&doc, &pages, &origins, &res);
     diags.extend(notes);
     diag::sort(&mut diags);
     if no_hints {
@@ -1375,20 +1376,21 @@ pub fn lint_file(
     })
 }
 
+/// Lint `pages`, the pages of `doc`.
 pub fn lint(
     doc: &Document,
+    pages: &[Page],
     origins: &HashMap<String, Origin>,
     res: &dyn Resources,
-) -> Result<Vec<Diag>> {
+) -> Vec<Diag> {
     let mut out = Vec::new();
     let variants = doc.variant_components();
-    for info in doc.pages() {
-        let page = doc.load_page(info)?;
+    for page in pages {
         let mut l = Linter {
-            page: &page,
+            page,
             res,
             origins,
-            items: collect_items(&page, res),
+            items: collect_items(page, res),
             diags: Vec::new(),
             variants: &variants,
         };
@@ -1408,7 +1410,7 @@ pub fn lint(
         Some(l) => seen.insert((l.to_string(), d.level, d.msg.clone())),
         None => seen.insert((d.path.clone(), d.level, d.msg.clone())),
     });
-    Ok(out)
+    out
 }
 
 #[cfg(test)]
@@ -1419,8 +1421,8 @@ mod tests {
     fn lint_src(src: &str) -> Vec<String> {
         let mut built = build(src).unwrap();
         let origins = std::mem::take(&mut built.origins);
-        lint(&built.into_document(), &origins, &FakeRes)
-            .unwrap()
+        let doc = built.into_document();
+        lint(&doc, &doc.load_pages().unwrap(), &origins, &FakeRes)
             .into_iter()
             .filter(|d| d.level != Level::Hint)
             .map(|d| format!("{}: {}", d.line.unwrap_or(0), d.msg))
@@ -1430,8 +1432,8 @@ mod tests {
     fn lint_all(src: &str) -> Vec<String> {
         let mut built = build(src).unwrap();
         let origins = std::mem::take(&mut built.origins);
-        lint(&built.into_document(), &origins, &FakeRes)
-            .unwrap()
+        let doc = built.into_document();
+        lint(&doc, &doc.load_pages().unwrap(), &origins, &FakeRes)
             .into_iter()
             .map(|d| format!("{}: {}", d.line.unwrap_or(0), d.msg))
             .collect()

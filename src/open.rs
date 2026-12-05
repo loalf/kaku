@@ -226,13 +226,12 @@ pub fn collect_fonts(page: &Page, root: Option<&Shape>) -> FontNeeds {
     (out, fallbacks)
 }
 
-/// The fonts every page of `doc` uses, and the fallbacks they need.
-pub fn document_fonts(doc: &Document) -> Result<FontNeeds> {
+/// The fonts `pages` use, and the fallbacks they need.
+pub fn pages_fonts(pages: &[Page]) -> FontNeeds {
     let mut used = Vec::new();
     let mut fallbacks: Vec<&'static str> = Vec::new();
-    for info in doc.pages() {
-        let page = doc.load_page(info)?;
-        let (u, f) = collect_fonts(&page, None);
+    for page in pages {
+        let (u, f) = collect_fonts(page, None);
         used.extend(u);
         for f in f {
             if !fallbacks.contains(&f) {
@@ -242,7 +241,7 @@ pub fn document_fonts(doc: &Document) -> Result<FontNeeds> {
     }
     used.sort();
     used.dedup();
-    Ok((used, fallbacks))
+    (used, fallbacks)
 }
 
 /// A compiled drawing, and the fonts loaded to lay out its text (reused to
