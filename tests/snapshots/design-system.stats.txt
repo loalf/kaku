@@ -1,0 +1,17 @@
+shapes      87 lines (4 board, 3 component, 5 group, 15 rect, 51 text, 9 use); 121 layers when built
+colours     42 (fills, strokes, text): 42 token (100%), 0 palette, 0 literal
+palette     0 colours; 9 styles
+tokens      58 in 3 sets (Core, Light, Dark): 3 border-radius, 31 color, 2 font-family, 6 font-size, 8 spacing, 8 typography
+themes      Mode/Light (active), Mode/Dark
+components  3 defined, 9 uses (9 copies)
+  Button  5 uses, 5 copies; 4 variants: Kind=Primary|Secondary Size=Medium|Small
+  Input  3 uses, 3 copies; 3 variants: State=Default|Focus|Error
+  Card  1 use, 1 copy
+layout      4 of 7 boards and components have layout=; 10 shapes in a layout, 0 absolute, 68 placed by X,Y
+texts       51: 51 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Foundations
+  Foundations board 1168x1508
+page Components  (components)
+  Button component 562x104.02
+  Input component 1108x127.96
+  Card component 352x196

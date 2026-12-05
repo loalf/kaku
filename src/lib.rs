@@ -20,7 +20,8 @@
 //! - [`render`] and [`export`]: shapes to SVG, then to PNG, JPEG, WebP or PDF,
 //!   with [`fonts`] for finding and measuring fonts.
 //! - [`lint`], [`describe`] and [`view`]: checking a drawing, describing it
-//!   as text, and mapping images back to layers.
+//!   as text, and mapping images back to layers; [`stats`]: how a drawing
+//!   is built (tokens, components, layouts, styles), in counts.
 //! - Other design tools: [`penpot`] reads `.penpot` files and writes
 //!   drawings as them, and
 //!   [`figma`] writes the JSON the Figma plugin (`figma/`) imports.
@@ -40,5 +41,6 @@ pub mod penpot;
 pub mod picture;
 pub mod render;
 pub mod serve;
+pub mod stats;
 pub mod view;
 pub mod xml;

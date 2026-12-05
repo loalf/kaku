@@ -1,0 +1,9 @@
+shapes      3 lines (1 board, 2 path); 3 layers when built
+colours     3 (fills, strokes, text): 0 token (0%), 3 palette, 0 literal
+palette     3 colours; 0 styles
+tokens      none
+components  0 defined, 0 uses (0 copies)
+layout      0 of 1 boards and components have layout=; 0 shapes in a layout, 0 absolute, 2 placed by X,Y
+texts       0: 0 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  kaku icon board 240x240

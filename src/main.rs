@@ -16,6 +16,7 @@ use cli::input::read_input;
 use cli::lint::{check_cmd, lint_cmd};
 use cli::render::run;
 use cli::serve::serve_cmd;
+use cli::stats::stats_cmd;
 use kaku::describe;
 
 fn main() -> ExitCode {
@@ -69,6 +70,14 @@ fn main() -> ExitCode {
                 .and_then(|input| describe_cmd(&input, &args, &fonts))
                 .map(|_| ExitCode::SUCCESS)
         }
+        Some(Command::Stats {
+            input,
+            format,
+            stdin,
+            fonts,
+        }) => read_input(&input, &stdin)
+            .and_then(|input| stats_cmd(&input, format, &fonts))
+            .map(|_| ExitCode::SUCCESS),
         Some(Command::Check {
             input,
             strict,

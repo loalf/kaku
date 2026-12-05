@@ -64,7 +64,7 @@ pub(crate) fn print_diags(diags: &[Diag], file: &str) {
 }
 
 /// The errors that stopped a drawing, printed and turned into an error.
-fn failed(input: &Input, mut diags: Vec<Diag>) -> anyhow::Error {
+pub(crate) fn failed(input: &Input, mut diags: Vec<Diag>) -> anyhow::Error {
     diag::sort(&mut diags);
     let label = input.label();
     print_diags(&diags, &label);

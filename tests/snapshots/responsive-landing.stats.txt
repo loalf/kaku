@@ -1,0 +1,46 @@
+shapes      163 lines (25 board, 2 circle, 17 component, 5 ellipse, 6 group, 2 line, 6 path, 10 rect, 41 text, 49 use); 1921 layers when built
+colours     84 (fills, strokes, text): 84 token (100%), 0 palette, 0 literal
+palette     0 colours; 20 styles
+tokens      68 in 3 sets (Core, Light, Dark): 5 border-radius, 32 color, 3 font-family, 11 spacing, 17 typography
+themes      Mode/Light (active), Mode/Dark
+components  17 defined, 49 uses (49 copies)
+  Nav  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Hero  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Stats  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Features  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Pricing  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Cta  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Footer  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Logo  2 uses, 2 copies
+  Button  7 uses, 7 copies; 4 variants: Kind=Primary|Secondary Size=Large|Small
+  Pill  2 uses, 2 copies
+  SectionHeader  2 uses, 2 copies; 2 variants: Device=Desktop|Mobile
+  Terminal  1 use, 1 copy; 2 variants: Size=Large|Compact
+  Stat  4 uses, 4 copies
+  Feature  6 uses, 6 copies; 6 variants: Icon=Cpu|Disk|Globe|Shield|Bolt|Term
+  Plan  4 uses, 4 copies; 2 variants: Tier=Regular|Featured
+  Spec  4 uses, 4 copies
+  LinkColumn  3 uses, 3 copies
+layout      38 of 42 boards and components have layout=; 119 shapes in a layout, 2 absolute, 17 placed by X,Y
+texts       41: 41 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Landing
+  Desktop board 1440x3311.3
+  Mobile board 390x6056.7
+page Components  (components)
+  Nav component 1910x132
+  Hero component 1910x866.35
+  Stats component 1910x330.8
+  Features component 1910x1719
+  Pricing component 1910x2389.15
+  Cta component 1910x520.5
+  Footer component 1910x526.9
+  Logo component 103x32
+  Button component 704x107.5
+  Pill component 77x26.2
+  SectionHeader component 1150x190
+  Terminal component 910x340.8
+  Stat component 276x71.1
+  Feature component 2464x237.25
+  Plan component 644x534.1
+  Spec component 77x23.25
+  LinkColumn component 101x148.7

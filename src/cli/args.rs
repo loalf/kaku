@@ -27,6 +27,7 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
         kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
+        kaku stats drawing.kaku                 (how it is built: tokens, components, layouts)\n  \
         kaku serve drawing.kaku                 (a live preview in the browser)\n  \
         kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
         kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
@@ -83,6 +84,15 @@ pub(crate) enum LintFormat {
     /// `file:line: level: layer: message` lines and a summary.
     Text,
     /// One JSON object with the findings and the counts.
+    Json,
+}
+
+/// How `stats` prints its counts.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StatsFormat {
+    /// A few lines for people.
+    Text,
+    /// One JSON object with every count.
     Json,
 }
 
@@ -346,6 +356,22 @@ pub(crate) enum Command {
         /// Leave out the legend at the top.
         #[arg(long = "no-legend")]
         no_legend: bool,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// Count how a .kaku drawing is built: shapes by kind; colours from
+    /// tokens, the palette or written out; tokens, sets and themes;
+    /// components, their copies and variants; boards with and without
+    /// layout=; texts with a style or their own font options; and the
+    /// pages and their boards, with sizes.
+    Stats {
+        /// The .kaku drawing, or `-` for standard input.
+        input: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = StatsFormat::Text)]
+        format: StatsFormat,
         #[command(flatten)]
         stdin: StdinArgs,
         #[command(flatten)]

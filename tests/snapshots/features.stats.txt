@@ -1,0 +1,16 @@
+shapes      22 lines (2 board, 1 circle, 2 component, 1 ellipse, 1 group, 1 image, 1 line, 6 rect, 3 text, 4 use); 30 layers when built
+colours     21 (fills, strokes, text): 0 token (0%), 15 palette, 6 literal (#7A5CFF #E4572E #F6F6F6 #FF7A59 #FFFFFF)
+palette     3 colours; 0 styles
+tokens      none
+components  2 defined, 4 uses (4 copies)
+  Badge  2 uses, 2 copies
+  Card  2 uses, 2 copies
+layout      0 of 4 boards and components have layout=; 0 shapes in a layout, 0 absolute, 17 placed by X,Y
+texts       3: 0 styled, 0 styled with own font options, 3 own font options only, 0 default
+page Shapes
+  Shapes board 480x360
+page Library  (components)
+  Badge component 120x40
+  Card component 240x120
+page Uses
+  Uses board 600x200

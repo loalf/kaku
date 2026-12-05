@@ -35,6 +35,14 @@ mod text;
 mod variant;
 
 pub use text::text_fonts;
+pub use variant::Set as VariantSet;
+
+/// A component's variants, as its `variant` lines give them: `None`
+/// without variant lines, or when they have errors (which compiling
+/// reports).
+pub fn component_variants(component: &Node) -> Option<VariantSet> {
+    variant::set(component).ok().flatten()
+}
 
 use components::{CompMeta, component_names};
 use emit::{FileContext, Index, dedup};

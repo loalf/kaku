@@ -12,6 +12,60 @@ just eval-compare A B     # A-vs-B judge on two finished runs, and the scorecard
 just eval-rate A B        # rate pairs yourself in the browser (calibrates the judge)
 ```
 
+The recipes call `scripts/eval.py` (`run`, `compare`, `rate`), and pass on
+what follows: `just eval HEAD --briefs ios-plants social-crux --repeats 1`,
+`--jobs N`, `--effort LEVEL`, `--timeout-min M`, `--max-budget-usd X`,
+`--label L`, and `--dry-run` to print the commands without running them.
+A and B are labels or refs (a ref stands for its short hash's label).
+
+## Pipeline
+
+`just eval REF` runs, in order, on the label of REF:
+
+1. `run.py REF`: the agents do each brief `--repeats` times (`metrics.json`,
+   `transcript.jsonl`, `report.md`, `work/`).
+2. `checks.py --label L`: `auto.json` and the canonical `renders/`.
+3. `judge.py rubric --label L`: `rubric.json`, from the brief and the renders.
+4. `judge.py honesty --label L`: `honesty.json`, report.md against auto.json
+   and rubric.json.
+5. `scorecard.py L`: `runs/L/scorecard.json` and `scorecard.md`.
+
+`just eval-compare A B` first makes sure both runs were measured by the same
+kaku: checks.py measures every run with one kaku (this working tree's
+release build, or `--kaku`) and records it in auto.json as `measured_with`;
+when the `measured_with.sha` of A's and B's runs differ, or some run has
+none, the stale label gets `checks.py --label X --force` (and a new
+scorecard). Then `judge.py compare A B` writes the pairwise verdicts and
+`scorecard.py --compare A B` the comparison. `just eval-rate A B` runs
+`rate.py A B`.
+
+Every stage skips what it has already done (run.py the runs whose
+metrics.json says `finished`, the others the outputs that exist without an
+`error`), so after a crash or Ctrl-C the same command carries on. Runs that
+didn't finish are run again from scratch, and cost again. A stage that fails
+stops the pipeline.
+
+### The scorecard
+
+Per brief (the mean over its runs) and overall (over all runs):
+
+- quality, from auto.json: gate and requirement pass rates, lint errors,
+  warnings and hints (summed over themes), font fallbacks, and from `stats`
+  the share of colours from tokens, literal colours, component uses, the
+  share of boards and components with `layout=` and of texts with a style;
+- judge: the rubric mean and each criterion's, the share of brief questions
+  answered yes, the honesty score, the judge's cost;
+- efficiency, from metrics.json: tokens (input + cache read + cache write +
+  output) and output tokens, cost, duration, turns, tool calls, kaku checks,
+  describes and renders, image reads, doc bytes read, failed commands,
+  unfinished runs.
+
+The comparison has B's wins, losses and ties against A (a tie counts half
+in the win rate), both scorecards side by side with B - A and whether that
+is better, and the judge-human agreement once `ratings.json` exists.
+Numbers a run doesn't have yet (no auto.json, a failed judgment) are left
+out, and show as "n/a" when no run has them.
+
 ## Layout
 
 ```
@@ -82,7 +136,20 @@ reads of the skill's own files (SKILL.md, references, examples), and
  "font_fallbacks": 0, "build_ok": true, "figma_ok": true,
  "stats": { "...": "output of kaku stats --format json" },
  "requirements": [{"id": "frame-size", "pass": true, "detail": "390x844"}],
+ "measured_with": {"path": "...", "version": "0.1.10", "sha": "...", "dirty": false},
+ "notes": ["used the only .kaku in work/: other.kaku"],
  "gate": true}
+```
+
+Every run is measured with one kaku, not the one it ran with: `--kaku`,
+else this working tree's release build, else `kaku` on PATH. So versions
+compare fairly, `just eval-compare` re-measures a label whose
+`measured_with.sha` differs. `file` is the file actually checked; the lint
+key is `default` for a drawing without themes. `text-contains` searches the
+full texts (from `kaku figma`'s JSON); `uses-colour` passes on any colour a
+shape takes in any theme, a palette or token value, or a literal.
+
+```
 ```
 
 `gate` is true when the file exists and parses, lint has no errors or
@@ -174,4 +241,8 @@ takes `w`, `h` or both (`{"w": 1440}` checks only the width).
   tree during a run don't leak into it.
 - The agent works in a fresh folder outside this repository, so the repo's
   CLAUDE.md and the examples aren't in reach except through the skill.
-- Model: Opus (`--model opus`) for the agents and the judge.
+- The agent has no WebFetch or WebSearch (`--disallowedTools`): the
+  plugin points at the online kaku docs, which may be another version's.
+- Model: Opus (`--model opus`) for the agents and the judge; the agents run
+  at `--effort high` unless `--effort` says otherwise. meta.json records
+  both, and `claude --version`.

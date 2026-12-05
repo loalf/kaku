@@ -1,0 +1,9 @@
+shapes      3 lines (1 board, 1 rect, 1 text); 3 layers when built
+colours     2 (fills, strokes, text): 0 token (0%), 0 palette, 2 literal (#222222 #EEEEEE)
+palette     0 colours; 0 styles
+tokens      none
+components  0 defined, 0 uses (0 copies)
+layout      0 of 1 boards and components have layout=; 0 shapes in a layout, 0 absolute, 2 placed by X,Y
+texts       1: 0 styled, 0 styled with own font options, 0 own font options only, 1 default
+page Page 1
+  B board 200x100

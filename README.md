@@ -235,6 +235,7 @@ kaku lint drawing.kaku                    # check for mistakes
 kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no errors
 kaku drawing.kaku -e drawing.png          # render directly
 kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
+kaku stats drawing.kaku                   # how it is built: tokens, components, layouts
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 kaku build drawing.kaku -o drawing.penpot # a Penpot file
 kaku figma drawing.kaku                   # for the Figma plugin
@@ -308,6 +309,32 @@ Home board 400x300 at 0,0  #FFFFFF  content l40 t40 r40 b60  (line 1)
   Title text 56,56 50x24  "Hello"  Inter 20/700 #111111  contrast 16.3:1 on Card  in Card l16 t16 r254 b160  (line 3)
   Button rect 140,180 120x40  #0055CC  in Card l100 t140 r100 b20 centred-x  (line 4)
   Label text 140,180 120x40  "Go"  Inter 16/600 #FFFFFF  contrast 6.6:1 on Button  text at 189.1,190.3 21.7x19.4  in Button l49.1 t10.3 r49.1 b10.3 centred  (line 5)
+```
+
+`stats` counts how a drawing is built, the things that make it easy to
+change: its shapes by kind; the fills, strokes and text colours that come
+from tokens, from the palette or are written out (and which those are);
+its tokens by type, token sets and themes; its components, how often each
+is used and its variants' properties and values; the boards and components
+with and without `layout=`, and the shapes placed by a layout or by their
+coordinates; the texts that take a style or typography and those with font
+options of their own; and the pages, with the size of each board on them.
+The counts are of the source as written: a style counts once, where it is
+defined. `--format json` prints them as one object, for scripts:
+
+```
+$ kaku stats pricing.kaku
+shapes      10 lines (2 board, 1 component, 4 text, 3 use); 22 layers when built
+colours     8 (fills, strokes, text): 0 token (0%), 7 palette, 1 literal (#FFFFFF)
+palette     5 colours; 7 styles
+tokens      none
+components  1 defined, 3 uses (3 copies)
+  Plan  3 uses, 3 copies
+layout      3 of 3 boards and components have layout=; 8 shapes in a layout, 0 absolute, 0 placed by X,Y
+texts       4: 4 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  Plan component 280x67.6
+  Plans board 320x300.4
 ```
 
 To look more closely or at less, `--around Board/Group/Layer -s 4` renders just

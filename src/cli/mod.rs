@@ -8,3 +8,4 @@ pub mod input;
 pub mod lint;
 pub mod render;
 pub mod serve;
+pub mod stats;

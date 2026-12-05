@@ -1,0 +1,20 @@
+shapes      27 lines (3 board, 4 component, 1 rect, 6 text, 13 use); 229 layers when built
+colours     12 (fills, strokes, text): 12 token (100%), 0 palette, 0 literal
+palette     0 colours; 4 styles
+tokens      27 in 3 sets (Core, Light, Dark): 3 border-radius, 14 color, 1 font-family, 5 spacing, 4 typography
+themes      Mode/Light (active), Mode/Dark
+components  4 defined, 13 uses (13 copies)
+  PageHeader  2 uses, 2 copies
+  ProductList  2 uses, 2 copies; 2 variants: View=Grid|List
+  ProductCard  8 uses, 8 copies; 2 variants: Shape=Tall|Row
+  Badge  1 use, 1 copy
+layout      7 of 7 boards and components have layout=; 20 shapes in a layout, 1 absolute, 0 placed by X,Y
+texts       6: 6 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Shop
+  Products board 1440x853.7
+  ProductsAsList board 1440x853.7
+page Components  (components)
+  PageHeader component 1200x64.3
+  ProductList component 2480x1196
+  ProductCard component 1002x370.7
+  Badge component 49x23.6

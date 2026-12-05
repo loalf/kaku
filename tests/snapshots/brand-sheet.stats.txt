@@ -1,0 +1,14 @@
+shapes      49 lines (1 board, 1 circle, 2 component, 4 group, 1 path, 10 rect, 25 text, 5 use); 70 layers when built
+colours     34 (fills, strokes, text): 0 token (0%), 34 palette, 0 literal
+palette     7 colours; 7 styles
+tokens      none
+components  2 defined, 5 uses (5 copies)
+  Mark  2 uses, 2 copies
+  Logo  3 uses, 3 copies
+layout      0 of 3 boards and components have layout=; 0 shapes in a layout, 0 absolute, 42 placed by X,Y
+texts       25: 20 styled, 4 styled with own font options, 1 own font options only, 0 default
+page Brand
+  Brand sheet board 1200x1512
+page Components  (components)
+  Mark component 96x96
+  Logo component 308x96

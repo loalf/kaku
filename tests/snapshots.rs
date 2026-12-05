@@ -1,7 +1,8 @@
 //! Snapshot tests: every `.kaku` drawing in the repository is rendered,
-//! described and linted, and the results are compared with the ones stored in
-//! `tests/snapshots/`. They catch changes to what kaku draws, how it lays
-//! drawings out and what it reports, which unit tests mostly miss.
+//! described, linted and counted (`stats`), and the results are compared
+//! with the ones stored in `tests/snapshots/`. They catch changes to what
+//! kaku draws, how it lays drawings out and what it reports, which unit
+//! tests mostly miss.
 //!
 //! kaku runs with a home of its own, whose font cache holds the fonts in
 //! `tests/fonts/` (see its README) and nothing else, and with downloads off,
@@ -192,6 +193,21 @@ fn lint() {
         failures.extend(check_text(&drawing, "lint.txt", &text));
     }
     report("lint", failures);
+}
+
+#[test]
+fn stats() {
+    let mut failures = Vec::new();
+    for drawing in drawings() {
+        let output = kaku(&["stats", drawing.to_str().unwrap()]);
+        assert!(
+            output.status.success(),
+            "kaku stats {} failed",
+            drawing.display()
+        );
+        failures.extend(check_text(&drawing, "stats.txt", &stdout(&output)));
+    }
+    report("stats", failures);
 }
 
 #[test]

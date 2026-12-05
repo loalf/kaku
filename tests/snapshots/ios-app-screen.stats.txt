@@ -1,0 +1,17 @@
+shapes      60 lines (3 board, 4 circle, 3 component, 8 group, 2 line, 3 path, 15 rect, 13 text, 9 use); 241 layers when built
+colours     37 (fills, strokes, text): 37 token (100%), 0 palette, 0 literal
+palette     0 colours; 9 styles
+tokens      28 in 3 sets (Core, Light, Dark): 3 border-radius, 16 color, 1 font-family, 8 typography
+themes      Mode/Light (active), Mode/Dark
+components  3 defined, 9 uses (9 copies)
+  Row  3 uses, 3 copies
+  Stat  2 uses, 2 copies
+  Tab  4 uses, 4 copies; 8 variants: Icon=Today|Search|Inbox|Profile State=Inactive|Active
+layout      2 of 6 boards and components have layout=; 6 shapes in a layout, 0 absolute, 42 placed by X,Y
+texts       13: 12 styled, 1 styled with own font options, 0 own font options only, 0 default
+page Screens
+  Today board 390x844
+page Components  (components)
+  Row component 358x88
+  Stat component 171x92
+  Tab component 980x97

@@ -1,0 +1,9 @@
+shapes      12 lines (1 board, 1 ellipse, 2 group, 2 path, 6 rect); 15 layers when built
+colours     10 (fills, strokes, text): 0 token (0%), 8 palette, 2 literal (#000000 #FFFFFF)
+palette     6 colours; 1 style
+tokens      none
+components  0 defined, 0 uses (0 copies)
+layout      0 of 1 boards and components have layout=; 0 shapes in a layout, 0 absolute, 9 placed by X,Y
+texts       0: 0 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  Cooking pot board 400x400

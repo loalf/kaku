@@ -1,0 +1,10 @@
+shapes      7 lines (2 board, 1 group, 1 image, 3 rect); 8 layers when built
+colours     4 (fills, strokes, text): 0 token (0%), 4 palette, 0 literal
+palette     4 colours; 0 styles
+tokens      none
+components  0 defined, 0 uses (0 copies)
+layout      0 of 2 boards and components have layout=; 0 shapes in a layout, 0 absolute, 4 placed by X,Y
+texts       0: 0 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  Cooking pot board 400x400
+  Second board 200x100

@@ -1,0 +1,10 @@
+shapes      6 lines (1 board, 1 circle, 1 path, 1 rect, 2 text); 6 layers when built
+colours     6 (fills, strokes, text): 5 token (83%), 0 palette, 1 literal (#FFFFFF)
+palette     0 colours; 2 styles
+tokens      10 in 3 sets (Base, Light, Dark): 1 border-radius, 9 color
+themes      Light (active), Dark
+components  0 defined, 0 uses (0 copies)
+layout      0 of 1 boards and components have layout=; 0 shapes in a layout, 0 absolute, 5 placed by X,Y
+texts       2: 2 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  Toast board 300x118
