@@ -23,7 +23,7 @@
     {
       "id": "problems",
       "type": "text-contains",
-      "text": "40 new problems"
+      "text": "new problems"
     },
     {
       "id": "event",

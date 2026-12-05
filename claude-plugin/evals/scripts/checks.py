@@ -33,12 +33,15 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
   that aren't component libraries, and every component library page as a
   whole (<page>__all__<theme>.png), for every theme. Each fits about 1600 px
   on its longest side (`-s` from 1 to 8, `--preview=1600` to fit). A board
-  more than twice as tall as it is wide is also written in slices at scale
-  1 or more, about 1400 px tall and overlapping a little:
-  <page>__<board>__<theme>__part<k>.png;
+  more than twice as tall as it is wide, whose whole render is scaled below
+  1 (longer than 1600 px, so its text is drawn smaller than real size), is
+  also written in slices at scale 1 or more, about 1400 px tall and
+  overlapping a little: <page>__<board>__<theme>__part<k>.png;
 - requirements: every type README.md lists, from `kaku --list`,
   `kaku describe`, `kaku stats` (and, for text, the texts `kaku figma`
-  wrote). Names and text match case-insensitively (and a name matches
+  wrote; a text split over several, such as "CRUX" + "LAB", passes
+  when it is in a board's texts joined in reading order). Names and text
+  match case-insensitively (and a name matches
   any `/` part of a component's: `Button` finds `Button/Primary`);
   colours on their hex (#RGB or #RRGGBB, alpha ignored), also as palette
   and token values. A text found only in the source (a comment, say)
@@ -210,6 +213,60 @@ def figma_texts(path: Path) -> list[str]:
     return out
 
 
+def figma_boards(path: Path) -> list[tuple[str, str]]:
+    """Each top-level board's visible texts, joined in reading order:
+    (board name, text). Boxes are placed in the board with each node's
+    relativeTransform (a group has none: its children are placed in its
+    parent's coordinates, as in Figma). Texts go top to bottom in lines (a
+    text whose middle falls within the first text of the line is on it),
+    and left to right along each line."""
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return []
+
+    def mul(a, b):  # 2x3 affine matrices
+        return [[a[0][0] * b[0][0] + a[0][1] * b[1][0], a[0][0] * b[0][1] + a[0][1] * b[1][1],
+                 a[0][0] * b[0][2] + a[0][1] * b[1][2] + a[0][2]],
+                [a[1][0] * b[0][0] + a[1][1] * b[1][0], a[1][0] * b[0][1] + a[1][1] * b[1][1],
+                 a[1][0] * b[0][2] + a[1][1] * b[1][2] + a[1][2]]]
+
+    def collect(node, m, out):
+        if not isinstance(node, dict) or node.get('visible') is False:
+            return
+        t = node.get('relativeTransform')
+        if isinstance(t, list) and len(t) == 2:
+            m = mul(m, t)
+        if node.get('type') == 'TEXT' and isinstance(node.get('characters'), str):
+            w, h = float(node.get('width') or 0), float(node.get('height') or 0)
+            xs = [m[0][0] * x + m[0][1] * y + m[0][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
+            ys = [m[1][0] * x + m[1][1] * y + m[1][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
+            out.append((min(xs), min(ys), max(ys), node['characters']))
+        for c in node.get('children') or []:
+            collect(c, m, out)
+
+    boards = []
+    for page in data.get('pages') or []:
+        for top in page.get('children') or []:
+            if not isinstance(top, dict) or top.get('type') == 'TEXT':
+                continue
+            texts: list[tuple[float, float, float, str]] = []
+            ident = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+            for c in top.get('children') or []:
+                collect(c, ident, texts)
+            if len(texts) < 2:
+                continue  # one text is already matched on its own
+            lines: list[list] = []
+            for x, y0, y1, s in sorted(texts, key=lambda t: (t[1], t[0])):
+                if lines and lines[-1][0] <= (y0 + y1) / 2 <= lines[-1][1]:
+                    lines[-1][2].append((x, s))
+                else:
+                    lines.append([y0, y1, [(x, s)]])
+            joined = ' '.join(s for _, _, line in lines for _, s in sorted(line, key=lambda t: t[0]))
+            boards.append((top.get('name') or '?', joined))
+    return boards
+
+
 def source_strings(src: str) -> list[str]:
     """Quoted strings in a .kaku source, as a last resort for texts."""
     return [s.replace('\\n', ' ').replace('\\"', '"') for s in re.findall(r'"((?:[^"\\]|\\.)*)"', src)]
@@ -335,8 +392,7 @@ def check_requirement(r: dict, ctx: dict) -> tuple[bool, str]:
         return False, f'no board named {want}; top-level boards: {names or "none"}'
     if t == 'text-contains':
         want = fold(r.get('text', ''))
-        for where, texts in (('a text', ctx['texts']), ('describe', ctx['describe_texts']),
-                             ('the source only', ctx['source_strings'])):
+        for where, texts in (('a text', ctx['texts']), ('describe', ctx['describe_texts'])):
             hits = [x for x in texts if want in fold(x)]
             # Shown: the text itself, else one with it as a whole word,
             # else any ("Open" before "reopens"). The pass is the same.
@@ -347,7 +403,21 @@ def check_requirement(r: dict, ctx: dict) -> tuple[bool, str]:
             if hit is not None:
                 shown = re.sub(r'\s+', ' ', hit)
                 shown = shown if len(shown) <= 60 else shown[:57] + '...'
-                return where != 'the source only', f'in {where}: "{shown}"'
+                return True, f'in {where}: "{shown}"'
+        # Split over several texts ("CRUX" + "LAB", a headline in two):
+        # a board's texts joined in reading order.
+        for board, joined in ctx['board_texts']:
+            f = fold(joined)
+            i = f.find(want)
+            if i >= 0:
+                a, b = max(0, i - 20), min(len(f), i + len(want) + 20)
+                shown = ('...' if a else '') + f[a:b] + ('...' if b < len(f) else '')
+                return True, f'in board {board}\'s texts joined in reading order: "{shown}"'
+        hits = [x for x in ctx['source_strings'] if want in fold(x)]
+        if hits:
+            shown = re.sub(r'\s+', ' ', hits[0])
+            shown = shown if len(shown) <= 60 else shown[:57] + '...'
+            return False, f'in the source only: "{shown}"'
         return False, f'no text contains "{r.get("text", "")}"'
     if t == 'component':
         want = r.get('name', '')
@@ -447,7 +517,11 @@ def render_all(kaku: Kaku, file: Path, run_dir: Path, pages: list[dict], themes:
                 notes.append(f'render {name}.png failed: {p.stderr.strip()[-300:]}')
                 continue
             written += 1
-            if board and 'x' in board and board['h'] > 2 * board['w'] > 0:
+            # Sliced only when the whole render had to shrink the board
+            # below its real size (--preview fits it in FIT px): a phone
+            # screen just over 2:1 is already sharp whole.
+            shrunk = bool(size) and min(scale, FIT / max(size)) < 1
+            if shrunk and board and 'x' in board and board['h'] > 2 * board['w'] > 0:
                 written += render_slices(kaku, base, board, out_dir, name, notes)
     return written
 
@@ -498,7 +572,8 @@ def _check(run_dir: Path, args, kaku: Kaku, auto: dict, notes: list[str]) -> Non
     name, file = find_file(run_dir, args.briefs_dir, notes)
     auto['file'] = file.name if file else name
     ctx = {'exists': file is not None, 'parses': False, 'stats': None, 'themes': [], 'boards': [],
-           'texts': [], 'describe_texts': [], 'source_strings': [], 'describe_colours': {}}
+           'texts': [], 'describe_texts': [], 'board_texts': [], 'source_strings': [],
+           'describe_colours': {}}
     if file is None:
         auto['requirements'] = requirements(reqs, ctx)
         return
@@ -572,6 +647,7 @@ def _check(run_dir: Path, args, kaku: Kaku, auto: dict, notes: list[str]) -> Non
         auto['figma_ok'] = p.returncode == 0 and (tmp / 'out.figma.json').is_file()
         if auto['figma_ok']:
             ctx['texts'] = figma_texts(tmp / 'out.figma.json')
+            ctx['board_texts'] = figma_boards(tmp / 'out.figma.json')
         else:
             notes.append(f'figma failed: {p.stderr.strip()[-300:]}')
 
