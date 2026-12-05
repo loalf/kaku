@@ -96,7 +96,10 @@ over with `just sync-docs` (`scripts/sync-docs.sh`). `vscode/LICENSE` is a
 copy of `LICENSE` in the same way. `kaku serve` shows the extension's preview
 page, so `src/serve/web/` has copies of its files from `vscode/media/`
 (the crate is published without `vscode/`): edit them in `vscode/media/`.
-`cargo test` fails when a copy is out of date.
+`cargo test` fails when a copy is out of date. The skill's other references
+(the workflow, the cheatsheet, the playbooks) are its own; `cheatsheet.md`
+and `diagrams.md` restate the syntax in brief, so check them too when the
+format changes.
 
 The examples in `README.md` are the drawings in `docs/examples/`, shown
 beside their images. After changing one, or anything that changes how they

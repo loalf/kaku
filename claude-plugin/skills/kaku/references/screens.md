@@ -1,9 +1,10 @@
 # Playbook: screens for the web and for apps
 
 For websites, landing pages, dashboards, and iOS, iPadOS and Android app
-screens. Start from `examples/landing-page.kaku`,
-`examples/responsive-landing.kaku` or `examples/ios-app-screen.kaku`.
-Build the tokens and components first (`references/tokens.md`).
+screens. For a new drawing, read the closest example: `landing-page.kaku`,
+`responsive-landing.kaku` or `ios-app-screen.kaku`. Build the tokens and
+components first; for light and dark themes, read the "Themes" section of
+`tokens.md`, and all of it for a token system of its own.
 
 ## Frames
 

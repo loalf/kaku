@@ -1,9 +1,9 @@
 # Playbook: design tokens and design systems
 
 For token sets, light and dark themes, foundations sheets and component
-libraries. See `examples/design-system.kaku` for a complete, lint-clean
-system. The syntax is in `kaku.md` ("Design tokens") and `spec.md` (section
-11).
+libraries. `examples/design-system.kaku` is a complete, lint-clean
+system. The syntax is in `cheatsheet.md`; the full rules in `kaku.md`
+("Design tokens") and `spec.md` (section 11).
 
 ## Three layers
 

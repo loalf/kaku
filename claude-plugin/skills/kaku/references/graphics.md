@@ -1,8 +1,8 @@
 # Playbook: icons, illustration and graphics
 
 For icon sets, spot illustrations, social posts, banners, posters,
-thumbnails, diagrams-as-pictures and other one-off graphics. `kaku.md` opens
-with a small illustration (a cooking pot) worth reading as a model.
+thumbnails, diagrams-as-pictures and other one-off graphics. The "Example"
+section of `kaku.md` (a cooking pot, 20 lines) is a model illustration.
 
 ## Icons
 
@@ -20,7 +20,7 @@ with a small illustration (a cooking pot) worth reading as a model.
   about 18 px, a wide rectangle about 20x16 within 24.
 - Paths: absolute `M` for the start and relative commands after it make an
   icon easy to move (change only the first `M x,y`), like the star and heart
-  in `kaku.md`.
+  in the "Lines" section of `kaku.md`.
 - Check at 1x: `kaku icons.kaku -n Search -s 1 -e s.png`, then at `-s 4`
   for the details.
 
