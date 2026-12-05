@@ -124,17 +124,22 @@ kaku build F.kaku -o F.penpot         # or: kaku figma F.kaku
 
 ## Look it up
 
-Read a section, not a file: `grep -n '^#' references/spec.md` gives the
-headings' lines; Read from one (`offset`) to the next (`limit`).
+Print one section, never a whole file: `kaku help TOPIC` prints the
+guide's section, `--spec` the specification's exact rules, and `kaku help`
+lists the topics with their sizes. `kaku help COMMAND` (`lint`,
+`describe`, `render`) gives a command's options.
 
-| For | Read |
+| For | Run |
 |---|---|
-| A model illustration; star, heart, check | `kaku.md` "Example", "Lines" |
-| Overrides; variants | `kaku.md` "Components", "Variants"; `spec.md` 10 |
-| Layouts | `kaku.md` "Layouts"; `spec.md` 7.7 |
-| Tokens and themes | `kaku.md` "Design tokens"; `spec.md` 11 |
-| Gradients; text; images | `spec.md` 5.3; 7.5; 7.6 |
-| Options per shape | `kaku.md` "Options"; `spec.md` 8 |
-| Lint findings; `--diff`, `--crop` | `kaku.md` "What lint checks" |
-| Export; limits | `spec.md` 13; 15 |
+| A model illustration; star, heart, check | `kaku help example`, `kaku help lines` |
+| Copies, overrides, variants; reaching a part | `kaku help components`, `overrides`, `variants`, `names` |
+| Layouts | `kaku help layout`, `kaku help grid` |
+| Tokens and themes | `kaku help tokens`, `kaku help themes` |
+| Gradients; text; images | `kaku help gradients`, `text`, `images` |
+| Options per shape | `kaku help options` |
+| Lint findings; `--diff`, `--crop` | `kaku help checks` |
+| Export; limits | `kaku help export`, `kaku help limitations` |
 | Another job's topic | that playbook's section (`tokens.md` "Themes") |
+
+With a kaku older than `kaku help`: `grep -n '^#' references/spec.md`
+gives the headings' lines; Read from one (`offset`) to the next (`limit`).

@@ -29,7 +29,7 @@ lists, once, and nothing more; never all of `kaku.md` or `spec.md`.
 | More work in an existing `.kaku` file | `workflow.md`, from "Working in an existing file"; the file shows its syntax, so `cheatsheet.md` only for what it doesn't use yet |
 
 `workflow.md` is the process and the checks; `cheatsheet.md` the syntax,
-and which section of `kaku.md`, `spec.md` or a playbook to look up for the
+and the `kaku help TOPIC` that prints one section of the docs for the
 rest. A job that touches a second playbook's topic (an app's dark theme, a
 brand's social post) reads only that section. The example drawings are
 listed in `workflow.md`: read the closest one only when starting a new
