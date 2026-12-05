@@ -6,6 +6,11 @@ version number.
 
 ## Unreleased
 
+- Drawings with photos render faster, and look the same: a photo used
+  several times is decoded once per render instead of every time it is
+  drawn. On a 14-page app design, pages with many photos take 15–40% less
+  time, and every page 11 s instead of 14 s.
+
 ## 0.1.10 — 2026-12-05
 
 - Large drawings render much faster, and look the same. On a 14-page app

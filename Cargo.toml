@@ -31,6 +31,15 @@ svg2pdf = "0.13.0"
 ureq = "3.5.2"
 zip = "9.9.0"
 
+# resvg 0.50 decodes an image again every time it draws it: a photo used in
+# 10 cards is decoded 10 times. Until resvg releases a fix
+# (https://github.com/linebender/resvg/pull/1159), use that pull request
+# rebased on 0.50, with a fix for groups drawn on layers of their own. Pages
+# with many photos render up to 40% faster, with the same pixels.
+# viewer/Cargo.toml repeats this patch; remove both once resvg has the fix.
+[patch.crates-io]
+resvg = { git = "https://github.com/loalf/resvg", rev = "0314ea7a75c2270b22ad12a2bf79e6810ad12ee1" }
+
 # Released binaries are built once and run many times: optimise across
 # crates and drop symbols, for a smaller and faster kaku.
 [profile.release]

@@ -17,6 +17,10 @@ tauri-plugin-dialog = "2.7"
 [build-dependencies]
 tauri-build = { version = "2.6", features = [] }
 
+# As the CLI's (see ../Cargo.toml): resvg with images decoded once.
+[patch.crates-io]
+resvg = { git = "https://github.com/loalf/resvg", rev = "0314ea7a75c2270b22ad12a2bf79e6810ad12ee1" }
+
 # As the CLI's: built once, run many times.
 [profile.release]
 lto = true

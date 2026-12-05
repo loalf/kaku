@@ -3262,8 +3262,7 @@ dependencies = [
 [[package]]
 name = "resvg"
 version = "0.50.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77bb4b284cf8a5c8ae721594af53387fb755d2196fddb32b2acfb4fa9251fa0c"
+source = "git+https://github.com/loalf/resvg?rev=0314ea7a75c2270b22ad12a2bf79e6810ad12ee1#0314ea7a75c2270b22ad12a2bf79e6810ad12ee1"
 dependencies = [
  "bytemuck",
  "gif 0.14.2",
@@ -3935,8 +3934,7 @@ dependencies = [
 [[package]]
 name = "svgtypes"
 version = "0.16.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f12b12995e3638c70618c1facb1ce65302f6a6f706b675f07c58a5d7391120e"
+source = "git+https://github.com/loalf/resvg?rev=0314ea7a75c2270b22ad12a2bf79e6810ad12ee1#0314ea7a75c2270b22ad12a2bf79e6810ad12ee1"
 dependencies = [
  "kurbo 0.13.1",
  "siphasher",
@@ -4939,8 +4937,7 @@ dependencies = [
 [[package]]
 name = "usvg"
 version = "0.50.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdb896f04730b97805bbc3191fc57e4bf03face0f14577dd42e783c4d8c98802"
+source = "git+https://github.com/loalf/resvg?rev=0314ea7a75c2270b22ad12a2bf79e6810ad12ee1#0314ea7a75c2270b22ad12a2bf79e6810ad12ee1"
 dependencies = [
  "base64 0.23.1",
  "data-url",
