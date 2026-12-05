@@ -96,7 +96,15 @@ pub struct Fonts {
     /// Whether every installed font is in `db` as well.
     pub system_loaded: bool,
     pub warnings: Vec<String>,
+    /// Texts already shaped, by face. Text is measured word by word, and
+    /// the same words come back in every copy of a component and again when
+    /// the compiled drawing is rendered.
+    advances: Mutex<HashMap<fontdb::ID, Advances>>,
 }
+
+/// Texts shaped with one face: each one's advance in font units, and the
+/// face's units per em.
+type Advances = HashMap<String, (i64, i32)>;
 
 pub fn parse_weight(w: &str) -> u16 {
     match w.trim() {
@@ -639,6 +647,7 @@ impl Fonts {
             unavailable: Vec::new(),
             system_loaded: false,
             warnings: Vec::new(),
+            advances: Mutex::default(),
         };
         let mut folder_files = Vec::new();
         for dir in &opts.extra_dirs {
@@ -1202,6 +1211,22 @@ impl Fonts {
 
     /// Advance width of `text` at `size` px, shaped with HarfBuzz rules.
     pub fn measure(&self, id: fontdb::ID, size: f64, text: &str) -> Option<f64> {
+        let mut advances = self.advances.lock().unwrap();
+        let by_text = advances.entry(id).or_default();
+        let (advance, units_per_em) = match by_text.get(text) {
+            Some(&shaped) => shaped,
+            None => {
+                let shaped = self.shape(id, text)?;
+                by_text.insert(text.to_string(), shaped);
+                shaped
+            }
+        };
+        Some(advance as f64 * size / units_per_em as f64)
+    }
+
+    /// The advance of `text` shaped with face `id`, in font units, and the
+    /// face's units per em.
+    fn shape(&self, id: fontdb::ID, text: &str) -> Option<(i64, i32)> {
         self.db.with_face_data(id, |data, index| {
             let face = rustybuzz::Face::from_slice(data, index)?;
             let mut buf = rustybuzz::UnicodeBuffer::new();
@@ -1212,7 +1237,7 @@ impl Fonts {
                 .iter()
                 .map(|p| p.x_advance as i64)
                 .sum();
-            Some(advance as f64 * size / face.units_per_em() as f64)
+            Some((advance, face.units_per_em()))
         })?
     }
 }
@@ -1539,6 +1564,28 @@ mod tests {
             fonts.warnings,
             ["\"DM Sans\" is not available in weight 600; using 700"]
         );
+    }
+
+    #[test]
+    fn measurements_are_remembered_by_face_and_scaled_by_size() {
+        let cache = cache_with(
+            "measure",
+            &[
+                ("dm-sans-400.ttf", "dm-sans-400.ttf"),
+                ("dm-sans-700.ttf", "dm-sans-700.ttf"),
+            ],
+        );
+        let fonts = Fonts::load(&used("DM Sans", "400"), &[], &offline(&cache));
+        let regular = fonts.face_id("DM Sans", "400", "normal").unwrap();
+        let bold = fonts.face_id("DM Sans", "700", "normal").unwrap();
+        let (advance, units_per_em) = fonts.shape(regular, "Kaku").unwrap();
+        let expected = advance as f64 * 12.0 / units_per_em as f64;
+        assert_eq!(fonts.measure(regular, 12.0, "Kaku"), Some(expected));
+        // Now from what was remembered, at any size.
+        assert_eq!(fonts.measure(regular, 12.0, "Kaku"), Some(expected));
+        assert_eq!(fonts.measure(regular, 24.0, "Kaku"), Some(expected * 2.0));
+        // The bold face is measured on its own.
+        assert!(fonts.measure(bold, 12.0, "Kaku").unwrap() > expected);
     }
 
     #[test]
