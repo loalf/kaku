@@ -45,6 +45,8 @@ style key tint stroke=accent/1.5 r=24
 style ext ext stroke=extline/1.5 r=8
 style label size=14 weight=600 font=Inter ink align=center valign=center
 style note size=12 font=Inter muted
+style title size=18 weight=700 font=Inter ink
+style role size=12 font=Inter muted align=center
 style arrow stroke=edge/1.5 end=arrow
 style async stroke=edge/1.5 end=arrow dash=dashed
 ```
@@ -129,6 +131,24 @@ board Layers w=480 h=hug white layout=column gap=12 padding=24
       text Label "Auth" style=label
 ```
 
+A title, a node with its role under its name, and a data store as a
+cylinder (a path and its rim):
+
+```
+# Title y 24, subtitle y 50; nodes y 96..152 (name 14 + role 12).
+board Orders 456x176 white
+  text Title 24,24 "Order checkout" style=title
+  text Subtitle 24,50 "How an order reaches the database" style=note
+  rect Api 24,96 160x56 style=node
+  text "Api label" 24,104 160x20 "Orders API" style=label
+  text "Api role" 24,126 160x16 "Go service" style=role
+  line "API to DB" 184,124 272,124 style=arrow
+  path Db "M272,96 V152 A80,12 0 0 0 432,152 V96 A80,12 0 0 0 272,96 Z" box stroke=rim/1.5
+  path "Db rim" "M272,96 A80,12 0 0 0 432,96" stroke=rim/1.5
+  text "Db label" 272,110 160x20 "orders" style=label
+  text "Db role" 272,132 160x16 "Postgres" style=role
+```
+
 A bar chart: a `layout=row align-items=end` board of `layout=column`
 boards, each a value text, a `rect Bar w=56 h=VALUE` and an axis label.
 
@@ -137,6 +157,12 @@ boards, each a value text, a `rect Bar w=56 h=VALUE` and an axis label.
 - Plan a grid in a comment first: column x ranges, row y values, the box
   size. Boxes of a kind share a size (48 high suits one line); gaps are
   equal, 40 to 56 to leave room for an arrow and its label.
+- Give every diagram a title (what it shows) and, when it helps, a
+  one-line subtitle (the question it answers). Give nodes a role line under
+  the name when the kind isn't obvious (`Go service`, `Postgres`, `cron,
+  hourly`), and each kind its shape: a cylinder for a database, a pill for
+  a queue, a diamond for a decision, a dashed box for an external system or
+  a boundary. A diagram without them reads as a sketch.
 - Read in one direction, left to right or top to bottom: the main path
   straight, branches and loops off to one side.
 - Arrows start and end on box edges, at the middle of an edge (x + w/2,

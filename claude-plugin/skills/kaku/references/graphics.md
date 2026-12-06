@@ -53,6 +53,10 @@ section of `kaku.md` (a cooking pot, 20 lines) is a model illustration.
   one call to action.
 - Margins of 6-8% of the short side; keep text off the edges that platforms
   crop or cover with UI.
+- Build the frame as a `layout=column` board with those margins as
+  `padding=` and `justify-content=space-between`: the headline group at the
+  top, the logo and call to action at the bottom, no empty band between
+  them, and the same rhythm on every post of a series.
 - Make a series by turning the layout into a component and changing it with
   overrides (`use Post 0,0 Headline="..." Photo="photo2.jpg"`), or by
   repeating boards on one page.

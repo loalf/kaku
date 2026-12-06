@@ -35,7 +35,13 @@ and a longer text pushes what follows instead of overlapping it. A
 component whose text varies (a card, a list row, a button) gets a layout
 and `h=hug` (or `w=hug`), so each copy fits its overrides, and its copies go
 in a board with a layout: `use Card w=fill` in a grid makes every card as
-wide as its column. Compute coordinates only for free compositions
+wide as its column. A frame's sections (header, body, footer; a post's
+headline, details and logo) are children of a `layout=column` board too:
+with `h=hug` the frame ends where the content does, and a frame of fixed
+size (a post, a slide, a phone screen) spreads them with
+`justify-content=space-between`, or gives the one that should grow
+`h=fill`. Placed by hand, they leave the empty bands judges notice first.
+Compute coordinates only for free compositions
 (illustrations, logos, overlapping art, a hero image behind text), with the
 arithmetic in comments (`6*160 + 5*16 = 1040 = 1168 - 2*64`).
 
@@ -49,7 +55,14 @@ plain render shows the first page with content, so the screens come out,
 not the library). Anything that appears twice is a component; anything that
 varies by theme is a token in a theme set. A thing that comes in versions (a
 grid and a list view, a button's states, sizes) is one component with
-`variant` lines, not several components; look at the sets with
+`variant` lines, not several components. Give that page the theme's
+background, `page Components bg={color.bg}` (a token set per theme), so
+Dark variants show on dark: lint judges text with nothing behind it against
+the page canvas. Place the sets with a gap of 48 or more between them and
+none overlapping. Each variant shows content that fits it: an error state
+has an error message about its own field, a disabled one a real label,
+three states three different values, never `Button`, `Label` or
+`#000000` left from the definition. Look at the sets with
 `-n Components` (the page) or `-n ComponentName` (one set), and show each
 variant in use on a board. Size a component exactly to what it shows, so
 centring a copy centres the content. Later changes then take one line, and
@@ -82,6 +95,7 @@ kaku describe F.kaku -n Board/Section                   # measure: boxes, text, 
 kaku check F.kaku -e F.png --strict                     # lint; if clean, an 800 px preview
 kaku check F.kaku --theme Dark -e F-dark.png --strict   # every theme
 kaku check F.kaku -e F.png --strict --diff              # after a fix: only what changed
+kaku F.kaku -n Components --theme Dark -e lib-dark.png  # the component page, as Penpot shows it
 kaku check F.kaku -e F.png --strict --full-size -s 2    # details: full size, 2x or 3x for phones
 kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one part
 ```
@@ -147,18 +161,28 @@ has many old findings, judge yours alone: `kaku lint F.kaku | grep -F
 Go through this checklist on the rendered images, every theme. Earlier runs
 called flawed work "polished": be strict, and name what is still wrong.
 
+Look at every page this way, the component page too, in every theme: it
+is what someone opening the file sees first.
+
 - **Hierarchy**: one clear focal point per frame; the eye lands on the most
   important thing first; three or four text sizes at most in one view.
 - **Spacing**: gaps follow the scale; tight within a group (label above
   value), larger between groups; padding equal on all sides of a container
-  unless deliberately not.
+  unless deliberately not; no empty band wider than the largest gap of
+  the scale (a short column next to a long one, a post's content stopping
+  halfway); the same gaps on every board of a series.
 - **Alignment**: everything sits on the grid; rows start at the same x;
   centred things are really centred (check, don't assume).
-- **Text**: nothing touches or crowds; headlines break in sensible places;
-  every text uses its intended font.
+- **Text**: nothing touches or crowds; headlines break in sensible places,
+  never one word alone on a line; no paragraph ending on one word; nothing
+  under 11 px, not even specs and footnotes; every text uses its intended
+  font.
 - **Colour**: lint checks contrast in the theme it renders, so lint every
-  theme; accents sparing.
-- **Completeness**: every icon drawn, no placeholder left by accident, no
+  theme; accents sparing. White text on a mid-tone fill (a red or blue
+  pill) is usually under 4.5:1: use a darker fill, or dark text on a tint.
+  Chart series differ in hue and lightness, not in dash alone.
+- **Completeness**: every icon drawn, real content in every variant and
+  state, no placeholder left by accident, no
   leftover default grey shapes; the frame sized to the content, no stray
   empty space.
 

@@ -90,8 +90,9 @@ font. Put the token name on the sheet exactly as it is in code.
   Label="Save"`, `Label.color={color.fg.default}`.
 - Nest copies for composites (a card containing a button), and rename the
   nested copy (`name=Cta`) so it can be reached (`Cta/Label="Go"`).
-- Lay the library out on its own page (`page Components`) with explicit
-  positions, so it's tidy when opened in Penpot.
+- Lay the library out on its own page (`page Components bg={color.bg}`,
+  so the canvas follows the theme) with explicit positions, so it's tidy
+  when opened in Penpot; `workflow.md`, step 3, has the rest.
 
 ## Handing tokens to code
 
