@@ -160,7 +160,8 @@ boards, each a value text, a `rect Bar w=56 h=VALUE` and an axis label.
 - Give every diagram a title (what it shows) and, when it helps, a
   one-line subtitle (the question it answers). Give nodes a role line under
   the name when the kind isn't obvious (`Go service`, `Postgres`, `cron,
-  hourly`), and each kind its shape: a cylinder for a database, a pill for
+  hourly`): the name stays whole, as the brief or the system calls it
+  (`Orders service`, not `Orders` over `service`), and each kind its shape: a cylinder for a database, a pill for
   a queue, a diamond for a decision, a dashed box for an external system or
   a boundary. A diagram without them reads as a sketch.
 - Read in one direction, left to right or top to bottom: the main path
