@@ -28,6 +28,7 @@ how they fit together, how to check a change and how to release.
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
+| `kaku.rb` | The Homebrew formula, which each release fills in and writes to `loalf/homebrew-tap` |
 | `.github/workflows/` | `ci.yml` (every push and pull request) and `release.yml` (version tags) |
 
 ## Setting up
@@ -132,10 +133,11 @@ every version, then:
   publishes them in a GitHub Release with `SHA256SUMS`;
 - publishes the extension on the VS Code Marketplace (through trusted
   publishing, with no stored token);
-- points the Homebrew formula in `loalf/homebrew-tap` at the tag, and writes
-  the kaku-viewer cask there from `viewer/kaku-viewer.rb`, with the
-  release's version and the app's checksum (both need the
-  `HOMEBREW_TAP_TOKEN` secret).
+- writes the Homebrew formula to `loalf/homebrew-tap` from `kaku.rb`, and
+  the kaku-viewer cask from `viewer/kaku-viewer.rb`, with the release's
+  version and its files' checksums (both need the `HOMEBREW_TAP_TOKEN`
+  secret). The formula installs the release's binaries, so `brew install`
+  doesn't build kaku; `brew install --HEAD` builds `master` with Rust.
 
 Running the workflow by hand (Actions › Release › Run workflow) builds
 everything without releasing; given a release's tag, it publishes that

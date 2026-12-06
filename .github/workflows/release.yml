@@ -4,8 +4,9 @@
 #   kaku-viewer (the Mac app) as a .zip, the VS Code extension as a .vsix,
 #   the Figma plugin as a .zip, and SHA256SUMS;
 # - the extension on the VS Code Marketplace;
-# - the Homebrew formula and cask in loalf/homebrew-tap pointed at the tag,
-#   so `brew upgrade` picks them up.
+# - the Homebrew formula (which installs the binaries above, rather than
+#   building kaku) and cask in loalf/homebrew-tap pointed at the tag, so
+#   `brew upgrade` picks them up.
 #
 # The tag must match the version that every part states (Cargo.toml,
 # kaku-viewer, the VS Code extension, the Figma plugin and the Claude Code
@@ -268,24 +269,11 @@ jobs:
       - name: Publish to the VS Code Marketplace
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath kaku-vscode.vsix --skip-duplicate
 
+  # The formula is kaku.rb and the cask viewer/kaku-viewer.rb, with the
+  # version and the checksums of the release's files filled in: the formula
+  # installs the binaries built above rather than building kaku, and the
+  # cask the app. They point at the release's files, so they wait for them.
   homebrew:
-    if: github.ref_type == 'tag'
-    needs: check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Update the formula in loalf/homebrew-tap
-        uses: mislav/bump-homebrew-formula-action@f865c8b0dbebd6e263cc06782a0e974c61cf12d2 # v4.2
-        with:
-          formula-name: kaku
-          homebrew-tap: loalf/homebrew-tap
-          base-branch: main
-          create-pullrequest: false
-        env:
-          COMMITTER_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-
-  # The cask is viewer/kaku-viewer.rb with the version and the app's
-  # checksum filled in. It points at the release's file, so it waits for it.
-  homebrew-cask:
     if: github.ref_type == 'tag'
     needs: release
     runs-on: ubuntu-latest
@@ -294,22 +282,41 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: kaku-viewer
+          path: dist
+          pattern: kaku-*
+          merge-multiple: true
 
-      - name: Update the cask in loalf/homebrew-tap
+      - name: Fill in the formula and the cask
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # @SHA256_AARCH64_APPLE_DARWIN@ is kaku-aarch64-apple-darwin.tar.gz's.
+          args=(-e "s/@VERSION@/$version/")
+          for file in dist/kaku-*.tar.gz; do
+            target=$(basename "$file" .tar.gz)
+            key=$(tr a-z- A-Z_ <<< "${target#kaku-}")
+            args+=(-e "s/@SHA256_$key@/$(sha256sum "$file" | cut -d' ' -f1)/")
+          done
+          sed "${args[@]}" kaku.rb > formula.rb
+          sha=$(sha256sum dist/kaku-viewer-macos.zip | cut -d' ' -f1)
+          sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" viewer/kaku-viewer.rb > cask.rb
+          # A placeholder left means a platform's binary is missing.
+          if grep -n '@[A-Z0-9_]*@' formula.rb cask.rb; then exit 1; fi
+
+      - name: Write them to loalf/homebrew-tap
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          sha=$(sha256sum kaku-viewer-macos.zip | cut -d' ' -f1)
-          sed -e "s/@VERSION@/$version/" -e "s/@SHA256@/$sha/" viewer/kaku-viewer.rb > cask.rb
-          file=repos/loalf/homebrew-tap/contents/Casks/kaku-viewer.rb
           # Replacing a file takes the blob it replaces; the first release
           # creates it.
-          old=()
-          if gh api "$file?ref=main" --silent 2> /dev/null; then
-            old=(-f sha="$(gh api "$file?ref=main" --jq .sha)")
-          fi
-          gh api --method PUT "$file" --silent \
-            -f branch=main -f message="kaku-viewer $version" \
-            -f content="$(base64 -w0 cask.rb)" "${old[@]}"
+          put() {
+            local file="repos/loalf/homebrew-tap/contents/$2" old=()
+            if gh api "$file?ref=main" --silent 2> /dev/null; then
+              old=(-f sha="$(gh api "$file?ref=main" --jq .sha)")
+            fi
+            gh api --method PUT "$file" --silent \
+              -f branch=main -f message="$3 $version" \
+              -f content="$(base64 -w0 "$1")" "${old[@]}"
+          }
+          put formula.rb Formula/kaku.rb kaku
+          put cask.rb Casks/kaku-viewer.rb kaku-viewer

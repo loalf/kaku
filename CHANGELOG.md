@@ -6,6 +6,9 @@ version number.
 
 ## Unreleased
 
+- `brew install loalf/tap/kaku` installs the release's binary instead of
+  building kaku with Rust, so it takes seconds and needs no Rust toolchain.
+
 ## 0.1.11 — 2026-12-06
 
 - Overrides, variant lines and `hide=`/`show=` reach shapes whose names have
