@@ -153,6 +153,10 @@ With [Homebrew](https://brew.sh) (macOS and Linux):
 brew install loalf/tap/kaku
 ```
 
+This installs the release's binary for your platform, so it takes seconds
+and needs no Rust. `brew install --HEAD loalf/tap/kaku` builds the latest
+`master` instead.
+
 Or download it from the
 [latest release](https://github.com/loalf/kaku/releases/latest), built for
 Linux (x86_64 and arm64, static), macOS (Apple silicon and Intel) and
