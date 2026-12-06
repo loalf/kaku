@@ -110,6 +110,77 @@ fn bounds_of(poly: &Poly) -> Option<Rect> {
     Rect::from_points(&pts)
 }
 
+/// The side of `board` that `r` reaches furthest past, by more than 1px.
+fn overrun(r: &Rect, board: &Rect) -> Option<(f64, &'static str)> {
+    [
+        (board.x - r.x, "left"),
+        (r.x2() - board.x2(), "right"),
+        (board.y - r.y, "top"),
+        (r.y2() - board.y2(), "bottom"),
+    ]
+    .into_iter()
+    .filter(|(d, _)| *d > 1.0)
+    .max_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// The complementary error function, to within 1.5e-7 (Abramowitz and
+/// Stegun 7.1.26).
+fn erfc(x: f64) -> f64 {
+    let t = 1.0 / (1.0 + 0.3275911 * x.abs());
+    let poly = t
+        * (0.254829592
+            + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    let e = poly * (-x * x).exp();
+    if x >= 0.0 { e } else { 2.0 - e }
+}
+
+/// The area where a drop shadow is dark enough that cutting it off leaves a
+/// visible edge: where it covers at least 5% of what is behind it. The cut
+/// shows where the shadow reaches past the shape, not under it. A hard
+/// shadow counts in full; a blurred one is at most half as dark past the
+/// shape's edge and fades from there, so only its darker part counts, and
+/// a faint one does not count at all.
+fn shadow_rect(bbox: &Rect, sh: &crate::model::Shadow) -> Option<Rect> {
+    const VISIBLE: f64 = 0.05;
+    if sh.style() != "drop-shadow" {
+        return None;
+    }
+    let alpha = sh.color.as_ref().map_or(0.2, |c| c.opacity.unwrap_or(1.0));
+    // Rendered as a Gaussian blur with a standard deviation of blur/2; d
+    // past the edge of a straight side its alpha is
+    // alpha/2 * erfc(d / (sigma * sqrt 2)).
+    let sigma = sh.blur.max(0.0) / 2.0;
+    let fade = if sigma == 0.0 {
+        if alpha < VISIBLE {
+            return None;
+        }
+        0.0
+    } else {
+        if alpha / 2.0 < VISIBLE {
+            return None;
+        }
+        let at = |d: f64| alpha / 2.0 * erfc(d / (sigma * std::f64::consts::SQRT_2));
+        let (mut lo, mut hi) = (0.0, 4.0 * sigma);
+        for _ in 0..40 {
+            let mid = (lo + hi) / 2.0;
+            if at(mid) >= VISIBLE {
+                lo = mid
+            } else {
+                hi = mid
+            }
+        }
+        lo
+    };
+    let grow = sh.spread + fade;
+    let r = Rect::new(
+        bbox.x + sh.offset_x - grow,
+        bbox.y + sh.offset_y - grow,
+        bbox.width + 2.0 * grow,
+        bbox.height + 2.0 * grow,
+    );
+    (r.width > 0.0 && r.height > 0.0).then_some(r)
+}
+
 fn intersects(a: &Rect, b: &Rect) -> bool {
     a.x < b.x2() && b.x < a.x2() && a.y < b.y2() && b.y < a.y2()
 }
@@ -494,42 +565,7 @@ impl<'a> Linter<'a> {
             }
         }
 
-        // Clipped by the board.
-        if let Some(b) = it.clip {
-            let br = b.selrect();
-            if !intersects(&bbox, &br) {
-                found.push((
-                    Level::Warning,
-                    format!(
-                        "lies completely outside board '{}', so it is clipped away",
-                        b.name
-                    ),
-                ));
-            } else {
-                let sides = [
-                    (br.x - bbox.x, "left"),
-                    (bbox.x2() - br.x2(), "right"),
-                    (br.y - bbox.y, "top"),
-                    (bbox.y2() - br.y2(), "bottom"),
-                ];
-                if let Some((d, side)) = sides
-                    .iter()
-                    .filter(|(d, _)| *d > 1.0)
-                    .max_by(|a, b| a.0.total_cmp(&b.0))
-                {
-                    found.push((
-                        Level::Warning,
-                        format!(
-                            "extends {}px past the {side} edge of board '{}' (clipped)",
-                            fmt_num(d.round()),
-                            b.name
-                        ),
-                    ));
-                }
-            }
-        }
-
-        // Sticking out of the shape it sits on (strokes count).
+        // How far the stroke reaches outside the outline.
         let open = s.is_path() && path::is_open(&s.content);
         let stroke_ext = s
             .strokes
@@ -541,6 +577,61 @@ impl<'a> Linter<'a> {
                 _ => 0.0,
             })
             .fold(0.0, f64::max);
+
+        // Clipped by the board.
+        if let Some(b) = it.clip {
+            let br = b.selrect();
+            if !intersects(&bbox, &br) {
+                found.push((
+                    Level::Warning,
+                    format!(
+                        "lies completely outside board '{}', so it is clipped away",
+                        b.name
+                    ),
+                ));
+            } else if let Some((d, side)) = overrun(&bbox, &br) {
+                found.push((
+                    Level::Warning,
+                    format!(
+                        "extends {}px past the {side} edge of board '{}' (clipped)",
+                        fmt_num(d.round()),
+                        b.name
+                    ),
+                ));
+            } else {
+                // The shape fits, but its stroke or shadow may not: a board
+                // that hugs its content fits the shapes, not what they
+                // paint around them.
+                let stroke = overrun(&bbox.expand(stroke_ext, stroke_ext), &br);
+                let shadow = s
+                    .visible_shadows()
+                    .filter_map(|sh| overrun(&shadow_rect(&bbox, sh)?, &br))
+                    .max_by(|a, b| a.0.total_cmp(&b.0));
+                let what = match (stroke, shadow) {
+                    (Some(st), Some(sh)) if st.1 == sh.1 => Some(("stroke and shadow", st.1)),
+                    (Some(st), Some(sh)) if st.0 >= sh.0 => Some(("stroke", st.1)),
+                    (_, Some(sh)) => Some(("shadow", sh.1)),
+                    (Some(st), None) => Some(("stroke", st.1)),
+                    (None, None) => None,
+                };
+                if let Some((what, side)) = what {
+                    let fix = if self.origins.contains_key(&b.id) {
+                        "clip=no on the board shows it"
+                    } else {
+                        "turn off the board's clip content to show it"
+                    };
+                    found.push((
+                        Level::Warning,
+                        format!(
+                            "its {what} is cut off by the {side} edge of board '{}' ({fix}, or leave room)",
+                            b.name
+                        ),
+                    ));
+                }
+            }
+        }
+
+        // Sticking out of the shape it sits on (strokes count).
         let samples = if it.masked || it.imported {
             Vec::new()
         } else {
@@ -1569,6 +1660,53 @@ mod tests {
         );
         assert!(
             found.iter().any(|f| f.starts_with("4: has no fill")),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn finds_strokes_and_shadows_cut_off_by_the_board() {
+        // A button that fills a board hugging it: the shape fits, its hard
+        // shadow and the outer half of its stroke do not.
+        let found = lint_src(
+            "board Row 0,0 none w=hug h=hug layout=row\n  rect Button 44x44 #FFFFFF r=22 stroke=#000/2 shadow=0,2,0,0,#000\n",
+        );
+        assert_eq!(
+            found,
+            vec![
+                "2: its shadow is cut off by the bottom edge of board 'Row' (clip=no on the board shows it, or leave room)"
+            ]
+        );
+        let found = lint_src(
+            "board Row 0,0 none w=hug h=hug layout=row\n  rect Button 44x44 #FFFFFF stroke=#000/4/outer\n",
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("2: its stroke is cut off"),
+            "{found:?}"
+        );
+        // Shown with clip=no, or given room.
+        let clean = lint_src(
+            "board Row 0,0 none w=hug h=hug clip=no layout=row\n  rect Button 44x44 #FFFFFF r=22 stroke=#000/2 shadow=0,2,0,0,#000\n",
+        );
+        assert!(clean.is_empty(), "{clean:?}");
+        let clean = lint_src(
+            "board Row 0,0 none w=hug h=hug layout=row padding=4\n  rect Button 44x44 #FFFFFF r=22 stroke=#000/2 shadow=0,2,0,0,#000\n",
+        );
+        assert!(clean.is_empty(), "{clean:?}");
+        // Inner strokes and inset shadows stay inside the shape, and a soft,
+        // faint shadow fades out before the edge cuts it.
+        let clean = lint_src(
+            "board B 100x100 #FFFFFF\n  rect Card 0,0 100x100 #FFFFFF stroke=#000/4/inner inner-shadow=0,4,8,0,#000\n  rect Soft 10,10 80x90 #FFFFFF shadow=0,4,12,0,#000@0.08\n",
+        );
+        assert!(clean.is_empty(), "{clean:?}");
+        // A darker blurred shadow still shows the cut.
+        let found = lint_src(
+            "board B 100x100 #FFFFFF\n  rect Card 10,10 80x90 #FFFFFF shadow=0,8,16,0,#000@0.4\n",
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("2: its shadow is cut off by the bottom"),
             "{found:?}"
         );
     }

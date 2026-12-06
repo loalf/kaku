@@ -329,7 +329,7 @@ board Home 1440x900 {color.bg}
 | `mirror=X` / `mirror-y=Y` | Adds a mirrored copy across x=X (or y=Y); `center` uses the board's centre. Copy is named `Name (mirrored)`. |
 | `hidden` | Flag: hide the layer. |
 | `style=NAME[,NAME]` | Apply saved options. |
-| `clip=no` | Board only: let content show outside the board. |
+| `clip=no` | Board only: let content show outside the board. A board clips by default, and `w=hug`/`h=hug` fits its children's boxes, not the shadows or outer strokes around them: give the board `clip=no` or padding to show those. |
 | `layout=row\|column\|grid` | Board only: place the children (see Layouts). |
 | `fit=cover\|stretch` | Image only (default cover). |
 
@@ -371,7 +371,9 @@ reported once, on that line.
 - a shape sticking out of the shape it sits on (e.g. a band past a rounded
   corner, or rows run edge to edge in a rounded card: inset them by its
   padding)
-- shapes clipped by their board, or completely outside it
+- shapes clipped by their board, or completely outside it; a shadow or
+  outer stroke the board cuts off (e.g. a button's drop shadow in a row
+  that hugs it)
 - shapes completely hidden behind an opaque rectangle
 - a shape with `w=fill` or `h=fill` that its layout gives no space
 - text overflowing a fixed box, or a word wider than its box
