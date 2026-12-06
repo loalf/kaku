@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.1.11 — 2026-12-06
+
 - Overrides, variant lines and `hide=`/`show=` reach shapes whose names have
   spaces, quoted: `use Row "Meta text"="20 min" hide=Status,"Action bar"`.
 - `-n` takes a layer's path as lint prints it (`Screen/Bar/Tab`) besides a
