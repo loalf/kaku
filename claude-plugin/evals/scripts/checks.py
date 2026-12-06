@@ -31,7 +31,8 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
   folder succeed;
 - renders/<page>__<board>__<theme>.png: every top-level board of the pages
   that aren't component libraries, and every component library page as a
-  whole (<page>__all__<theme>.png), for every theme. Each fits about 1600 px
+  whole with 48 px of its canvas round it (<page>__all__<theme>.png), for
+  every theme. Each fits about 1600 px
   on its longest side (`-s` from 1 to 8, `--preview=1600` to fit). A board
   more than twice as tall as it is wide, whose whole render is scaled below
   1 (longer than 1600 px, so its text is drawn smaller than real size), is
@@ -80,6 +81,7 @@ BRIEFS = EVALS / 'briefs'
 
 TIMEOUT = 600
 FIT = 1600          # longest side of a render, in pixels
+PAGE_MARGIN = 48    # canvas round a component page's render
 SLICE = 1400        # height of a slice of a tall board, in pixels
 OVERLAP = 120       # pixels a slice shares with the one before it
 MAX_SCALE = 8.0     # so a 16 px icon doesn't become a 1600 px one
@@ -486,27 +488,34 @@ def render_all(kaku: Kaku, file: Path, run_dir: Path, pages: list[dict], themes:
         used.add(s)
         return s
 
-    jobs = []  # (stem, page id, board id or None, board or None, size or None)
+    # (stem, page id, board id or None, board or None, size or None, crop or None)
+    jobs = []
     for p in pages:
         if p['library']:
-            # The page's size: its boards' boxes together.
+            # The page: its boards' boxes together, with PAGE_MARGIN of canvas
+            # round them, as in Penpot, so a set at the edge isn't read as
+            # touching a frame.
             boxes = [b for b in p['boards'] if 'x' in b]
-            size = None
+            size = crop = None
             if boxes and len(boxes) == len(p['boards']):
-                size = (max(b['x'] + b['w'] for b in boxes) - min(b['x'] for b in boxes),
-                        max(b['y'] + b['h'] for b in boxes) - min(b['y'] for b in boxes))
-            jobs.append((f"{slug(p['name'])}__all", p['id'], None, None, size))
+                x0 = min(b['x'] for b in boxes) - PAGE_MARGIN
+                y0 = min(b['y'] for b in boxes) - PAGE_MARGIN
+                size = (max(b['x'] + b['w'] for b in boxes) + PAGE_MARGIN - x0,
+                        max(b['y'] + b['h'] for b in boxes) + PAGE_MARGIN - y0)
+                crop = f'{x0:.2f},{y0:.2f},{size[0]:.2f}x{size[1]:.2f}'
+            jobs.append((f"{slug(p['name'])}__all", p['id'], None, None, size, crop))
         else:
             for b in p['boards']:
                 jobs.append((f"{slug(p['name'])}__{slug(b['name'])}", p['id'], b['id'], b,
-                             (b['w'], b['h'])))
+                             (b['w'], b['h']), None))
     written = 0
-    for stem, page_id, node, board, size in jobs:
+    for stem, page_id, node, board, size, crop in jobs:
         for theme, tag in theme_tags:
             name = unique(f'{stem}__{tag}')
             target = out_dir / f'{name}.png'
             base = [str(file), '-p', page_id] + (['-n', node] if node else []) + \
-                   (['--theme', theme] if theme else [])
+                   (['--theme', theme] if theme else []) + \
+                   (['--crop', crop] if crop else [])
             if not size or min(size) <= 0:
                 # Its size is known once it is drawn.
                 first = kaku(*base, '-e', str(target))

@@ -170,7 +170,8 @@ comment, say) fails. `uses-colour` passes on any colour a
 shape takes in any theme, a palette or token value, or a literal.
 
 The canonical renders fit each board (or library page) in about 1600 px on
-its longest side, at scale 1 to 8. A board more than twice as tall as it is
+its longest side, at scale 1 to 8; a library page keeps 48 px of its canvas
+round its boards, as it shows in Penpot. A board more than twice as tall as it is
 wide whose whole render is scaled below 1 (longer than 1600 px, so its text
 is drawn smaller than real size) is also rendered in slices about 1400 px
 tall at scale 1 or more (`..__part<k>.png`); a phone screen just over 2:1,
