@@ -111,7 +111,7 @@ board Mobile w=390 h=hug {color.bg.default} layout=column
   use Cta w=fill Device=Mobile
   use Footer w=fill Device=Mobile
 
-page Components
+page Components bg={color.bg.default}   # the canvas follows the theme
 # Sections down the left (each a Desktop/Mobile set), parts on the right.
 
 # ---- Sections ------------------------------------------------------------

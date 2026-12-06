@@ -92,7 +92,7 @@ board Today 390x844 {color.bg}
       use Tab name=ProfileTab w=fill Icon=Profile
     rect HomeIndicator 128,830 134x5 {color.fg.default} r=2.5
 
-page Components
+page Components bg={color.bg}   # the canvas follows the theme
 # A list row: 16 pt padding, 56 pt tile, two lines of text centred on it.
 component Row 358x88 0,0 {color.surface} r={radius.row}
   rect Tile 16,16 56x56 {color.accent.tint} r={radius.tile}

@@ -100,9 +100,9 @@ ProductsAsList board 1440x853.7 at 1540,0  #FAFAF9  content l120 t48 r120 b48  (
 page Components
 PageHeader component 1200x64.3 at 0,0  content l0 t0 r0.7 b0  (line 49)
   Heading board 0,0 265x64.3  content l0 t0 r0 b1.7  in PageHeader l0 t0 r935 b0  (line 50)
-    Title text 0,0 196x40  "New arrivals"  Inter 32/700 #1C1917  in Heading l0 t0 r69 b24.3  (line 51)
-    Lede text 0,44 265x20.3  "Fresh pairs for the season, made to las…"  Inter 14/400 #57534E  text at 0,45.7 265x16.9  in Heading l0 t45.7 r0 b1.7  5.7 below Title  (line 52)
-  Count text 1128,22 72x20.3  "8 products"  Inter 14/400 #57534E  text at 1128,23.7 71.3x16.9  in PageHeader l1128 t23.7 r0.7 b23.7 centred-y  863 right of Heading  (line 53)
+    Title text 0,0 196x40  "New arrivals"  Inter 32/700 #1C1917  contrast 16.7:1 on the page canvas  in Heading l0 t0 r69 b24.3  (line 51)
+    Lede text 0,44 265x20.3  "Fresh pairs for the season, made to las…"  Inter 14/400 #57534E  contrast 7.3:1 on the page canvas  text at 0,45.7 265x16.9  in Heading l0 t45.7 r0 b1.7  5.7 below Title  (line 52)
+  Count text 1128,22 72x20.3  "8 products"  Inter 14/400 #57534E  contrast 7.3:1 on the page canvas  text at 1128,23.7 71.3x16.9  in PageHeader l1128 t23.7 r0.7 b23.7 centred-y  863 right of Heading  (line 53)
 ProductList board 2480x1196 at 1300,0  stroke=#BB97D8/2  content l30 t30 r30 b30  (line 57)
   ProductList component 30,30 1200x645.4  variant Grid  content l0 t0 r0 b0  in ProductList l30 t30 r1250 b520.6  (line 57)
     Card copy 0,0 282x310.7  variant Tall  #FFFFFF  stroke=#E7E5E4/1  content l16 t16 r16 b17.7  in ProductList l0 t0 r918 b334.7  (line 72)

@@ -45,7 +45,7 @@ board ProductsAsList w=1440 h=hug {color.bg} layout=column gap={space.xl} paddin
   use PageHeader w=fill
   use ProductList w=fill
 
-page Components
+page Components bg={color.bg}   # the canvas follows the theme
 component PageHeader w=1200 h=hug none layout=row justify-content=space-between align-items=center
   board Heading w=hug h=hug none layout=column gap={space.xs}
     text Title "New arrivals" style=title

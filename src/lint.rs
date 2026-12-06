@@ -16,6 +16,7 @@ use crate::geom::{Point, Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::model::{Fill, Page, ROOT_ID, Shape};
 use crate::open::{self, Input, Opened, Res};
+use crate::picture::DEFAULT_PAGE_BACKGROUND;
 use crate::render::{Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
@@ -384,9 +385,11 @@ pub(crate) struct TextContrast {
 }
 
 /// The contrast of text item `i` against the solid colour behind its
-/// centre; `None` when it can't be judged (an image or gradient behind it,
-/// or no plain colour at all).
-pub(crate) fn text_contrast(items: &[Item], i: usize) -> Option<TextContrast> {
+/// centre: a shape, else its board's fill, else the page's canvas (a
+/// component or a board without a fill sits on it, in a design tool and
+/// in a render of the page); `None` when it can't be judged (an image or
+/// gradient behind it).
+pub(crate) fn text_contrast(page: &Page, items: &[Item], i: usize) -> Option<TextContrast> {
     let it = &items[i];
     let s = it.s;
     let (rgb, alpha, size, weight) = text_style(s)?;
@@ -399,11 +402,22 @@ pub(crate) fn text_contrast(items: &[Item], i: usize) -> Option<TextContrast> {
             break;
         }
     }
-    let backdrop = backdrop.or_else(|| {
-        let b = it.board?;
-        let (_, rgb) = top_fill(&b.fills, 1.0);
-        Some((rgb?, b.name.clone()))
-    });
+    let backdrop = match backdrop {
+        Some(b) => Some(b),
+        None => match it.board {
+            // A gradient or image board: can't judge.
+            Some(b) if !b.fills.is_empty() => {
+                top_fill(&b.fills, 1.0).1.map(|rgb| (rgb, b.name.clone()))
+            }
+            _ => {
+                let canvas = page
+                    .background
+                    .as_deref()
+                    .unwrap_or(DEFAULT_PAGE_BACKGROUND);
+                parse_rgb(canvas).map(|rgb| (rgb, "the page canvas".to_string()))
+            }
+        },
+    };
     let (bg, bg_name) = backdrop?;
     let fg = blend(rgb, alpha * s.opacity.unwrap_or(1.0), bg);
     let large = size >= 24.0 || (size >= 18.66 && weight >= 700);
@@ -812,7 +826,7 @@ impl<'a> Linter<'a> {
             }
         }
 
-        if let Some(c) = text_contrast(&self.items, i)
+        if let Some(c) = text_contrast(self.page, &self.items, i)
             && c.ratio < c.needed
         {
             found.push((
@@ -1850,6 +1864,26 @@ mod tests {
         assert!(orphans("aa bb\\ncc", 40, 130).is_empty());
         assert!(orphans("aa bb", 40, 70).is_empty());
         assert!(orphans("aa bb cc", 40, 200).is_empty());
+    }
+
+    #[test]
+    fn text_with_nothing_behind_it_is_judged_on_the_page_canvas() {
+        // White on the default light canvas: invisible.
+        let found = lint_src("board B 200x100 none\n  text T 10,10 \"Hi\" size=16 white\n");
+        assert!(
+            found
+                .iter()
+                .any(|f| f.contains("against 'the page canvas'")),
+            "{found:?}"
+        );
+        // A dark page canvas makes it readable.
+        let found = lint_src(
+            "page P bg=#111111\nboard B 200x100 none\n  text T 10,10 \"Hi\" size=16 white\n",
+        );
+        assert!(!found.iter().any(|f| f.contains("contrast")), "{found:?}");
+        // A filled board is still the backdrop.
+        let found = lint_src("board B 200x100 #111111\n  text T 10,10 \"Hi\" size=16 white\n");
+        assert!(!found.iter().any(|f| f.contains("contrast")), "{found:?}");
     }
 
     #[test]

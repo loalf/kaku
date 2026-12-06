@@ -344,7 +344,7 @@ flags `italic underline strike upper lower capitalize`.
 ```
 style label size=12 weight=600 #A8381A align=center valign=center
 text Vegan 40,302 76x26 "Vegan" style=label # own options win over the style
-page "Icons" bg=#E8E9EA                     # starts a new page
+page "Icons" bg=#E8E9EA                     # starts a new page; bg={token} follows the theme
 file "Recipe card"                          # file name (default: the .kaku name)
 ```
 
@@ -379,7 +379,9 @@ reported once, on that line.
 - text overflowing a fixed box, or a word wider than its box
 - `align=center` or `right` written on a text without a box, where it does
   nothing (the text is as wide as its one line): give it `w=` or `WxH`
-- text contrast below WCAG (4.5:1, or 3:1 for large text)
+- text contrast below WCAG (4.5:1, or 3:1 for large text), against the
+  shape behind it, else its board's fill, else the page canvas (`bg=`):
+  a component or unfilled board shows on the canvas, in every theme
 - a shape drawn across text, or a shape's edge running behind the letters
   (e.g. a wave line through a title, a horizon splitting a word)
 - text running into other text (e.g. a title that wraps onto the line

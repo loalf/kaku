@@ -115,7 +115,7 @@ Input board 1108x128 at 0,200  stroke=#BB97D8/2  content l30 t30 r30 b30  (line 
   Input component 742,30 336x68  variant Error  content l0 t0 r0 b0  in Input l742 t30 r30 b30 centred-y  20 right of Input  (line 158)
     Field board 0,0 336x44  #FFFFFF  stroke=#DC2626/2  content l16 t12.3 r175.8 b12.3  in Input l0 t0 r0 b24  (line 162)
       Value text 16,0 304x44  "you@example.com"  Inter 16/400 #626B7A  contrast 5.4:1 on Field  text at 16,12.3 144.3x19.4  in Field l16 t12.3 r175.8 b12.3 centred-y  (line 163)
-    Message text 0,52 313x16  "Enter a full email address, like you@ex…"  Inter 12/500 #DC2626  in Input l0 t52 r23 b0  8 below Field  (line 164)
+    Message text 0,52 313x16  "Enter a full email address, like you@ex…"  Inter 12/500 #DC2626  contrast 4.5:1 on the page canvas  in Input l0 t52 r23 b0  8 below Field  (line 164)
 Card component 352x196 at 0,500  #FFFFFF  stroke=#D9DDE4/1  content l24 t25.9 r47.6 b24  (line 167)
   Title text 24,24 105x28  "Ship faster"  Inter 20/600 #161A23  contrast 17.4:1 on Card  text at 24,25.9 104.5x24.2  in Card l24 t25.9 r223.5 b145.9  (line 168)
   Body text 24,60 304x48  "Tokens keep every screen in step, in li…"  2 lines  Inter 16/400 #626B7A  contrast 5.4:1 on Card  text at 24,62.3 280.4x43.4  in Card l24 t62.3 r47.6 b90.3  12.2 below Title  (line 169)

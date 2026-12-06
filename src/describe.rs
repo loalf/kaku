@@ -341,7 +341,7 @@ impl<'a> Describer<'a> {
             }
             out.push(font);
         }
-        if let Some(c) = lint::text_contrast(&self.items, i) {
+        if let Some(c) = lint::text_contrast(self.page, &self.items, i) {
             let low = if c.ratio < c.needed {
                 format!(" LOW, needs {}", fmt_num(c.needed))
             } else {

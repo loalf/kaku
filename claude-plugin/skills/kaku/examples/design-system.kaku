@@ -142,7 +142,7 @@ board Foundations 1168x1508 {color.bg.canvas}
       use Input name=Error w=fill State=Error Value="you@example"
     use Card 752,1188
 
-page Components
+page Components bg={color.bg.canvas}   # the canvas follows the theme, so Dark variants show on dark
 # Kind picks the colours and Size the padding and type: four variants of one
 # component, so `use Button Kind=Secondary Size=Small` names a state rather
 # than a separate component. 14/20 labels: 12 + 20 + 12 = 44 high (Medium),
