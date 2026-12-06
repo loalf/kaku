@@ -95,3 +95,7 @@ versions:
 # Set the version everywhere, for a release (see CONTRIBUTING.md).
 set-version VERSION:
     scripts/version.sh set {{VERSION}}
+
+# Release a version: changelog, version, checks, commit, CI, tag.
+release VERSION *FLAGS:
+    scripts/release.sh {{VERSION}} {{FLAGS}}

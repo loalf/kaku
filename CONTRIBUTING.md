@@ -118,7 +118,9 @@ extension and of the Figma plugin, and the Claude Code plugin's
 `plugin.json` and marketplace entry. Don't edit them by hand;
 `scripts/version.sh` sets and checks them all.
 
-To release version 1.2.3:
+To release version 1.2.3, write its notes under "Unreleased" in
+`CHANGELOG.md` and run `just release 1.2.3` (`scripts/release.sh`), which
+does these steps and waits for CI between them:
 
 1. Move the "Unreleased" notes in `CHANGELOG.md` under a heading for 1.2.3.
 2. Set the version everywhere: `just set-version 1.2.3`.
