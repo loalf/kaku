@@ -2210,7 +2210,7 @@ dependencies = [
 
 [[package]]
 name = "kaku"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -2231,7 +2231,7 @@ dependencies = [
 
 [[package]]
 name = "kaku-viewer"
-version = "0.1.12"
+version = "0.1.13"
 dependencies = [
  "kaku",
  "tauri",

@@ -6,6 +6,25 @@ version number.
 
 ## Unreleased
 
+## 0.1.13 — 2026-12-06
+
+- `[part]{.style}` in a text gives that part a style's colour, font, size,
+  weight, letter spacing and flags, so one text can be coloured like code
+  and still wrap as one. `{.a .b}` applies two styles, and spans work in
+  overrides too. lint checks the contrast of every part.
+- `fit=contain` on an image shows the whole picture, as large as fits, in
+  the middle of its box.
+- A board with a layout and `h=fill` is never shorter than its content, so
+  cards filling a grid row all take the height of the tallest card.
+- Fonts from Google Fonts are downloaded whole, with every script they
+  cover: Japanese fonts with their kana and kanji, Inter with Greek and
+  Cyrillic. Fonts cached by earlier versions are downloaded again.
+- A character a text's font lacks is drawn in a fallback font, and only
+  that character: before, a ✓ in a monospaced line redrew the whole line in
+  another font. `describe` names the fallback, and lint warns about a
+  character no font has.
+- lint no longer warns that a hidden `w=fill` shape gets no space.
+
 ## 0.1.12 — 2026-12-06
 
 - `brew install loalf/tap/kaku` installs the release's binary instead of
