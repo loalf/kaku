@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.1.12 — 2026-12-06
+
 - `brew install loalf/tap/kaku` installs the release's binary instead of
   building kaku with Rust, so it takes seconds and needs no Rust toolchain.
 - `import "design-system.kaku"` brings another file's palette, styles,
