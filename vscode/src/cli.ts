@@ -48,6 +48,58 @@ export function renderArgs(o: RenderOptions): string[] {
   return args;
 }
 
+/** What the preview's menu exports: a layer as an image, or the drawing. */
+export type ExportFormat = 'png' | 'jpeg' | 'svg' | 'penpot' | 'figma';
+
+/** Each export's file extension, and its name in the save dialog. */
+export const EXPORTS: Record<ExportFormat, { ext: string; label: string }> = {
+  png: { ext: 'png', label: 'PNG image' },
+  jpeg: { ext: 'jpg', label: 'JPEG image' },
+  svg: { ext: 'svg', label: 'SVG image' },
+  penpot: { ext: 'penpot', label: 'Penpot file' },
+  figma: { ext: 'figma.json', label: 'JSON for the kaku Figma plugin' },
+};
+
+/** A file name for an export of `name`: without the characters file systems refuse, never empty. */
+export function exportName(name: string, ext: string): string {
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[\s.]+|[\s.]+$/g, '');
+  return `${base || 'layer'}.${ext}`;
+}
+
+export function isExportFormat(f: unknown): f is ExportFormat {
+  return typeof f === 'string' && Object.prototype.hasOwnProperty.call(EXPORTS, f);
+}
+
+export interface ExportOptions extends CommonOptions {
+  format: ExportFormat;
+  /** The layer an image is of, by id. */
+  node?: string;
+  /** The file to write. */
+  output: string;
+}
+
+/**
+ * Export the text on stdin: a layer as an image at 1x (`-n ID -e FILE`), or
+ * the drawing as a .penpot file (`build`) or JSON for Figma (`figma`).
+ */
+export function exportArgs(o: ExportOptions): string[] {
+  switch (o.format) {
+    case 'penpot':
+      return ['build', '-', ...common(o), '-o', o.output];
+    case 'figma':
+      return ['figma', '-', ...common(o), '-o', o.output];
+    default: {
+      const args = ['-', ...common(o)];
+      if (o.node) {
+        args.push('-n', o.node);
+      }
+      // The type is given, so a name without the extension still gets it.
+      args.push('-e', o.output, '-t', o.format, '-s', '1');
+      return args;
+    }
+  }
+}
+
 export function listArgs(o: CommonOptions): string[] {
   return ['-', ...common(o), '--list'];
 }

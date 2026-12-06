@@ -37,10 +37,12 @@ use base64::Engine;
 use serde_json::{Map, Value, json};
 
 use crate::document::Document;
+use crate::fonts::Fonts;
 use crate::geom::{Matrix, Point};
 use crate::kaku::pathd::{self, Seg};
 use crate::model::de::value_f64;
 use crate::model::{Fill, Gradient, ImageRef, Page, Shadow, Shape, Stroke};
+use crate::open::{self, Input, Opened, Res};
 use crate::render::{Renderer, Resources, boolean, path};
 
 pub const FORMAT: &str = "kaku-figma";
@@ -53,6 +55,26 @@ const BUILTIN_FAMILY_ID: &str = "sourcesanspro";
 pub struct Converted {
     pub json: Value,
     pub warnings: Vec<String>,
+}
+
+/// Convert every page of an opened file, named as the drawing names itself
+/// (`file "..."`) or else after `input`.
+pub fn convert_opened(opened: Opened, input: &Input, opts: &open::Options) -> Result<Converted> {
+    // Fonts only matter for layers drawn as SVG (imported SVG content).
+    let fonts = match opened.fonts {
+        Some(f) => f,
+        None => Fonts::load(&[], &[], &opts.font_options(input)),
+    };
+    let res = Res {
+        doc: Some(&opened.doc),
+        fonts: &fonts,
+    };
+    let name = opened
+        .doc
+        .name()
+        .map(str::to_string)
+        .unwrap_or_else(|| input.stem());
+    convert(&opened.doc, &name, &res)
 }
 
 /// Convert every page of `doc`. `name` names the document.

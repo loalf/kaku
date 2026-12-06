@@ -32,6 +32,13 @@ drawings in VS Code. You get:
   select its line in the editor, or double-click to jump there and start
   typing. The other way round, the layers of the line the cursor is on are
   outlined in amber with their size.
+- **Right-click menu.** Right-click a layer to copy a reference to it for
+  an agent (its path, kind, file, line and id in one line), its path or its
+  id; to export it as PNG, JPEG or SVG; to export the whole drawing for
+  Penpot (`.penpot`) or Figma (`.figma.json`, for the kaku Figma plugin);
+  or to go to its line. Exports are at 1×, in the theme shown, saved where
+  you choose (next to the drawing by default), from the text in the editor
+  even before you save.
 - **Errors.** When the drawing doesn't compile, a strip under the toolbar
   gives the file, line and message with a button to go there, and the last
   good image stays on screen, marked as stale.

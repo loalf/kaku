@@ -3,7 +3,23 @@ import { readFile, unlink } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { activeTheme, errorPlace, errorText, LayerMap, listArgs, parseLayers, parseList, parseThemes, renderArgs, Target } from './cli';
+import {
+  activeTheme,
+  errorPlace,
+  errorText,
+  EXPORTS,
+  exportArgs,
+  exportName,
+  ExportFormat,
+  isExportFormat,
+  LayerMap,
+  listArgs,
+  parseLayers,
+  parseList,
+  parseThemes,
+  renderArgs,
+  Target,
+} from './cli';
 import { showMissing } from './lint';
 import { Cancelled, KakuNotFound, fontDownload, runKaku, stdinFileName, workingDir } from './runner';
 
@@ -26,7 +42,22 @@ type FromView =
   | { type: 'theme'; name: string }
   | { type: 'openSource' }
   | { type: 'showProblems' }
-  | { type: 'reveal'; line: number; focus: boolean };
+  | { type: 'reveal'; line: number; focus: boolean }
+  | { type: 'copy'; text: string; done: string }
+  | { type: 'export'; format: ExportFormat; node?: string; name: string }
+  | { type: 'revealFile'; path: string };
+
+/** What the preview's host can do, for its menu to offer. */
+const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true };
+
+/** The outcome of an export from the preview's menu, as tests see it. */
+export interface ExportResult {
+  uri: vscode.Uri;
+  ok: boolean;
+  /** The file written. */
+  path?: string;
+  error?: string;
+}
 
 /** The outcome of a render, as tests and the API see it. */
 export interface RenderResult {
@@ -55,6 +86,8 @@ class Preview implements vscode.Disposable {
   private listing: AbortController | undefined;
   /** Whether the last list had the drawing's pages and boards: not when it didn't compile. */
   private listed = false;
+  /** The files this preview exported, which its toasts may show. */
+  private readonly exported = new Set<string>();
   private ready = false;
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -92,7 +125,7 @@ class Preview implements vscode.Disposable {
           this.target = m.saved.target;
           this.theme = m.saved.theme;
         }
-        this.post({ type: 'init', state: this.state() });
+        this.post({ type: 'init', state: this.state(), capabilities: CAPABILITIES });
         this.problems();
         await this.refresh();
         break;
@@ -119,7 +152,79 @@ class Preview implements vscode.Disposable {
           preserveFocus: false,
         });
         break;
+      case 'copy':
+        await vscode.env.clipboard.writeText(String(m.text));
+        this.post({ type: 'toast', kind: 'ok', text: String(m.done) });
+        break;
+      case 'export':
+        if (isExportFormat(m.format)) {
+          await this.exportAs(m.format, m.node, String(m.name));
+        }
+        break;
+      case 'revealFile':
+        if (this.exported.has(m.path)) {
+          await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(m.path));
+        }
+        break;
     }
+  }
+
+  /**
+   * Ask where to save, then export layer `node` as an image, or the whole
+   * drawing for Penpot or Figma, from the text in the editor and in the
+   * theme shown. `name` is the file's name without its extension.
+   */
+  async exportAs(format: ExportFormat, node: string | undefined, name: string, output?: vscode.Uri): Promise<void> {
+    const { ext, label } = EXPORTS[format];
+    const doc = await this.document();
+    if (!output) {
+      output = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.joinPath(this.folder(), exportName(name, ext)),
+        filters: { [label]: [ext.split('.').pop() ?? ext] },
+        saveLabel: 'Export',
+        title: node ? `Export ${name} as ${format.toUpperCase()}` : `Export ${basename(this.uri)} for ${format === 'penpot' ? 'Penpot' : 'Figma'}`,
+      });
+    }
+    if (!output) {
+      return;
+    }
+    const file = basename(output);
+    this.post({ type: 'toast', kind: 'busy', text: `Exporting ${file}…` });
+    const args = exportArgs({
+      fileName: stdinFileName(doc),
+      themes: this.themes(),
+      fontDownload: fontDownload(),
+      format,
+      node,
+      output: output.fsPath,
+    });
+    let error: string | undefined;
+    try {
+      const result = await runKaku(args, doc.getText(), workingDir(doc));
+      if (result.code !== 0) {
+        error = errorText(result.stderr) || `kaku could not export ${file}`;
+      }
+    } catch (e) {
+      error = e instanceof KakuNotFound ? e.message : String(e);
+    }
+    if (error) {
+      this.manager.log.appendLine(`export ${file}: ${error}`);
+      const first = error.split('\n')[0];
+      this.post({ type: 'toast', kind: 'error', text: `Could not export ${file}: ${first}` });
+      this.manager.exported({ uri: this.uri, ok: false, error });
+      return;
+    }
+    this.exported.add(output.fsPath);
+    this.post({ type: 'toast', kind: 'ok', text: `Exported ${file}`, path: output.fsPath });
+    this.manager.exported({ uri: this.uri, ok: true, path: output.fsPath });
+  }
+
+  /** Where exports are saved by default: the drawing's folder. */
+  private folder(): vscode.Uri {
+    if (this.uri.scheme === 'file') {
+      return vscode.Uri.joinPath(this.uri, '..');
+    }
+    return vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
   }
 
   /** Select line `line` (1-based) in the drawing's editor and scroll to it. */
@@ -344,11 +449,14 @@ export class PreviewManager
 {
   private readonly previews = new Map<string, Preview[]>();
   private readonly renders = new vscode.EventEmitter<RenderResult>();
-  private readonly disposables: vscode.Disposable[] = [this.renders];
+  private readonly exports = new vscode.EventEmitter<ExportResult>();
+  private readonly disposables: vscode.Disposable[] = [this.renders, this.exports];
   private onTheme: ((uri: vscode.Uri) => void) | undefined;
 
   /** Fires after every render of every preview. */
   readonly onDidRender = this.renders.event;
+  /** Fires after every export from a preview's menu. */
+  readonly onDidExport = this.exports.event;
 
   private page: string | undefined;
 
@@ -412,6 +520,15 @@ export class PreviewManager
 
   rendered(r: RenderResult): void {
     this.renders.fire(r);
+  }
+
+  exported(r: ExportResult): void {
+    this.exports.fire(r);
+  }
+
+  /** Export from the first preview of `uri`, as its menu does, to `output` (no dialog). */
+  async exportAs(uri: vscode.Uri, format: ExportFormat, node: string | undefined, output: vscode.Uri): Promise<void> {
+    await this.list(uri)[0]?.exportAs(format, node, basename(output), output);
   }
 
   themeChanged(uri: vscode.Uri): void {

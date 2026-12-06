@@ -5,8 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 
-use ::kaku::fonts::Fonts;
-use ::kaku::open::{Input, Res};
+use ::kaku::open::Input;
 use ::kaku::{figma, penpot};
 
 use super::args::FontArgs;
@@ -35,21 +34,7 @@ pub(crate) fn figma_cmd(
     font_args.check()?;
     let opts = font_args.open_options();
     let opened = open_input(input, &opts)?;
-    // Fonts only matter for layers drawn as SVG (imported SVG content).
-    let fonts = match opened.fonts {
-        Some(f) => f,
-        None => Fonts::load(&[], &[], &opts.font_options(input)),
-    };
-    let res = Res {
-        doc: Some(&opened.doc),
-        fonts: &fonts,
-    };
-    let name = opened
-        .doc
-        .name()
-        .map(str::to_string)
-        .unwrap_or_else(|| input.stem());
-    let converted = figma::convert(&opened.doc, &name, &res)?;
+    let converted = figma::convert_opened(opened, input, &opts)?;
     for w in &converted.warnings {
         eprintln!("warning: {w}");
     }

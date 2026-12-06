@@ -5,7 +5,8 @@
 //! Each window shows the page of a [`kaku::serve::Server`], listening on
 //! 127.0.0.1 for its one drawing; closing the window stops it. Drawings
 //! open from the File menu, by dropping them on a window, from the Finder
-//! (a double-click, or Open With) and from the command line.
+//! (a double-click, or Open With) and from the command line. What a
+//! window's right-click menu exports is saved where a save dialog says.
 
 // No console window on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -17,7 +18,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use kaku::open;
-use kaku::serve::{Handle, Server};
+use kaku::serve::{Handle, Saver, Server};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{
     AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry,
@@ -197,16 +198,19 @@ fn show(app: &AppHandle, path: &Path) {
         download: true,
         ..open::Options::default()
     };
+    static NEXT: AtomicUsize = AtomicUsize::new(1);
+    let label = format!("drawing-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let warn = Box::new(|w: &str| eprintln!("warning: {w}"));
     let server = match Server::bind(&path, opts, 0, warn) {
-        Ok(s) => s,
+        Ok(s) => s.with_saver(Box::new(Dialogs {
+            app: app.clone(),
+            label: label.clone(),
+        })),
         Err(e) => return error(app, &format!("Cannot show {}: {e:#}.", path.display())),
     };
     let url = server.url().parse().expect("the server's address is a URL");
     let handle = server.spawn();
 
-    static NEXT: AtomicUsize = AtomicUsize::new(1);
-    let label = format!("drawing-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let title = path.file_name().map_or_else(
         || path.display().to_string(),
         |n| n.to_string_lossy().into_owned(),
@@ -224,6 +228,53 @@ fn show(app: &AppHandle, path: &Path) {
             }
         }
         Err(e) => error(app, &format!("Cannot open a window: {e}.")),
+    }
+}
+
+/// Where a window's exports go: a save dialog on that window, and the
+/// file shown in the Finder (or Explorer) afterwards.
+struct Dialogs {
+    app: AppHandle,
+    /// The window the drawing is in.
+    label: String,
+}
+
+impl Saver for Dialogs {
+    fn choose(&self, folder: &Path, name: &str) -> Option<PathBuf> {
+        // Called on the server's thread, so waiting on the dialog is fine.
+        let mut dialog = self
+            .app
+            .dialog()
+            .file()
+            .set_title("Export")
+            .set_directory(folder)
+            .set_file_name(name);
+        if let Some(window) = self.app.get_webview_window(&self.label) {
+            dialog = dialog.set_parent(&window);
+        }
+        dialog.blocking_save_file()?.into_path().ok()
+    }
+
+    fn reveal(&self, path: &Path) {
+        reveal(path);
+    }
+}
+
+/// Show `path` selected in the file manager.
+fn reveal(path: &Path) {
+    use std::process::Command;
+    #[cfg(target_os = "macos")]
+    let shown = Command::new("open").arg("-R").arg(path).spawn();
+    #[cfg(target_os = "windows")]
+    let shown = Command::new("explorer")
+        .arg(format!("/select,{}", path.display()))
+        .spawn();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let shown = Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(path))
+        .spawn();
+    if let Err(e) = shown {
+        eprintln!("warning: cannot show {}: {e}", path.display());
     }
 }
 

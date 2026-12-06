@@ -45,6 +45,11 @@
     <canvas id="mini-canvas"></canvas>
     <div id="mini-view" class="mini-view"></div>
   </div>
+  <div id="toast" class="toast overlay" role="status" aria-live="polite" hidden>
+    <span id="toast-icon" class="ico"></span>
+    <span id="toast-text" class="toast-text"></span>
+    <button id="toast-action" class="text-button toast-action" hidden>Reveal</button>
+  </div>
   <div id="zoombar" class="zoombar overlay" hidden>
     <button id="zoom-out" class="icon-button" title="Zoom out (pinch, or ⌘/Ctrl + scroll)"><span class="ico" data-icon="minus"></span></button>
     <span id="zoom-level" class="zoom-level">100%</span>
@@ -65,3 +70,5 @@
     <span id="hint" class="hint">Space + drag to pan</span>
   </div>
 </footer>
+<!-- The right-click menu and its submenus (preview.js builds them). -->
+<div id="menus"></div>

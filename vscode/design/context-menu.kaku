@@ -1,0 +1,378 @@
+# A right-click menu for the Kaku preview: in VS Code and in kaku-viewer,
+# which shows the same page (src/serve/web). Builds on
+# preview-redesign.kaku: same tokens, toolbar, status bar and sample
+# drawing, copied here so this file stands alone.
+#
+#   kaku check context-menu.kaku -e menu.png
+#   kaku check context-menu.kaku --theme Dark -e menu-dark.png
+#   kaku context-menu.kaku -n Components -e menu-parts.png
+#
+# What it adds:
+# - Right-click on a layer opens a menu for the topmost layer there (the
+#   one the hover outline shows). Its header names the layer, its kind and
+#   its line, so it is clear what the actions act on.
+# - Copy reference / name / ID, each showing what it copies.
+# - Export the layer as PNG, JPEG or SVG; export the whole drawing for
+#   Penpot (.penpot) or Figma (.figma.json). Both ask where to save.
+# - A toast confirms a copy or an export, and offers to reveal the file.
+#
+# Menu: 256 wide, padding 4, radius 8, items 24 high (13 px label,
+# 12 px mono detail on the right), separators 9 (1 px rule, 4 above and
+# below), header 48. A submenu opens 4 px into its parent so its first
+# item lines up with the one that opened it: top = item top - 4.
+# Hover is the accent fill with white text, as VS Code's own menus.
+# Lint warns that the menus are drawn across the drawing's texts: they
+# float over it on purpose, so check without --strict.
+file "Kaku preview context menu"
+
+tokens Core
+  radius radius sm=4 md=6 lg=8
+  font-family font ui=Inter mono="JetBrains Mono" art="Plus Jakarta Sans"
+  typography type.ui font={font.ui} size=13 weight=400 lh=1.4
+  typography type.uiStrong font={font.ui} size=13 weight=600 lh=1.4
+  typography type.small font={font.ui} size=12 weight=400 lh=1.4
+  typography type.smallStrong font={font.ui} size=12 weight=600 lh=1.4
+  typography type.tag font={font.ui} size=11 weight=600 lh=1.3
+  typography type.mono font={font.mono} size=12 weight=400 lh=1.4
+  typography type.monoTag font={font.mono} size=11 weight=500 lh=1.3
+  typography type.h font={font.ui} size=20 weight=700 lh=1.3
+  # The outline of the cursor line's layers: amber in both themes, as now.
+  color color.mark base=#E8A33D on=#1F1400
+  # The drawing being previewed keeps its own colours whatever the theme.
+  color color.art bg=#FFFFFF ink=#0E1324 muted=#525B70 accent=#4338CA on=#FFFFFF line=#E3E6EE term=#0E1324 termFg=#E6E9F4 green=#4ADE80 dim=#8C94AE
+tokens Light
+  color color.bg editor=#FFFFFF chrome=#F8F8F8 canvas=#EBEBEB raised=#FFFFFF well=#E4E4E4 seg=#FFFFFF mini=#D9D9D9
+  color color.fg default=#3B3B3B muted=#616161
+  color color line=#E5E5E5 divider=#E0E0E0
+  color color.accent base=#005FB8 on=#FFFFFF soft=#DCEBFA text=#005FB8
+  color color.danger base=#C72E0F soft=#FDECEA
+  color color.warn base=#8A6100
+  color color.ok base=#2E7D32
+tokens Dark
+  color color.bg editor=#1F1F1F chrome=#181818 canvas=#121212 raised=#2A2A2A well=#2A2A2A seg=#3C3C3C mini=#2A2A2A
+  color color.fg default=#CCCCCC muted=#9D9D9D
+  color color line=#2B2B2B divider=#454545
+  color color.accent base=#0078D4 on=#FFFFFF soft=#0E2A44 text=#4DAAFC
+  color color.danger base=#F48771 soft=#3A1D1D
+  color color.warn base=#CCA700
+  color color.ok base=#89D185
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style ui typo={type.ui} {color.fg.default}
+style small typo={type.small} {color.fg.muted}
+style smallFg typo={type.small} {color.fg.default}
+style smallStrong typo={type.smallStrong} {color.fg.default}
+style mono typo={type.mono} {color.fg.default}
+style monoMuted typo={type.mono} {color.fg.muted}
+style tag typo={type.tag} {color.accent.on}
+style tagMono typo={type.monoTag} {color.accent.on}
+style size typo={type.monoTag} {color.mark.on}
+style btn typo={type.smallStrong} {color.accent.on}
+style btn2 typo={type.smallStrong} {color.fg.default}
+style segOn typo={type.smallStrong} {color.fg.default}
+style segOff typo={type.small} {color.fg.muted}
+style link typo={type.smallStrong} {color.accent.text}
+style danger typo={type.smallStrong} {color.danger.base}
+style h typo={type.h} {color.fg.default}
+style icon none stroke={color.fg.default}/1.25 cap=round
+
+# The sample drawing's own text styles.
+style artLogo font={font.art} size=20 weight=800 lh=1.2 {color.art.ink}
+style artNav font={font.ui} size=15 weight=500 lh=1.3 {color.art.ink}
+style artEyebrow font={font.ui} size=13 weight=700 lh=1.3 ls=0.8 {color.art.accent}
+style artDisplay font={font.art} size=52 weight=800 lh=1.1 ls=-1.2 {color.art.ink}
+style artLead font={font.ui} size=18 weight=400 lh=1.5 {color.art.muted}
+style artBtn font={font.ui} size=15 weight=600 lh=1.3 {color.art.on}
+style artBtn2 font={font.ui} size=15 weight=600 lh=1.3 {color.art.ink}
+style artMono font={font.mono} size=13 weight=400 lh=1.5 {color.art.termFg}
+style artOk font={font.mono} size=13 weight=400 lh=1.5 {color.art.green}
+
+# The menu's own styles: hovered rows are white on the accent fill.
+style menuOn typo={type.ui} {color.accent.on}
+style monoOn typo={type.mono} {color.accent.on}
+style title typo={type.smallStrong} {color.fg.muted} align=center
+
+page Screens
+
+# VS Code, Light. The pointer went down on the headline (blue outline: the
+# layer the menu is for), the menu opened there at 240,250, and the
+# pointer moved onto "Export Headline as", which opens its submenu.
+# Submenu: x = 240 + 256 - 4 = 492, item top 250 + 4 + 48 + 9 + 72 + 9
+# = 392, so the submenu is at 392 - 4 = 388.
+board "Export layer" 720x820 0,0 {color.bg.editor} layout=column
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect Hover 133,215 427x128 none stroke={color.accent.base}/1
+    use Minimap 16,646
+    use ZoomBar 504,702
+    use Menu 240,250 Open=Export
+    use Submenu 492,388 Kind=Image
+    use Pointer 436,398
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku-viewer, Dark: the same page in its window, with the project
+# submenu open. Item top 392 + 24 + 9 = 425, submenu at 421.
+board "Export project" 720x848 800,0 {color.bg.editor} layout=column
+  use TitleBar w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect Hover 133,215 427x128 none stroke={color.accent.base}/1
+    use Minimap 16,646
+    use ZoomBar 504,702
+    use Menu 240,250 Open=Project
+    use Submenu 492,421 Kind=Project
+    use Pointer 436,431
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# After an action: a toast at the bottom centre of the canvas for 3 s.
+board Feedback w=720 h=hug 1600,0 {color.bg.canvas} layout=column align-items=center gap=16 padding=32
+  text Caption w=fill "After a copy, an export, and a failed export" style=title
+  use Toast Result=Copied
+  use Toast Result=Exported
+  use Toast Result=Failed
+
+board Notes w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 padding=32
+  text Title "What each item does" style=h
+  text N1 w=fill "**Header.** The layer the menu acts on: the topmost one under the pointer, as the hover outline shows. Its kind and source line say which one it is when shapes overlap." style=ui
+  text N2 w=fill "**Copy reference.** One line an agent can act on, with the file, line, path, kind and id:" style=ui
+  board S1 w=fill h=hug {color.bg.well} r={radius.md} layout=column padding=8,10
+    text Sample w=fill "Hero/Headline (text) in landing.kaku:214, id 6f3a9b1e-2d4c-4b8a-9e1f-0c7d5a3bc2e1" style=mono
+  text N3 w=fill "**Copy name.** The layer's path, Hero/Headline: what lint prints and what -n and --around take." style=ui
+  text N4 w=fill "**Copy ID.** The layer's id, the same as in kaku --list and the Penpot file. It stays the same between renders, but changes when a shape is added before it, so the reference carries the path too." style=ui
+  text N5 w=fill "**Export Headline as.** PNG, JPEG or SVG of that layer alone, at 1×, in the theme shown. A board exports as itself." style=ui
+  text N6 w=fill "**Export project for.** The whole drawing as a .penpot or .figma.json file, as kaku build and kaku figma write it." style=ui
+  text N7 w=fill "**Saving.** Both exports ask where to save, next to the drawing by default (VS Code's save dialog, the viewer's native one); the toast offers to reveal the file." style=ui
+  text N8 w=fill "**Empty canvas.** A right-click away from any layer shows only the project exports." style=ui
+
+page Components
+# the left column leaves 30-40 between one set and the next.
+
+# 16x16 glyphs on a 1.25 stroke, each a hidden group that its variant shows.
+component Icon 16x16 0,0 none
+  variant Glyph=Minus show=Minus
+  variant Glyph=Plus show=Plus
+  variant Glyph=Checker show=Checker
+  variant Glyph=Code show=Code
+  variant Glyph=Chevron show=Chevron
+  variant Glyph=Board show=Board
+  variant Glyph=Check show=Check
+  variant Glyph=Warn show=Warn
+  variant Glyph=Error show=Error
+  variant Glyph=Spinner show=Spinner
+  group Minus hidden
+    path MinusLine "M3.5,8 H12.5" style=icon
+  group Plus hidden
+    path PlusLines "M3.5,8 H12.5 M8,3.5 V12.5" style=icon
+  group Checker hidden
+    rect CheckerFrame 2.5,2.5 11x11 none stroke={color.fg.default}/1.25 r=1.5
+    rect CheckerA 2.5,2.5 5.5x5.5 {color.fg.default}
+    rect CheckerB 8,8 5.5x5.5 {color.fg.default}
+  group Code hidden
+    path Brackets "M5.5,4.5 L2,8 L5.5,11.5 M10.5,4.5 L14,8 L10.5,11.5" style=icon
+  group Chevron hidden
+    path Vee "M4.5,6.5 L8,10 L11.5,6.5" style=icon
+  group Board hidden
+    rect BoardFrame 2.5,2.5 11x11 none stroke={color.fg.default}/1.25 r=2
+    path BoardBar "M2.5,6.5 H13.5" style=icon
+  group Check hidden
+    path Tick "M3,8.5 L6.5,12 L13,4.5" none stroke={color.ok.base}/1.5 cap=round
+  group Warn hidden
+    path Triangle "M8,2.5 L14,13 L2,13 Z" none stroke={color.warn.base}/1.25
+    path WarnBar "M8,6.5 V9.2" none stroke={color.warn.base}/1.25 cap=round
+    circle WarnDot 8,11.2 0.8 {color.warn.base}
+  group Error hidden
+    circle Ring 8,8 6 none stroke={color.danger.base}/1.25
+    path ErrorBar "M8,4.8 V8.6" none stroke={color.danger.base}/1.25 cap=round
+    circle ErrorDot 8,10.9 0.8 {color.danger.base}
+  group Spinner hidden
+    circle Track 8,8 5.5 none stroke={color.line}/1.5
+    path Arc "M8,2.5 A5.5,5.5 0 0 1 13.5,8" none stroke={color.accent.base}/1.5 cap=round
+
+component IconButton 28x28 0,120 none r={radius.sm} layout=row justify-content=center align-items=center
+  variant Icon=Minus State=Off Sym.Glyph=Minus
+  variant Icon=Plus State=Off Sym.Glyph=Plus
+  variant Icon=Checker State=Off Sym.Glyph=Checker
+  variant Icon=Checker State=On {color.accent.soft} Sym.Glyph=Checker
+  variant Icon=Code State=Off Sym.Glyph=Code
+  use Icon name=Sym
+
+# Page / board, as a breadcrumb that opens the list.
+component Picker w=hug h=24 0,240 none r={radius.sm} layout=row align-items=center gap=6 padding=0,6
+  use Icon name=Kind Glyph=Board
+  text Page "Landing" style=small
+  text Slash "/" style=small
+  text Target "Desktop" style=smallStrong
+  use Icon name=Caret Glyph=Chevron
+
+# The drawing's themes; more than three fall back to a menu.
+component ThemeSwitch w=hug h=24 0,300 {color.bg.well} r={radius.md} layout=row align-items=center gap=2 padding=2
+  variant Selected=Light
+  variant Selected=Dark SegA=none SegB={color.bg.seg} LabelA.style=segOff LabelB.style=segOn
+  board SegA w=hug h=20 {color.bg.seg} r={radius.sm} layout=row align-items=center padding=0,10
+    text LabelA "Light" style=segOn
+  board SegB w=hug h=20 none r={radius.sm} layout=row align-items=center padding=0,10
+    text LabelB "Dark" style=segOff
+
+component Problems w=hug h=24 0,420 none r={radius.sm} layout=row align-items=center gap=6 padding=0,6
+  variant Result=Clean
+  variant Result=Hints Mark.Glyph=Warn Count="2 hints"
+  variant Result=Errors Mark.Glyph=Error Count="1 error" Count.style=danger
+  use Icon name=Mark Glyph=Check
+  text Count "No problems" style=smallFg
+
+component Button w=hug h=24 0,540 {color.accent.base} r={radius.sm} layout=row align-items=center padding=0,10
+  variant Kind=Primary
+  variant Kind=Secondary {color.bg.well} Label.style=btn2
+  text Label "Go to line" style=btn
+
+# Over the hovered layer: its path and source line.
+component LayerTag w=hug h=20 0,660 {color.accent.base} r=3 layout=row align-items=center gap=6 padding=0,6
+  text Path "Hero / Headline" style=tag
+  text Line "214" style=tagMono
+
+# Under the cursor line's layers: their size in canvas units.
+component SizeTag w=hug h=18 0,710 {color.mark.base} r=3 layout=row align-items=center padding=0,5
+  text Size "176 × 48" style=size
+
+component StalePill w=hug h=24 0,760 {color.bg.raised} r=12 layout=row align-items=center gap=6 padding=0,10 shadow=0,1,3,0,#00000026
+  use Icon name=Mark Glyph=Error
+  text Label "Last good render, 12 s ago" style=smallFg
+
+# The page in small, the view as a box (drag it to move).
+component Minimap 140x92 0,820 {color.bg.mini} r={radius.lg} shadow=0,4,12,0,#00000026
+  rect PageA 12,12 72x68 {color.art.bg} r=2
+  rect PageB 92,12 36x68 {color.art.bg} r=2
+  rect View 12,12 38x30 none stroke={color.accent.base}/1.5 r=1
+
+component ZoomBar w=hug h=36 0,960 {color.bg.raised} r={radius.lg} shadow=0,4,12,0,#00000026 layout=row align-items=center gap=2 padding=4
+  variant Mode=Free
+  variant Mode=Fit Pct="38%" FitBtn={color.accent.soft} FitLabel.style=link
+  use IconButton name=Out Icon=Minus
+  board Level w=48 h=28 none layout=row justify-content=center align-items=center
+    text Pct "150%" style=smallStrong
+  use IconButton name=In Icon=Plus
+  # On the raised bar: the divider token, which shows on #2A2A2A in Dark.
+  rect Sep w=1 h=16 {color.divider}
+  board FitBtn w=hug h=28 none r={radius.sm} layout=row align-items=center padding=0,8
+    text FitLabel "Fit" style=smallFg
+  board OneBtn w=hug h=28 none r={radius.sm} layout=row align-items=center padding=0,8
+    text OneLabel "1:1" style=smallFg
+
+component Toolbar w=720 h=40 600,0 {color.bg.chrome} layout=row justify-content=space-between align-items=center padding=0,8
+  variant Issues=Hints
+  variant Issues=Errors Lint.Result=Errors
+  board Left w=hug h=hug none layout=row align-items=center gap=8
+    use Picker
+    use ThemeSwitch name=Themes
+  board Right w=hug h=hug none layout=row align-items=center gap=4
+    use Problems name=Lint Result=Hints
+    rect Sep w=1 h=16 {color.line}
+    use IconButton name=Checker Icon=Checker
+    use IconButton name=Source Icon=Code
+
+component StatusBar w=720 h=24 600,160 {color.bg.chrome} layout=row justify-content=space-between align-items=center padding=0,12
+  variant State=Idle
+  variant State=Rendering Status.Glyph=Spinner Msg="Rendering…"
+  variant State=Error Status.Glyph=Error Msg="Compile error, showing the last good render" Msg.style=danger
+  board Left w=hug h=hug none layout=row align-items=center gap=6
+    use Icon name=Status Glyph=Check
+    text Msg "Rendered in 120 ms" style=small
+    text Dims "· 1930 × 6061" style=small
+  board Right w=hug h=hug none layout=row align-items=center gap=12
+    text Pointer "x 812  y 244" style=monoMuted
+    text Hint "Space + drag to pan" style=small
+
+component ErrorStrip w=720 h=56 600,360 {color.danger.soft} layout=row align-items=center gap=10 padding=0,12
+  use Icon name=Mark Glyph=Error
+  board Body w=fill h=hug none layout=column gap=2
+    text Where "responsive-landing.kaku:214" style=danger
+    text Msg w=fill "unknown colour 'brnd': the palette has ink, muted, accent and line" style=mono
+  use Button name=Go
+
+# The sample drawing: a landing page hero at 150%, in its own colours.
+component Drawing 624x600 600,500 {color.art.bg} shadow=0,1,3,0,#00000026
+  rect Mark 40,30 28x28 {color.art.accent} r=8
+  text Brand 80,32 "Basalt" style=artLogo
+  text NavProduct 352,34.25 "Product" style=artNav
+  text NavPricing 438,34.25 "Pricing" style=artNav
+  text NavDocs 520,34.25 "Docs" style=artNav
+  rect Rule 0,88 624x1 {color.art.line}
+  text Eyebrow 40,112 "VPS HOSTING" style=artEyebrow
+  text Headline 40,160 "Servers that boot\nin 30 seconds" style=artDisplay
+  text Lead 40,300 w=460 "NVMe storage, dedicated vCPUs and a private network in 14 regions." style=artLead
+  board Deploy 40,386 176x48 {color.art.accent} r=10 layout=row justify-content=center align-items=center
+    text DeployLabel "Deploy a server" style=artBtn
+  board Pricing 228,386 w=hug h=48 {color.art.bg} r=10 stroke={color.art.line}/1 layout=row align-items=center padding=0,20
+    text PricingLabel "See pricing" style=artBtn2
+  board Terminal 40,466 584x110 {color.art.term} r=12,0,0,12 layout=column gap=0 padding=16,20
+    text T1 "$ basalt deploy --region fra1" style=artMono
+    text T2 "> fra1-07 is up, booted in 28 s" style=artOk
+    text T3 "$ ssh root@203.0.113.7" style=artMono
+
+# The menu and its parts, below the bars' column.
+
+# A row: a label, what it copies or saves on the right, and a caret when
+# it opens a submenu.
+component MenuItem w=248 h=24 0,1100 none r={radius.sm} layout=row justify-content=space-between align-items=center gap=12 padding=0,8
+  variant State=Rest
+  variant State=Hover {color.accent.base} Label.style=menuOn Detail.style=monoOn Caret/Tri={color.accent.on}
+  text Label "Copy reference" style=ui
+  text Detail "214" style=monoMuted
+  board Caret 16x16 none
+    path Tri "M6,4.5 L10.5,8 L6,11.5 Z" {color.fg.muted}
+
+component MenuSep w=248 h=9 0,1200 none layout=column justify-content=center padding=0,4
+  rect Rule w=fill h=1 {color.divider}
+
+component Menu w=256 h=hug 0,1260 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column padding=4
+  variant Open=None
+  variant Open=Export Image.State=Hover
+  variant Open=Project Project.State=Hover
+  board Head w=fill h=48 none layout=column justify-content=center gap=2 padding=0,8
+    text Target "Hero / Headline" style=smallStrong
+    text Kind "text · line 214" style=small
+  use MenuSep name=Sep w=fill
+  use MenuItem name=Ref w=fill Detail="landing.kaku:214" hide=Caret
+  use MenuItem name=Name w=fill Label="Copy name" Detail="Hero/Headline" hide=Caret
+  use MenuItem name=Id w=fill Label="Copy ID" Detail="6f3a…c2e1" hide=Caret
+  use MenuSep name=Sep w=fill
+  use MenuItem name=Image w=fill Label="Export Headline as" hide=Detail
+  use MenuSep name=Sep w=fill
+  use MenuItem name=Project w=fill Label="Export project for" hide=Detail
+  use MenuSep name=Sep w=fill
+  use MenuItem name=Go w=fill Label="Go to line" Detail="214" hide=Caret
+
+component Submenu w=168 h=hug 0,1600 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column padding=4
+  variant Kind=Image
+  variant Kind=Project A.Label="Penpot" A.Detail=".penpot" B.Label="Figma" B.Detail=".figma.json" hide=C
+  use MenuItem name=A w=fill Label="PNG" Detail=".png" State=Hover hide=Caret
+  use MenuItem name=B w=fill Label="JPEG" Detail=".jpg" hide=Caret
+  use MenuItem name=C w=160 Label="SVG" Detail=".svg" hide=Caret
+
+component Toast w=hug h=36 0,1800 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,4,12,0,#00000026 layout=row align-items=center gap=8 padding=0,6,0,12
+  variant Result=Copied
+  variant Result=Exported Msg="Exported Headline.png" show=Reveal
+  variant Result=Failed Mark.Glyph=Error Msg="Could not export: the folder is read-only" Msg.style=danger
+  use Icon name=Mark Glyph=Check
+  text Msg "Copied a reference to Hero / Headline" style=smallFg
+  board Reveal w=hug h=24 none r={radius.sm} layout=row align-items=center padding=0,6 hidden
+    text RevealLabel "Reveal" style=link
+
+# The mouse pointer, an arrow 12x18.
+component Pointer 12x18 0,2000 none
+  path Arrow "M1,1 L1,15 L4.6,11.6 L7.2,17 L9.4,16 L6.9,10.7 L11.5,10.7 Z" black stroke=white/1/center
+
+# kaku-viewer's window title: the drawing's name between the window
+# buttons, in the chrome colour.
+component TitleBar w=720 h=28 0,2100 {color.bg.chrome} layout=row justify-content=center align-items=center
+  circle Close 18,14 6 #FF5F57 absolute
+  circle Minimise 38,14 6 #FEBC2E absolute
+  circle Zoom 58,14 6 #28C840 absolute
+  text Name "landing.kaku" style=smallStrong

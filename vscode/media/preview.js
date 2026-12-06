@@ -45,6 +45,15 @@
   let renderMs;
   let renderedAt;
   let staleTimer;
+  /**
+   * What the host can do beyond rendering: show a line of the source, show
+   * an exported file in the file manager, and build a .penpot file (not
+   * from a .penpot file).
+   */
+  let caps = { goToLine: false, revealFile: false, penpot: false };
+  /** The menus open: the right-click menu, then its submenu. */
+  let menus = [];
+  let toastTimer;
 
   const ICONS = {
     board: '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 6.5h11"/>',
@@ -60,6 +69,7 @@
     error:
       '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8"/><circle cx="8" cy="10.9" r=".8" fill="currentColor" stroke="none"/>',
     spinner: '<circle cx="8" cy="8" r="5.5" opacity=".25"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/>',
+    caret: '<path d="M6 4.5 10.5 8 6 11.5z" fill="currentColor" stroke="none"/>',
   };
 
   /** An icon as SVG, drawn with the text colour. */
@@ -478,6 +488,11 @@
     const m = event.data;
     switch (m.type) {
       case 'init':
+        caps = { ...caps, ...m.capabilities };
+        adopt(m.state);
+        drawCrumb();
+        drawThemes();
+        break;
       case 'state':
         adopt(m.state);
         drawCrumb();
@@ -538,6 +553,9 @@
       case 'problems':
         drawProblems(m);
         break;
+      case 'toast':
+        showToast(m);
+        break;
       case 'lists':
         adopt(m.state);
         if (m.targets) {
@@ -593,8 +611,17 @@
   drawCrumb();
   setStatus('spinner', 'Rendering…');
 
-  frame.addEventListener('mousemove', (e) => showHover(spaceDown || drag ? undefined : layerUnder(e)));
-  frame.addEventListener('mouseleave', () => showHover(undefined));
+  frame.addEventListener('mousemove', (e) => {
+    // The layer a menu is open for stays outlined.
+    if (menus.length === 0) {
+      showHover(spaceDown || drag ? undefined : layerUnder(e));
+    }
+  });
+  frame.addEventListener('mouseleave', () => {
+    if (menus.length === 0) {
+      showHover(undefined);
+    }
+  });
   frame.addEventListener('click', (e) => {
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
@@ -688,6 +715,10 @@
     return t instanceof HTMLSelectElement || t instanceof HTMLInputElement || (t instanceof HTMLElement && t.isContentEditable);
   }
   window.addEventListener('keydown', (e) => {
+    if (menus.length > 0) {
+      menuKey(e);
+      return;
+    }
     if (typing(e)) {
       return;
     }
@@ -715,9 +746,346 @@
     }
   });
   window.addEventListener('blur', () => {
+    closeMenus();
     spaceDown = false;
     body.classList.remove('space');
     endDrag();
+  });
+
+  // ---- The right-click menu ------------------------------------------------
+  // (design/context-menu.kaku) Copy a layer's reference, name or id; export
+  // the layer as an image, or the whole drawing for Penpot or Figma.
+
+  const menuRoot = $('menus');
+  /** The drawing's file name, as references give it. */
+  function fileName() {
+    const uri = state.uri || '';
+    const last = uri.split(/[\\/]/).pop() || uri;
+    try {
+      return decodeURIComponent(last);
+    } catch {
+      return last;
+    }
+  }
+
+  /** The file name an export of the whole drawing gets, without its extension. */
+  function drawingStem() {
+    return fileName().replace(/\.(kaku|penpot)$/i, '') || 'drawing';
+  }
+
+  /** The layer a right-click is on: one with a line first, as the outline shows. */
+  function layerForMenu(e) {
+    const p = canvasPoint(e);
+    if (!p) {
+      return undefined;
+    }
+    const slop = SLOP_PX / p.k;
+    return L.layerAt(map, p.x, p.y, slop) || L.layerAt(map, p.x, p.y, slop, true);
+  }
+
+  /** The items of the menu for layer `l`, or for the drawing when none. */
+  function menuItems(l) {
+    const project = {
+      label: 'Export project for',
+      submenu: [
+        caps.penpot && { label: 'Penpot', detail: '.penpot', run: () => exportAs('penpot') },
+        { label: 'Figma', detail: '.figma.json', run: () => exportAs('figma') },
+      ].filter(Boolean),
+    };
+    if (!l) {
+      return [project];
+    }
+    const file = fileName();
+    const short = L.shortPath(l.path);
+    const name = L.layerName(l.path);
+    const items = [
+      {
+        label: 'Copy reference',
+        detail: l.line !== null ? `${file}:${l.line}` : file,
+        run: () => copy(L.reference(l, file), `Copied a reference to ${short}`),
+      },
+      { label: 'Copy name', detail: l.path, keepEnd: true, run: () => copy(l.path, `Copied the name of ${short}`) },
+      { label: 'Copy ID', detail: L.shortId(l.id), run: () => copy(l.id, `Copied the ID of ${short}`) },
+      'separator',
+      {
+        label: `Export ${name} as`,
+        submenu: [
+          { label: 'PNG', detail: '.png', run: () => exportAs('png', l) },
+          { label: 'JPEG', detail: '.jpg', run: () => exportAs('jpeg', l) },
+          { label: 'SVG', detail: '.svg', run: () => exportAs('svg', l) },
+        ],
+      },
+      'separator',
+      project,
+    ];
+    if (caps.goToLine && l.line !== null) {
+      items.push('separator', {
+        label: 'Go to line',
+        detail: String(l.line),
+        run: () => vscode.postMessage({ type: 'reveal', line: l.line, focus: true }),
+      });
+    }
+    return items;
+  }
+
+  function copy(text, done) {
+    vscode.postMessage({ type: 'copy', text, done });
+  }
+
+  /** Ask the host to export layer `l` (an image), or the drawing (a project). */
+  function exportAs(format, l) {
+    vscode.postMessage({ type: 'export', format, node: l?.id, name: l ? L.layerName(l.path) : drawingStem() });
+  }
+
+  /** Open the menu for layer `l` (or the drawing) at viewport point (x, y). */
+  function openContextMenu(l, x, y) {
+    closeMenus();
+    const head = l
+      ? { title: L.shortPath(l.path), sub: l.line !== null ? `${l.kind} · line ${l.line}` : l.kind, tip: l.path }
+      : { title: fileName(), sub: 'The whole drawing' };
+    openMenu(menuItems(l), x, y, head);
+  }
+
+  /** Build a menu of `items` with its top left at (x, y), kept in the window. */
+  function openMenu(items, x, y, head, beside) {
+    const el = document.createElement('div');
+    el.className = 'menu';
+    el.setAttribute('role', 'menu');
+    if (head) {
+      const h = document.createElement('div');
+      h.className = 'menu-head';
+      const title = document.createElement('div');
+      title.className = 'menu-title';
+      title.textContent = head.title;
+      title.title = head.tip || head.title;
+      const sub = document.createElement('div');
+      sub.className = 'menu-sub';
+      sub.textContent = head.sub;
+      h.append(title, sub);
+      el.append(h, separator());
+    }
+    const level = menus.length;
+    for (const item of items) {
+      if (item === 'separator') {
+        el.append(separator());
+        continue;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'menu-item';
+      b.tabIndex = -1;
+      b.setAttribute('role', 'menuitem');
+      const label = document.createElement('span');
+      label.className = 'menu-label';
+      label.textContent = item.label;
+      b.append(label);
+      if (item.detail) {
+        const detail = document.createElement('span');
+        detail.className = item.keepEnd ? 'menu-detail keep-end' : 'menu-detail';
+        // Marked left to right, so that the right-to-left box that cuts a
+        // long path at its start leaves its slashes where they are.
+        detail.textContent = item.keepEnd ? `\u200e${item.detail}\u200e` : item.detail;
+        b.title = item.detail;
+        b.append(detail);
+      }
+      if (item.submenu) {
+        b.setAttribute('aria-haspopup', 'menu');
+        b.setAttribute('aria-expanded', 'false');
+        const caret = document.createElement('span');
+        caret.className = 'ico menu-caret';
+        caret.innerHTML = icon('caret');
+        b.append(caret);
+      }
+      b.addEventListener('mouseenter', () => {
+        b.focus();
+        if (item.submenu) {
+          openSubmenu(b, item, level);
+        } else {
+          closeMenus(level + 1);
+        }
+      });
+      b.addEventListener('click', () => {
+        if (item.submenu) {
+          openSubmenu(b, item, level)?.querySelector('.menu-item')?.focus();
+          return;
+        }
+        closeMenus();
+        item.run();
+      });
+      el.append(b);
+    }
+    menuRoot.append(el);
+    menus.push(el);
+    // Keep it in the window: flip to the other side of the point (or of
+    // the item it opened from) when it doesn't fit.
+    const r = el.getBoundingClientRect();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    let left = x;
+    if (left + r.width > W - 4) {
+      left = beside ? beside.left - r.width + 4 : x - r.width;
+    }
+    let top = y;
+    if (top + r.height > H - 4) {
+      top = beside ? H - 4 - r.height : y - r.height;
+    }
+    el.style.left = `${Math.max(4, left)}px`;
+    el.style.top = `${Math.max(4, top)}px`;
+    return el;
+  }
+
+  function separator() {
+    const s = document.createElement('div');
+    s.className = 'menu-sep';
+    s.setAttribute('role', 'separator');
+    return s;
+  }
+
+  /** Open `item`'s submenu beside its button `b`, in menu `level`. */
+  function openSubmenu(b, item, level) {
+    if (b.getAttribute('aria-expanded') === 'true' && menus[level + 1]) {
+      return menus[level + 1];
+    }
+    closeMenus(level + 1);
+    for (const other of menus[level].querySelectorAll('[aria-expanded="true"]')) {
+      other.setAttribute('aria-expanded', 'false');
+    }
+    b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect();
+    // 4 into the parent, and up by the menu's padding, so its first item
+    // lines up with the one it opened from.
+    return openMenu(item.submenu, r.right, r.top - 4, undefined, r);
+  }
+
+  /** Close the menus from `level` on (all by default). */
+  function closeMenus(level = 0) {
+    const closing = menus.splice(level);
+    for (const el of closing) {
+      el.remove();
+    }
+    if (level > 0 && menus[level - 1]) {
+      for (const b of menus[level - 1].querySelectorAll('[aria-expanded="true"]')) {
+        b.setAttribute('aria-expanded', 'false');
+      }
+    }
+    if (level === 0 && closing.length > 0) {
+      showHover(undefined);
+    }
+  }
+
+  /** Arrows move through the menu, Right and Left open and close submenus. */
+  function menuKey(e) {
+    const active = document.activeElement;
+    const level = menus.findIndex((m) => m.contains(active));
+    const menu = menus[level >= 0 ? level : menus.length - 1];
+    const items = [...menu.querySelectorAll('.menu-item')];
+    const at = items.indexOf(/** @type {HTMLElement} */ (active));
+    const move = (d) => items[(at + d + items.length) % items.length]?.focus();
+    switch (e.key) {
+      case 'ArrowDown':
+        at < 0 ? items[0]?.focus() : move(1);
+        break;
+      case 'ArrowUp':
+        at < 0 ? items[items.length - 1]?.focus() : move(-1);
+        break;
+      case 'ArrowRight':
+        if (active?.getAttribute('aria-haspopup')) {
+          /** @type {HTMLElement} */ (active).click();
+        }
+        break;
+      case 'ArrowLeft':
+        if (level > 0) {
+          const opener = menus[level - 1].querySelector('[aria-expanded="true"]');
+          closeMenus(level);
+          /** @type {HTMLElement | null} */ (opener)?.focus();
+        }
+        break;
+      case 'Escape':
+        if (level > 0) {
+          const opener = menus[level - 1].querySelector('[aria-expanded="true"]');
+          closeMenus(level);
+          /** @type {HTMLElement | null} */ (opener)?.focus();
+        } else {
+          closeMenus();
+        }
+        break;
+      case 'Enter':
+      case ' ':
+        if (at >= 0) {
+          /** @type {HTMLElement} */ (active).click();
+        }
+        break;
+      case 'Tab':
+        closeMenus();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const t = /** @type {Element} */ (e.target);
+    if (t.closest('.overlay') || !image.naturalWidth || frame.hidden) {
+      return;
+    }
+    const l = frame.contains(t) && !spaceDown ? layerForMenu(e) : undefined;
+    showHover(l);
+    // The menu's head names the layer: its tag would only cover the drawing.
+    hoverTag.hidden = true;
+    openContextMenu(l, e.clientX, e.clientY);
+  });
+  // A press outside the menus closes them (and does nothing else).
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (menus.length > 0 && !menus.some((m) => m.contains(/** @type {Node} */ (e.target)))) {
+        closeMenus();
+        if (e.button === 0) {
+          justPanned = true;
+          setTimeout(() => (justPanned = false), 0);
+        }
+      }
+    },
+    true,
+  );
+  window.addEventListener('resize', () => closeMenus());
+  stage.addEventListener('wheel', () => closeMenus(), { passive: true });
+
+  // ---- Toasts ----------------------------------------------------------------
+
+  /**
+   * What the host says came of a copy or an export: `kind` is ok, error or
+   * busy (`none` takes the toast away); `path` is a file it saved, which
+   * it can show.
+   */
+  function showToast(m) {
+    clearTimeout(toastTimer);
+    const toast = $('toast');
+    if (m.kind === 'none') {
+      toast.hidden = true;
+      return;
+    }
+    const iconEl = $('toast-icon');
+    iconEl.innerHTML = icon({ ok: 'check', error: 'error', busy: 'spinner' }[m.kind] || 'info');
+    iconEl.className = `ico ${{ ok: 'ok', error: 'danger', busy: 'spinning' }[m.kind] || 'info'}`;
+    $('toast-text').textContent = m.text;
+    toast.classList.toggle('failed', m.kind === 'error');
+    const action = $('toast-action');
+    action.hidden = !(m.path && caps.revealFile);
+    action.onclick = m.path ? () => vscode.postMessage({ type: 'revealFile', path: m.path }) : null;
+    toast.hidden = false;
+    if (m.kind !== 'busy') {
+      toastTimer = setTimeout(() => (toast.hidden = true), m.kind === 'error' ? 8000 : 4000);
+    }
+  }
+  // Kept while the pointer is on it, so its button can be reached.
+  $('toast').addEventListener('mouseenter', () => clearTimeout(toastTimer));
+  $('toast').addEventListener('mouseleave', () => {
+    if (!$('toast').hidden && !$('toast-icon').classList.contains('spinning')) {
+      toastTimer = setTimeout(() => ($('toast').hidden = true), 2000);
+    }
   });
 
   // A fitted drawing follows the stage's size; one the user zoomed or

@@ -3,7 +3,9 @@
 // script, which asks the server for what the extension asks the CLI:
 // renders, the page and theme lists, and lint's findings. It redraws when
 // the server says the file changed, and lists the findings when the
-// problems badge is clicked. It runs before preview.js.
+// problems badge is clicked. It copies and exports what the right-click
+// menu asks for: the server saves an export where the app says, or sends
+// it back to download. It runs before preview.js.
 (function () {
   const config = JSON.parse(document.getElementById('kaku-config').textContent);
   const storageKey = `kaku-serve:${config.path}`;
@@ -36,8 +38,14 @@
         // Private windows may refuse: the page still works, it only forgets.
       }
     },
-    // Asynchronous both ways, as in VS Code.
+    // Asynchronous both ways, as in VS Code; but a copy is made at once,
+    // while the click that asked for it still lets the page use the
+    // clipboard.
     postMessage(m) {
+      if (m?.type === 'copy') {
+        copy(m.text, m.done);
+        return;
+      }
       setTimeout(() => receive(m), 0);
     },
   };
@@ -67,7 +75,11 @@
         target = m.saved?.target;
         // A --theme given to kaku serve wins over the one last shown.
         theme = config.theme ?? m.saved?.theme;
-        send({ type: 'init', state: state() });
+        send({
+          type: 'init',
+          state: state(),
+          capabilities: { goToLine: false, revealFile: config.saves, penpot: config.kaku },
+        });
         refresh();
         break;
       case 'target':
@@ -84,8 +96,91 @@
       case 'showProblems':
         toggleFindings();
         break;
+      case 'export':
+        void exportAs(m.format, m.node, m.name);
+        break;
+      case 'revealFile':
+        act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
+        break;
       // 'reveal' and 'openSource' show the code: there is no editor here.
     }
+  }
+
+  // ---- The right-click menu's copies and exports ----------------------------
+
+  function toast(kind, text, path) {
+    send({ type: 'toast', kind, text, path });
+  }
+
+  async function copy(text, done) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('ok', done);
+      return;
+    } catch {
+      // Not allowed here: the older way, still within the click.
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    toast(copied ? 'ok' : 'error', copied ? done : 'Could not copy: the clipboard is not available here');
+  }
+
+  /** POST to `path`, as only this page may (see Shared::respond in mod.rs). */
+  async function act(path, params) {
+    const url = new URL(path, location.href);
+    for (const [k, v] of Object.entries(params)) {
+      if (v) {
+        url.searchParams.set(k, v);
+      }
+    }
+    const response = await fetch(url, { method: 'POST', headers: { 'X-Kaku': '1' }, cache: 'no-store' });
+    return response.json();
+  }
+
+  const EXTENSIONS = { png: 'png', jpeg: 'jpg', svg: 'svg', penpot: 'penpot', figma: 'figma.json' };
+
+  async function exportAs(format, node, name) {
+    const file = `${name}.${EXTENSIONS[format] ?? format}`;
+    // The app's save dialog comes first; a download has nothing to wait for.
+    if (!config.saves) {
+      toast('busy', `Exporting ${file}…`);
+    }
+    let r;
+    try {
+      r = await act('/api/export', { format, node, name, theme });
+    } catch {
+      toast('error', STOPPED);
+      return;
+    }
+    if (r.cancelled) {
+      toast('none');
+    } else if (!r.ok) {
+      toast('error', `Could not export ${file}: ${(r.place?.message ?? r.text ?? '').split('\n')[0]}`);
+    } else if (r.path) {
+      toast('ok', `Exported ${r.file}`, r.path);
+    } else {
+      download(r.file, r.mime, r.data);
+      toast('ok', `Downloaded ${r.file}`);
+    }
+  }
+
+  /** Have the browser save `data` (base64) as `file`. */
+  function download(file, mime, data) {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   // ---- Asking the server ---------------------------------------------------

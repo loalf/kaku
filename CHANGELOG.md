@@ -31,6 +31,14 @@ version number.
   several times is decoded once per render instead of every time it is
   drawn. On a 14-page app design, pages with many photos take 15–40% less
   time, and every page 11 s instead of 14 s.
+- The preview (in VS Code, kaku-viewer and `kaku serve`) has a right-click
+  menu. On a layer, it copies a reference for an agent (`Hero/Headline
+  (text) in landing.kaku:214, id …`), the layer's path or its id, exports
+  the layer as PNG, JPEG or SVG, and exports the whole drawing for Penpot
+  (.penpot) or Figma (.figma.json); in VS Code it also goes to the layer's
+  line. Exports are at 1×, in the theme shown, saved where a save dialog
+  says (VS Code, kaku-viewer) or downloaded (`kaku serve`), and a toast
+  offers to show the file.
 
 ## 0.1.10 — 2026-12-05
 

@@ -4,7 +4,9 @@ A Mac app that shows `.kaku` drawings and `.penpot` files and redraws them
 whenever they are saved, whatever editor they are written in. It has the
 VS Code extension's preview: pick the page or board and the theme, zoom
 and pan, point at a layer to see its path and `.kaku` line, and see lint's
-findings from the problems badge.
+findings from the problems badge. Right-click a layer to copy a reference
+to it for an agent, its path or its id, to export it as PNG, JPEG or SVG,
+or to export the drawing for Penpot or Figma; exports ask where to save.
 
 Open a drawing:
 

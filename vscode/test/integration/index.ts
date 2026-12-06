@@ -1,8 +1,11 @@
 // Integration tests, run inside VS Code by runIntegration.ts.
 import * as assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { KakuApi } from '../../src/extension';
-import type { RenderResult } from '../../src/preview';
+import type { ExportResult, RenderResult } from '../../src/preview';
 
 const TIMEOUT = 30_000;
 
@@ -134,6 +137,41 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       const good = await fixed;
       assert.ok(good.ok, good.error);
       await vscode.commands.executeCommand('workbench.action.files.revert');
+    },
+  ],
+  [
+    'the menu exports a layer as an image and the drawing for Penpot',
+    async (api) => {
+      const uri = fixture('pot.kaku');
+      const rendered = nextRender(api, uri, 'the render of the preview editor');
+      await vscode.commands.executeCommand('vscode.open', uri);
+      const r = await rendered;
+      assert.ok(r.ok, r.error);
+      const body = r.layers?.layers.find((l) => l.path === 'Cooking pot/Pot/Body');
+      assert.ok(body, 'the body is in the layer map');
+      const dir = await mkdtemp(path.join(os.tmpdir(), 'kaku-export-'));
+      try {
+        const exported = (what: string) =>
+          waitFor<ExportResult, ExportResult>(api.previews.onDidExport, (e) => e, what);
+        const png = vscode.Uri.file(path.join(dir, 'Body.png'));
+        const image = exported('the image export');
+        await api.previews.exportAs(uri, 'png', body.id, png);
+        const done = await image;
+        assert.ok(done.ok, done.error);
+        const bytes = await readFile(png.fsPath);
+        assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+        // 220x152 at 1x.
+        assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [220, 152]);
+
+        const penpot = vscode.Uri.file(path.join(dir, 'pot.penpot'));
+        const project = exported('the Penpot export');
+        await api.previews.exportAs(uri, 'penpot', undefined, penpot);
+        const built = await project;
+        assert.ok(built.ok, built.error);
+        assert.equal((await readFile(penpot.fsPath)).subarray(0, 2).toString(), 'PK');
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
     },
   ],
   [

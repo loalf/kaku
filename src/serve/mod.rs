@@ -5,6 +5,11 @@
 //! The page is the VS Code extension's preview: `web/` has copies of its
 //! files (`scripts/sync-docs.sh` keeps them), and `web/host.js` stands in
 //! for VS Code, asking this server for what the extension asks the CLI.
+//!
+//! Its right-click menu exports a layer as an image, or the drawing for
+//! Penpot or Figma. An app gives the server a [`Saver`], which asks where
+//! to save (a save dialog) and shows the file saved; without one, as in
+//! `kaku serve`, the page downloads the export instead.
 
 mod http;
 
@@ -16,13 +21,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use base64::Engine;
 
 use crate::diag::{self, Diag, Level};
+use crate::export::Format;
 use crate::lint::{self, Linted};
 use crate::open::{self, Input};
-use crate::picture;
+use crate::{figma, penpot, picture};
 use http::{Request, Response};
 
 /// Image pixels per canvas unit, and the longest side in pixels: the
@@ -52,6 +58,74 @@ const BODY: &str = include_str!("web/preview.html");
 /// a font that could not be found. Each is given once.
 pub type Warn = Box<dyn Fn(&str) + Send + Sync>;
 
+/// How an app saves what the page exports.
+pub trait Saver: Send + Sync {
+    /// Where to save a file suggested as `name`, starting in `folder`
+    /// (a save dialog); `None` when the user cancels.
+    fn choose(&self, folder: &Path, name: &str) -> Option<PathBuf>;
+    /// Show a file that was saved, in the file manager.
+    fn reveal(&self, path: &Path);
+}
+
+/// What the page's menu exports: a layer as an image, or the drawing as a
+/// .penpot file or as JSON for the Figma plugin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Export {
+    Image(Format),
+    Penpot,
+    Figma,
+}
+
+impl Export {
+    /// As the page names it: `png`, `jpeg`, `svg`, `penpot` or `figma`.
+    pub fn parse(s: &str) -> Option<Export> {
+        Some(match s {
+            "png" => Export::Image(Format::Png),
+            "jpeg" => Export::Image(Format::Jpeg),
+            "svg" => Export::Image(Format::Svg),
+            "penpot" => Export::Penpot,
+            "figma" => Export::Figma,
+            _ => return None,
+        })
+    }
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            Export::Image(f) => f.extension(),
+            Export::Penpot => "penpot",
+            Export::Figma => "figma.json",
+        }
+    }
+
+    fn mime(self) -> &'static str {
+        match self {
+            Export::Image(Format::Png) => "image/png",
+            Export::Image(Format::Jpeg) => "image/jpeg",
+            Export::Image(Format::Svg) => "image/svg+xml",
+            Export::Image(_) | Export::Penpot => "application/octet-stream",
+            Export::Figma => "application/json",
+        }
+    }
+}
+
+/// A file name for an export of `name` (a layer's, or the drawing's):
+/// without the characters file systems refuse, and never empty.
+pub fn export_name(name: &str, extension: &str) -> String {
+    let base: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            c if c.is_control() => '-',
+            c => c,
+        })
+        .collect();
+    let base = base.trim_matches(|c: char| c.is_whitespace() || c == '.');
+    format!(
+        "{}.{extension}",
+        if base.is_empty() { "layer" } else { base }
+    )
+}
+
 /// A drawing's preview, listening on 127.0.0.1 but not yet answering.
 pub struct Server {
     shared: Arc<Shared>,
@@ -78,6 +152,10 @@ struct Shared {
     warned: Mutex<HashSet<String>>,
     warn: Warn,
     stopped: AtomicBool,
+    /// Asks where exports go; without it, the page downloads them.
+    saver: Option<Box<dyn Saver>>,
+    /// The files saved, which the page may ask to show.
+    saved: Mutex<HashSet<PathBuf>>,
 }
 
 impl Server {
@@ -98,8 +176,19 @@ impl Server {
             warned: Mutex::new(HashSet::new()),
             warn,
             stopped: AtomicBool::new(false),
+            saver: None,
+            saved: Mutex::new(HashSet::new()),
         });
         Ok(Server { shared, listener })
+    }
+
+    /// Save exports where `saver` says, instead of having the page
+    /// download them.
+    pub fn with_saver(mut self, saver: Box<dyn Saver>) -> Server {
+        Arc::get_mut(&mut self.shared)
+            .expect("a server not yet answering is its own")
+            .saver = Some(saver);
+        self
     }
 
     /// The page's address.
@@ -201,8 +290,21 @@ impl Shared {
         if !self.allowed(req) {
             return Response::error(403, "the preview answers on 127.0.0.1 only");
         }
+        if req.method == "POST" {
+            // A header no other page can send without asking first (a CORS
+            // preflight, which gets no answer): only the preview's own page
+            // saves files.
+            if req.header("x-kaku") != Some("1") {
+                return Response::error(403, "only the preview page does that");
+            }
+            return match req.path.as_str() {
+                "/api/export" => Response::json(&self.export(req)),
+                "/api/reveal" => Response::json(&self.reveal(req.param("path"))),
+                _ => Response::error(404, "not found"),
+            };
+        }
         if req.method != "GET" {
-            return Response::error(405, "only GET");
+            return Response::error(405, "only GET and POST");
         }
         let theme = req.param("theme");
         match req.path.as_str() {
@@ -232,6 +334,8 @@ impl Shared {
             "file": name,
             "path": path.display().to_string(),
             "theme": self.opts.themes.first(),
+            "saves": self.saver.is_some(),
+            "kaku": self.input().is_kaku(),
         });
         // Inside <script>: a `</script>` in a name mustn't end it.
         let config = config.to_string().replace('<', "\\u003c");
@@ -352,6 +456,109 @@ impl Shared {
         serde_json::json!({ "targets": targets, "themes": themes, "active": active.flatten() })
     }
 
+    /// Export what the request asks for (`format`, the layer `node`, the
+    /// `theme`, and `name` for the file): saved where the [`Saver`] says,
+    /// or sent back to download.
+    fn export(&self, req: &Request) -> serde_json::Value {
+        let Some(what) = req.param("format").and_then(Export::parse) else {
+            return serde_json::json!({ "ok": false, "text": "unknown export format" });
+        };
+        let file = export_name(req.param("name").unwrap_or("drawing"), what.extension());
+        // Where to first, so the dialog comes at once.
+        let path = match &self.saver {
+            Some(saver) => {
+                let folder = self.path.parent().unwrap_or(Path::new("."));
+                match saver.choose(folder, &file) {
+                    Some(p) => Some(p),
+                    None => return serde_json::json!({ "ok": false, "cancelled": true }),
+                }
+            }
+            None => None,
+        };
+        let bytes = match self.export_bytes(what, req.param("node"), req.param("theme")) {
+            Ok(Ok(b)) => b,
+            Ok(Err(diags)) => return self.compile_error(diags),
+            Err(e) => return serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
+        };
+        let Some(path) = path else {
+            return serde_json::json!({
+                "ok": true,
+                "file": file,
+                "mime": what.mime(),
+                "data": base64::engine::general_purpose::STANDARD.encode(&bytes),
+            });
+        };
+        if let Err(e) = std::fs::write(&path, &bytes) {
+            return serde_json::json!({
+                "ok": false,
+                "text": format!("cannot write {}: {e}", path.display()),
+            });
+        }
+        let file = path
+            .file_name()
+            .map_or(file, |n| n.to_string_lossy().into_owned());
+        let shown = path.display().to_string();
+        self.saved.lock().unwrap().insert(path);
+        serde_json::json!({ "ok": true, "file": file, "path": shown })
+    }
+
+    /// The bytes of an export, or the drawing's errors.
+    fn export_bytes(
+        &self,
+        what: Export,
+        node: Option<&str>,
+        theme: Option<&str>,
+    ) -> Result<std::result::Result<Vec<u8>, Vec<Diag>>> {
+        let input = self.input();
+        let opts = self.opts(theme);
+        if what == Export::Penpot {
+            if !input.is_kaku() {
+                bail!("{} is a Penpot file already", input.label());
+            }
+            return Ok(match open::compile(&input, &opts, &mut |w| self.warn(w))? {
+                Ok(drawing) => Ok(penpot::to_zip(&drawing.built)?),
+                Err(diags) => Err(diags),
+            });
+        }
+        let opened = match open::open(&input, &opts)? {
+            Ok(o) => o,
+            Err(diags) => return Ok(Err(diags)),
+        };
+        let bytes = match what {
+            Export::Image(format) => {
+                let picture = picture::Options {
+                    format,
+                    node: node.map(String::from),
+                    ..picture::Options::default()
+                };
+                picture::draw(&input, opened, &picture, &opts, false, &mut |w| {
+                    self.warn(w)
+                })?
+                .bytes
+            }
+            _ => {
+                let converted = figma::convert_opened(opened, &input, &opts)?;
+                for w in &converted.warnings {
+                    self.warn(w);
+                }
+                serde_json::to_vec(&converted.json)?
+            }
+        };
+        Ok(Ok(bytes))
+    }
+
+    /// Show a file this server saved, in the file manager.
+    fn reveal(&self, path: Option<&str>) -> serde_json::Value {
+        let path = path.map(PathBuf::from);
+        match (&self.saver, path) {
+            (Some(saver), Some(path)) if self.saved.lock().unwrap().contains(&path) => {
+                saver.reveal(&path);
+                serde_json::json!({ "ok": true })
+            }
+            _ => serde_json::json!({ "ok": false, "text": "not a file this preview saved" }),
+        }
+    }
+
     /// Lint's findings and their counts.
     fn lint(&self, theme: Option<&str>) -> serde_json::Value {
         let linted = lint::lint_file(&self.input(), &self.opts(theme), false, &mut |w| {
@@ -469,6 +676,125 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         assert!(TcpStream::connect(host.as_str()).is_err());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// POST `path` to the server at `url` as the preview page does, with
+    /// its header unless `page` is false.
+    fn post(url: &str, path: &str, page: bool) -> String {
+        use std::io::Read;
+        let addr = url.trim_start_matches("http://").trim_end_matches('/');
+        let mut stream = TcpStream::connect(addr).unwrap();
+        let header = if page { "X-Kaku: 1\r\n" } else { "" };
+        write!(
+            stream,
+            "POST {path} HTTP/1.1\r\nHost: {addr}\r\n{header}Content-Length: 0\r\n\r\n"
+        )
+        .unwrap();
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        out
+    }
+
+    /// The JSON body of a response.
+    fn body(response: &str) -> serde_json::Value {
+        serde_json::from_str(response.split("\r\n\r\n").nth(1).unwrap()).unwrap()
+    }
+
+    /// Saves where it was told, and remembers what it was asked to show.
+    struct To(PathBuf, Arc<Mutex<Vec<PathBuf>>>);
+
+    impl Saver for To {
+        fn choose(&self, _folder: &Path, name: &str) -> Option<PathBuf> {
+            (name != "cancel.svg").then(|| self.0.join(name))
+        }
+        fn reveal(&self, path: &Path) {
+            self.1.lock().unwrap().push(path.to_path_buf());
+        }
+    }
+
+    #[test]
+    fn exports_layers_and_the_drawing_for_the_page_alone() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-export-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(
+            &path,
+            "board Card 200x100 #FFFFFF\n  rect Dot 10,10 20x30 #FF0000\n",
+        )
+        .unwrap();
+
+        // Without a saver, the page downloads what it gets.
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let handle = server.spawn();
+        let svg = body(&post(
+            &url,
+            "/api/export?format=svg&node=Dot&name=Card%2FDot",
+            true,
+        ));
+        assert_eq!(svg["ok"], true, "{svg}");
+        assert_eq!(svg["file"], "Card-Dot.svg");
+        assert_eq!(svg["mime"], "image/svg+xml");
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(svg["data"].as_str().unwrap())
+            .unwrap();
+        assert!(String::from_utf8(data).unwrap().contains("<svg"));
+        let figma = body(&post(&url, "/api/export?format=figma&name=card", true));
+        assert_eq!(figma["file"], "card.figma.json", "{figma}");
+        assert_eq!(
+            body(&post(&url, "/api/export?format=pdf", true))["ok"],
+            false
+        );
+        // Another page can't make it save or show anything.
+        assert!(post(&url, "/api/export?format=svg", false).starts_with("HTTP/1.1 403"));
+        drop(handle);
+
+        // With one, it saves where the saver says, and shows only that.
+        let shown = Arc::new(Mutex::new(Vec::new()));
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {}))
+            .unwrap()
+            .with_saver(Box::new(To(dir.clone(), Arc::clone(&shown))));
+        let url = server.url();
+        let handle = server.spawn();
+        let saved = body(&post(&url, "/api/export?format=penpot&name=card", true));
+        assert_eq!(saved["ok"], true, "{saved}");
+        let file = dir.join("card.penpot");
+        assert_eq!(saved["path"], file.display().to_string());
+        assert_eq!(&std::fs::read(&file).unwrap()[..2], b"PK");
+        let png = body(&post(
+            &url,
+            "/api/export?format=png&node=Dot&name=Dot",
+            true,
+        ));
+        assert_eq!(png["file"], "Dot.png", "{png}");
+        let bytes = std::fs::read(dir.join("Dot.png")).unwrap();
+        // 20x30 at 1x.
+        assert_eq!(&bytes[16..24], &[0, 0, 0, 20, 0, 0, 0, 30]);
+        let cancelled = body(&post(&url, "/api/export?format=svg&name=cancel", true));
+        assert_eq!(cancelled["cancelled"], true);
+
+        let reveal = |p: &Path| {
+            let q = p
+                .display()
+                .to_string()
+                .replace('%', "%25")
+                .replace(' ', "%20");
+            body(&post(&url, &format!("/api/reveal?path={q}"), true))["ok"].clone()
+        };
+        assert_eq!(reveal(&file), true);
+        assert_eq!(reveal(&path), false);
+        assert_eq!(*shown.lock().unwrap(), vec![file]);
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn export_names_are_file_names() {
+        assert_eq!(export_name("Headline", "png"), "Headline.png");
+        assert_eq!(export_name("a/b: c?", "svg"), "a-b- c-.svg");
+        assert_eq!(export_name(" .. ", "jpg"), "layer.jpg");
+        assert_eq!(Export::parse("figma").unwrap().extension(), "figma.json");
+        assert_eq!(Export::parse("pdf"), None);
     }
 
     #[test]
