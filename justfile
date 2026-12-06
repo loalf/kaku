@@ -72,6 +72,14 @@ readme-images: build
     cd docs/examples && ../../target/debug/kaku themes.kaku -s 2 -e themes-light.png
     cd docs/examples && ../../target/debug/kaku themes.kaku --theme Dark -s 2 -e themes-dark.png
 
+# Build the website into site/dist (docs pages, the gallery rendered with kaku, search). See site/README.md.
+site *ARGS:
+    python3 site/build.py {{ARGS}}
+
+# Build the website and serve it at http://127.0.0.1:8000/.
+site-serve PORT="8000": site
+    python3 -m http.server {{PORT}} --bind 127.0.0.1 --directory site/dist
+
 # Copy the files kept in two places (format docs into the skill, LICENSE into vscode/).
 sync-docs:
     scripts/sync-docs.sh

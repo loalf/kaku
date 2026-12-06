@@ -1,0 +1,157 @@
+<!-- The home page's content, between the nav and the footer: site/design/home.kaku.
+     site/build.py fills in the placeholders in double braces (news, pot_code, pot_img, gallery, repo, copy). -->
+<main id="main">
+
+<section class="hero">
+<div class="wrap hero-in">
+<div class="hero-copy">
+{{news}}
+<h1 class="hero-title"><span class="display">Draw with text</span><svg class="caret" viewBox="0 0 56 22" aria-hidden="true"><path d="M6.5,8.5 C22.5,6.5 38.5,6.5 48.5,7.5 C51.5,7.5 53.5,5 54.5,1.5 C56,10.5 52.5,18.5 46.5,19 C33.5,18.5 20.5,18.5 7.5,20.5 C0.5,21.5 0,9 6.5,8.5 Z"/></svg></h1>
+<p class="hero-lead">A text format for drawings, and the command-line tool that renders them. One line per shape, written by you or a language model, checked by lint, and rendered offline or opened in Penpot and Figma.</p>
+<div class="actions">
+<div class="install"><span class="tm">$</span><code>brew install loalf/tap/kaku</code><button class="copy-icon" type="button" data-copy="brew install loalf/tap/kaku" aria-label="Copy the install command">{{copy}}</button></div>
+<div class="buttons"><a class="btn" href="docs/introduction/">Read the guide</a><a class="btn btn-secondary" href="examples/">See examples</a></div>
+</div>
+</div>
+
+<div class="window pot">
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">cooking-pot.kaku</span></div>
+<div class="pot-body">
+<pre class="numbered"><code>{{pot_code}}</code></pre>
+<div class="pot-preview"><img src="{{pot_img}}" width="300" height="300" alt="What kaku draws from it: a flat orange cooking pot with a lid and three wisps of steam"><p>no issues · wrote cooking-pot.png (400x400)</p></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="section">
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">How it works</p><h2 class="h2">Write it, lint it, measure it</h2></div>
+<p class="section-lead">A drawing is a text file, so it goes through the loop code does: edit, check, look again. kaku tells you what is wrong in words before you look at a single pixel.</p>
+</div>
+<div class="steps">
+<div class="step">
+<p class="eyebrow">01 · Write</p>
+<h3 class="t-h3">Write it</h3>
+<p>One line per shape, indentation for nesting, palette names for colours. Components, layouts, variants and tokens when the work is real.</p>
+<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">card.kaku</span></div>
+<pre><code>component Card w=360 h=hug layout=column
+  text Title w=fill "Weeknight ramen"
+  use Button Label="Cook it"</code></pre></div>
+</div>
+<div class="step">
+<p class="eyebrow">02 · Lint</p>
+<h3 class="t-h3">Lint it</h3>
+<p>Low contrast in either theme, clipped or overlapping text, uneven gaps, shapes a pixel off: each finding names the layer and its line.</p>
+<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">zsh</span></div>
+<pre><code>$ kaku lint card.kaku
+<span class="tk">card.kaku:10: warning: Card/Title: its letters run into 'Meta'</span>
+<span class="tm">0 errors, 1 warning, 0 hints</span></code></pre></div>
+</div>
+<div class="step">
+<p class="eyebrow">03 · Measure</p>
+<h3 class="t-h3">Measure it</h3>
+<p>describe prints every layer's box, how its text wrapped with the real fonts, its padding and its gaps: exact answers to “how did it come out”.</p>
+<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">zsh</span></div>
+<pre><code>$ kaku describe card.kaku -n Card/Title
+Title text 24,24 312x58 "Weeknight ramen" 2 lines, Newsreader 24/500, contrast 16.7:1
+<span class="tm">in Card l24 t24 r24 b31 · 16 below Photo</span></code></pre></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="section section-subtle">
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">The format</p><h2 class="h2">Small enough to write by hand, complete enough for real design</h2></div>
+<p class="section-lead">Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant.</p>
+</div>
+<div class="features">
+<a class="card feature" href="docs/components/"><h3 class="t-h3">Components and variants</h3><p>Anything that appears twice is a component; its versions are variant lines. Copies override texts and colours by name.</p><code>variant View=List layout=column</code></a>
+<a class="card feature" href="docs/layouts/"><h3 class="t-h3">Flex and grid layouts</h3><p>Boards place their shapes like CSS flexbox and grid, so gaps are equal by construction and longer text pushes the rest down.</p><code>layout=grid cols=4 gap=24</code></a>
+<a class="card feature" href="docs/design-tokens/"><h3 class="t-h3">Tokens and themes</h3><p>Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme.</p><code>kaku home.kaku --theme Dark</code></a>
+<a class="card feature" href="docs/lint/"><h3 class="t-h3">A linter for pictures</h3><p>Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme.</p><code>low contrast 3.9:1 against 'Card'</code></a>
+<a class="card feature" href="docs/describe/"><h3 class="t-h3">Text a model can read</h3><p>describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image.</p><code>kaku describe d.kaku -n Card</code></a>
+<a class="card feature" href="docs/penpot-and-figma/"><h3 class="t-h3">Into Penpot and Figma</h3><p>build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma.</p><code>kaku build d.kaku -o d.penpot</code></a>
+</div>
+</div>
+</section>
+
+<section class="section">
+<div class="wrap models">
+<div class="models-copy">
+<p class="eyebrow">For language models</p>
+<h2 class="h2">Drawings a model can write, check and fix</h2>
+<p>The kaku plugin for Claude Code teaches Claude to design with kaku, and shows its drawings as pictures in the chat: diagrams instead of ASCII art, options to choose between, a pane that redraws as the file changes.</p>
+<ul class="points">
+<li>kaku_draw: diagrams, sketches and wireframes as pictures</li>
+<li>Proposals drawn above the choices, so you pick by looking</li>
+<li>Brand sheets, token systems, screens and icons, checked in every theme</li>
+</ul>
+<a class="btn btn-secondary" href="docs/claude-code/">Install the plugin</a>
+</div>
+<div class="window chat">
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">claude</span></div>
+<div class="chat-log">
+<p class="ask">&gt; Sketch the sign-up flow as a diagram</p>
+<p class="tool">⏺ kaku_draw (sign-up flow)</p>
+<div class="picture" role="img" aria-label="A diagram: Sign up, then Verify, then Done">
+<span class="flow-box">Sign up</span><svg class="flow-arrow" width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><path d="M1 6H25M20 2l5 4-5 4" fill="none" stroke="#5E584E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flow-box">Verify</span><svg class="flow-arrow" width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><path d="M1 6H25M20 2l5 4-5 4" fill="none" stroke="#5E584E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flow-box flow-end">Done</span>
+</div>
+<p class="answer">Three steps, left to right. Verify waits for the email link; Done is the only screen with a primary button.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="section section-subtle">
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">Tools</p><h2 class="h2">A preview wherever you write</h2></div>
+<p class="section-lead">Each one redraws the drawing when its file is saved, shows lint's findings, and points from a layer to its line.</p>
+</div>
+<div class="features features-4">
+<a class="card feature" href="docs/editors/#vs-code"><h3 class="t-h3">VS Code</h3><p>A live preview that follows unsaved edits; a click on a layer selects its line.</p><code>ext install loalf.kaku-lang</code></a>
+<a class="card feature" href="docs/editors/#any-editor-kaku-serve"><h3 class="t-h3">kaku serve</h3><p>The same preview in a browser, for any editor, or for Claude Code in a terminal.</p><code>kaku serve d.kaku</code></a>
+<a class="card feature" href="docs/editors/#kaku-viewer-macos"><h3 class="t-h3">kaku-viewer</h3><p>A Mac app with a window for each drawing or .penpot file. No kaku command needed.</p><code>brew install --cask kaku-viewer</code></a>
+<a class="card feature" href="docs/claude-code/"><h3 class="t-h3">Claude Code</h3><p>The kaku skill and plugin: Claude designs with kaku and shows you the pictures.</p><code>/plugin install kaku@kaku</code></a>
+</div>
+</div>
+</section>
+
+<section class="section">
+<div class="wrap">
+<div class="gallery-top">
+<div><p class="eyebrow">Examples</p><h2 class="h2">Drawn with kaku</h2></div>
+<a class="more" href="examples/">All examples →</a>
+</div>
+<div class="examples-grid">
+{{gallery}}
+</div>
+</div>
+</section>
+
+<section class="get">
+<div class="wrap">
+<div class="get-panel">
+<div class="pitch">
+<h2 class="oncode">Install it in seconds</h2>
+<p>One binary for macOS, Linux and Windows. No Penpot, browser or account: fonts are its only download.</p>
+</div>
+<div class="ways" data-tabs>
+<div class="tabs" role="tablist" aria-label="Ways to install">
+<button type="button" role="tab" aria-selected="true" aria-controls="way-brew" id="tab-brew">Homebrew</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="way-release" id="tab-release" tabindex="-1">Release</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="way-cargo" id="tab-cargo" tabindex="-1">Cargo</button>
+</div>
+<div class="line" role="tabpanel" id="way-brew" aria-labelledby="tab-brew"><div><code>$ brew install loalf/tap/kaku</code><span class="tm"># macOS and Linux, no Rust needed</span></div><button class="copy-icon" type="button" data-copy="brew install loalf/tap/kaku" aria-label="Copy the command">{{copy}}</button></div>
+<div class="line" role="tabpanel" id="way-release" aria-labelledby="tab-release" hidden><div><code>$ curl -L {{repo}}/releases/latest/download/kaku-aarch64-apple-darwin.tar.gz | tar xz</code><span class="tm"># or Linux, Intel Macs and Windows: <a href="{{repo}}/releases/latest">the latest release</a></span></div><button class="copy-icon" type="button" data-copy="curl -L {{repo}}/releases/latest/download/kaku-aarch64-apple-darwin.tar.gz | tar xz" aria-label="Copy the command">{{copy}}</button></div>
+<div class="line" role="tabpanel" id="way-cargo" aria-labelledby="tab-cargo" hidden><div><code>$ cargo install --git {{repo}}</code><span class="tm"># with Rust 1.89 or later</span></div><button class="copy-icon" type="button" data-copy="cargo install --git {{repo}}" aria-label="Copy the command">{{copy}}</button></div>
+</div>
+</div>
+</div>
+</section>
+
+</main>

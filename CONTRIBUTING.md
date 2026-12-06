@@ -27,9 +27,10 @@ how they fit together, how to check a change and how to release.
 | `viewer/` | kaku-viewer, the Mac app (Tauri, over the library and `src/serve/`); its own crate, with its own lockfile |
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
+| `site/` | The website (GitHub Pages): its designs in `.kaku` (`design/`) and `build.py`, which makes it from the docs (see `site/README.md`) |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
 | `kaku.rb` | The Homebrew formula, which each release fills in and writes to `loalf/homebrew-tap` |
-| `.github/workflows/` | `ci.yml` (every push and pull request) and `release.yml` (version tags) |
+| `.github/workflows/` | `ci.yml` (every push and pull request), `release.yml` (version tags) and `pages.yml` (the website) |
 
 ## Setting up
 
