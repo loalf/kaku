@@ -48,6 +48,9 @@ fn counts(map: &std::collections::BTreeMap<String, usize>) -> String {
 /// The stats as lines for people.
 fn text(s: &Stats) -> String {
     let mut out = Vec::new();
+    if !s.imports.is_empty() {
+        out.push(format!("imports     {}", s.imports.join(", ")));
+    }
     out.push(format!(
         "shapes      {} lines ({}); {} when built",
         s.shapes.total,

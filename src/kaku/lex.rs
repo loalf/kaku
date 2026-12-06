@@ -207,11 +207,18 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
     Ok(toks)
 }
 
+#[cfg(test)]
 pub fn lex(src: &str) -> Result<Vec<Line>, Vec<Diag>> {
+    lex_from(src, 0)
+}
+
+/// The lines of `src`, numbered from `before + 1`: an imported file's lines
+/// come after those of the files read before it (see `import.rs`).
+pub fn lex_from(src: &str, before: usize) -> Result<Vec<Line>, Vec<Diag>> {
     let mut out = Vec::new();
     let mut errors = Vec::new();
     for (n, raw) in src.lines().enumerate() {
-        let line = n + 1;
+        let line = before + n + 1;
         let body = raw.trim_start();
         if body.is_empty()
             || body.starts_with("//")

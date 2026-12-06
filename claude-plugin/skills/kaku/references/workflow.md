@@ -68,6 +68,13 @@ variant in use on a board. Size a component exactly to what it shows, so
 centring a copy centres the content. Later changes then take one line, and
 the Penpot file stays linked like a real design system.
 
+**More than one drawing**: when a product needs several (screens, flows,
+a marketing page), keep its design system in one file (tokens, themes,
+styles, components, with their foundations sheet) and start every other
+drawing with `import "design-system.kaku"`. Each drawing then holds only
+its own layout, and a fix to a token or a component reaches them all.
+Never copy tokens or components from one drawing into another.
+
 **Examples**: complete drawings in `examples/` that pass
 `kaku check --strict` in every theme. When you start a new drawing of one
 of these kinds, read the closest one, and only that one; for a small job or
@@ -86,6 +93,8 @@ an existing file, skip them.
 - `product-list.kaku` (4 KB): a page in flex and grid layouts, a product
   list component with Grid and List variants
 - `brand-sheet.kaku` (4 KB): logo components, palette, type, applications
+- `sign-in.kaku` (2 KB): a screen that imports `design-system.kaku` and
+  is only layout: its tokens, themes, styles and components come from there
 
 ## 4. Write, check, measure, look, fix
 
@@ -153,7 +162,14 @@ grep -n 'color.accent' F.kaku             # where a token, component or name is
 
 Then Read with `offset` and `limit` at those lines. The file teaches its
 own syntax: read its header comments (grid, scales, decisions) and reuse
-its tokens, styles and components rather than inventing new ones. When it
+its tokens, styles and components rather than inventing new ones. Its
+`import` lines name the files they come from (`kaku stats` lists them
+under `imports`): change a shared token or component there, not by
+redefining it, which is an error. A finding that names an imported file
+(`design-system.kaku:42: warning: ...`) is fixed in that file, and the fix
+reaches every drawing that imports it: check them all after it.
+For a new drawing in a project that already has a design-system `.kaku`
+file, import it rather than starting over. When it
 has many old findings, judge yours alone: `kaku lint F.kaku | grep -F
 ': Board/'`, or the counts before and after.
 

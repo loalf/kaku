@@ -536,7 +536,9 @@
         const go = $('error-go');
         go.hidden = !place;
         go.textContent = place ? `Go to line ${place.line}` : 'Go to line';
-        go.onclick = place ? () => vscode.postMessage({ type: 'reveal', line: place.line, focus: true }) : null;
+        go.onclick = place
+          ? () => vscode.postMessage({ type: 'reveal', line: place.line, source: place.source, focus: true })
+          : null;
         $('error').hidden = false;
         empty.textContent = 'Nothing rendered yet.';
         body.classList.remove('busy');

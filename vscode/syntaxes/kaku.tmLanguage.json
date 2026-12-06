@@ -58,7 +58,7 @@
       "patterns": [{ "include": "#values" }]
     },
     "document-statement": {
-      "begin": "^(file|page|style|theme)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",
+      "begin": "^(file|page|style|theme|import)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",
       "beginCaptures": {
         "1": { "name": "keyword.control.kaku" },
         "2": { "patterns": [{ "include": "#string" }, { "match": ".+", "name": "entity.name.section.kaku" }] }

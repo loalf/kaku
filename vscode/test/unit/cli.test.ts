@@ -112,6 +112,17 @@ test('parseThemes reads bare and quoted names once each', () => {
   assert.deepEqual(parseThemes(text), ['Light', 'Mode/Dark mode']);
 });
 
+test('the themes of a --list, imported ones included, read like a drawing', () => {
+  const list =
+    'page  p1  Page 1\n  board  b1  Home  (400x300)\ntheme  Mode/Light\ntheme  "Mode/Dark blue"  active\n';
+  assert.deepEqual(parseList(list), [
+    { kind: 'page', id: 'p1', name: 'Page 1' },
+    { kind: 'board', id: 'b1', name: 'Home', page: 'Page 1' },
+  ]);
+  assert.deepEqual(parseThemes(list), ['Mode/Light', 'Mode/Dark blue']);
+  assert.equal(activeTheme(list), 'Mode/Dark blue');
+});
+
 test('errorText explains a kaku without stdin support', () => {
   const stderr = "error: unexpected argument '--stdin-filename' found\n\nUsage: kaku lint [OPTIONS] <INPUT>\n";
   assert.match(errorText(stderr), /too old/);
@@ -131,7 +142,13 @@ test('activeTheme is the one marked active, or the first', () => {
 
 test('errorPlace finds the first error and counts them', () => {
   const text = '/x/y/pot.kaku:2: error: unknown keyword \'rectt\'\n/x/y/pot.kaku:9: error: bad size\nerror: 2 errors in /x/y/pot.kaku';
-  assert.deepEqual(errorPlace(text), { file: 'pot.kaku', line: 2, message: "unknown keyword 'rectt'", count: 2 });
+  assert.deepEqual(errorPlace(text), {
+    file: 'pot.kaku',
+    path: '/x/y/pot.kaku',
+    line: 2,
+    message: "unknown keyword 'rectt'",
+    count: 2,
+  });
   assert.equal(errorPlace('kaku was not found'), undefined);
   assert.equal(errorPlace('C:\\d\\a.kaku:4:7: error: oops')?.file, 'a.kaku');
 });

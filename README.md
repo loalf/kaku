@@ -215,7 +215,7 @@ Everything here works the same on `.penpot` files (see
 | `--layers <PATH>` | Also write a JSON map of the image: the view (`x`, `y`, `width`, `height` in canvas coordinates, and `scale`) and every visible layer in paint order, topmost last, with its `id`, `path`, `kind`, `.kaku` `line` and box. Canvas point (cx, cy) is at image pixel ((cx − x) × scale, (cy − y) × scale). `-` writes it to standard output |
 | `--preview[=PX]` | Fit PNG, JPEG or WebP output within `PX` pixels on its longest side (default 800; it only ever shrinks) and write PNGs with fast compression. For a quick look; PDF and SVG are unaffected |
 | `--outline-text` | SVG output: draw text as outlines, so the SVG looks the same where its fonts are not installed. The text can then no longer be selected, and the file is larger |
-| `-l, --list` | List pages and top-level boards with their ids, then exit |
+| `-l, --list` | List pages and top-level boards with their ids, then the themes (imported ones included; the default marked `active`), then exit |
 | `--theme <NAME>` | `.kaku` with design tokens: use this theme instead of the active one (repeatable) |
 | `--fonts-dir <DIR>` | Extra font directory, searched first, besides the drawing's `fonts` folder (repeatable) |
 | `--no-font-download` | Use only the font folders, the font cache and system fonts |
@@ -256,8 +256,9 @@ kaku lint - --stdin-filename art/drawing.kaku --format json < draft.kaku
 
 `--format json` prints one object: `file`, `compiled` (false when compile
 errors stopped the lint), the `findings` (each with `line`, `level`, `layer`
-and `message`; `line` and `layer` may be null) and the `errors`, `warnings`
-and `hints` counts.
+and `message`; `line` and `layer` may be null; a finding in an imported file
+also has `imported`, its `file` and `line` there, and its `line` is the
+drawing's `import` line) and the `errors`, `warnings` and `hints` counts.
 
 A `.kaku` file has one line per shape, indentation for nesting and palette
 names for colours, as in the [examples](#examples) above. Everything else a
@@ -280,6 +281,12 @@ Beyond shapes, `.kaku` has:
 - **Design tokens**: `tokens` sets, `theme`s, `{color.red}` references and
   maths such as `"{font.size.base} * 1.5"`. Shapes get the resolved values,
   and `--theme Dark` renders, lints or builds another theme.
+- **Imports**: `import "design-system.kaku"` brings another file's tokens,
+  themes, palette, styles and components into a drawing, so every screen
+  of a product shares one design system. A change to it shows in every
+  drawing that imports it, and findings in it point at it
+  (`design-system.kaku:42: warning: ...`). `kaku serve` and the VS Code
+  preview redraw when an imported file is saved.
 
 The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
 precisely in [docs/spec.md](docs/spec.md).

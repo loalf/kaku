@@ -94,6 +94,24 @@ font. Put the token name on the sheet exactly as it is in code.
   so the canvas follows the theme) with explicit positions, so it's tidy
   when opened in Penpot; `workflow.md`, step 3, has the rest.
 
+## One system, many files
+
+A design system is worth having only if every drawing uses it. Keep it in
+one file, `design-system.kaku` (tokens, themes, styles, components and
+their foundations sheet), and start every screen, flow or page of the
+product with `import "design-system.kaku"` (see
+`examples/sign-in.kaku`). The screen then holds only layout, picks the
+same themes (`--theme Mode/Dark`), and changes with the system.
+
+- Split a large system by layer if it helps: `tokens.kaku` imported by
+  `components.kaku`, imported by the screens. Each file is read once.
+- Don't redefine an imported name to tweak it (it is an error): change it
+  in the system, or add a variant to the component.
+- After changing the system, lint every file that imports it, in every
+  theme: `for f in screens/*.kaku; do kaku lint "$f" --strict; kaku lint
+  "$f" --theme Mode/Dark --strict; done`, then look at the ones it
+  changed.
+
 ## Handing tokens to code
 
 kaku doesn't export tokens to code; translate the token blocks one to one,

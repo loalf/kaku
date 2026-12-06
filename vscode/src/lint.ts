@@ -21,6 +21,12 @@ export class Linter implements vscode.Disposable {
       vscode.workspace.onDidOpenTextDocument((d) => this.schedule(d, 0)),
       vscode.workspace.onDidChangeTextDocument((e) => this.schedule(e.document, LINT_DELAY_MS)),
       vscode.workspace.onDidCloseTextDocument((d) => this.forget(d)),
+      // A saved drawing may be imported by the others: their findings can change.
+      vscode.workspace.onDidSaveTextDocument((d) => {
+        if (d.languageId === 'kaku') {
+          this.lintAll();
+        }
+      }),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('kaku')) {
           this.warnedMissing = false;
@@ -148,7 +154,9 @@ export function toDiagnostic(doc: vscode.TextDocument, f: Finding): vscode.Diagn
     line,
     text.range.end.character,
   );
-  const message = f.layer ? `${f.layer}: ${f.message}` : f.message;
+  const own = f.layer ? `${f.layer}: ${f.message}` : f.message;
+  // A finding in an imported file shows on the import line, saying where.
+  const message = f.imported ? `${f.imported.file}:${f.imported.line}: ${own}` : own;
   const d = new vscode.Diagnostic(range, message, SEVERITY[f.level] ?? vscode.DiagnosticSeverity.Warning);
   d.source = 'kaku';
   return d;

@@ -533,15 +533,16 @@ struct Linter<'a> {
 
 impl<'a> Linter<'a> {
     fn report(&mut self, s: &Shape, path: &str, level: Level, msg: String) {
-        let (line, path) = match self.origins.get(&s.id) {
-            Some(o) => (Some(o.line), o.path.clone()),
-            None => (None, path.to_string()),
+        let (line, path, imported) = match self.origins.get(&s.id) {
+            Some(o) => (Some(o.line), o.path.clone(), o.imported.clone()),
+            None => (None, path.to_string(), None),
         };
         self.diags.push(Diag {
             line,
             level,
             path,
             msg,
+            imported,
         });
     }
 
@@ -968,7 +969,7 @@ impl<'a> Linter<'a> {
             let line = self
                 .origins
                 .get(&os.id)
-                .map(|o| format!(" (line {})", o.line))
+                .map(|o| format!(" ({})", o.place()))
                 .unwrap_or_default();
             let msg = if j > i {
                 format!("'{}'{line} is drawn across the text", os.name)
@@ -1061,7 +1062,7 @@ impl<'a> Linter<'a> {
                 let line = self
                     .origins
                     .get(&o.s.id)
-                    .map(|o| format!(" (line {})", o.line))
+                    .map(|o| format!(" ({})", o.place()))
                     .unwrap_or_default();
                 found.push((
                     by,
@@ -1108,7 +1109,7 @@ impl<'a> Linter<'a> {
                 let line = self
                     .origins
                     .get(&o.s.id)
-                    .map(|o| format!(" (line {})", o.line))
+                    .map(|o| format!(" ({})", o.place()))
                     .unwrap_or_default();
                 found.push((
                     l,
@@ -1539,9 +1540,10 @@ pub fn lint(
     crate::diag::sort(&mut out);
     // Copies made by `repeat`/`mirror` share a source line: report once.
     let mut seen = HashSet::new();
-    out.retain(|d| match d.line {
-        Some(l) => seen.insert((l.to_string(), d.level, d.msg.clone())),
-        None => seen.insert((d.path.clone(), d.level, d.msg.clone())),
+    out.retain(|d| match (&d.imported, d.line) {
+        (Some((file, l)), _) => seen.insert((format!("{file}:{l}"), d.level, d.msg.clone())),
+        (None, Some(l)) => seen.insert((l.to_string(), d.level, d.msg.clone())),
+        (None, None) => seen.insert((d.path.clone(), d.level, d.msg.clone())),
     });
     out
 }

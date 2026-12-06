@@ -352,6 +352,37 @@ A style can hold any shape or text option: a colour (also a `{token}`),
 `typo=`, flags such as `strike` or `upper`, strokes, shadows. A shape's own
 options win over its styles, and later styles over earlier ones.
 
+## Imports
+
+Keep a design system (tokens, themes, palette, styles, components) in one
+file, and import it into every drawing that uses it:
+
+```
+# design-system.kaku: tokens, themes, styles, and components such as Button
+# sign-in.kaku:
+import "design-system.kaku"   # relative to this file; one file per line
+
+board "Sign in" 1200x800 {color.bg.canvas} layout=column align-items=center
+  text Title "Welcome back" style=title
+  use Button Label="Sign in"
+```
+
+- The drawing gets everything the file defines: palette, styles,
+  components, token sets and themes (so `--theme` lists the imported
+  ones). Its boards are not taken; it need not have any.
+- Names are shared: defining in the drawing a colour, style, component,
+  token set or theme that an imported file already defines is an error
+  (rename one). Imported token sets come before the drawing's own.
+- An imported file can import others, with paths relative to itself; each
+  file is read once, and a loop is an error. Its image paths are relative
+  to itself too.
+- The imported components the drawing uses are drawn on a page of their
+  own, named after the imported file, after the drawing's pages: Penpot
+  and Figma need their mains in the file. Renders show the first page, so
+  they don't change.
+- Findings in an imported file name it: `design-system.kaku:164: warning:
+  ...`. Fix them there, and every drawing that imports it gets the fix.
+
 ## What lint checks
 
 `kaku lint` prints one line per finding,

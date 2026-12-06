@@ -4,7 +4,11 @@ For websites, landing pages, dashboards, and iOS, iPadOS and Android app
 screens. For a new drawing, read the closest example: `landing-page.kaku`,
 `responsive-landing.kaku` or `ios-app-screen.kaku`. Build the tokens and
 components first; for light and dark themes, read the "Themes" section of
-`tokens.md`, and all of it for a token system of its own.
+`tokens.md`, and all of it for a token system of its own. When the project
+has a design system `.kaku` file already, import it (`import
+"design-system.kaku"`, `examples/sign-in.kaku`) and draw only the screen;
+for several screens, put their shared tokens and components in such a
+file first (`tokens.md`, "One system, many files").
 
 ## Frames
 

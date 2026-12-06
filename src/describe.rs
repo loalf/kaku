@@ -533,7 +533,7 @@ impl<'a> Describer<'a> {
         }
         parts.extend(self.relations(k));
         if let Some(o) = self.origins.get(&s.id) {
-            parts.push(format!("(line {})", o.line));
+            parts.push(format!("({})", o.place()));
         }
         parts.join("  ")
     }

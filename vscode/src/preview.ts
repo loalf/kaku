@@ -42,7 +42,7 @@ type FromView =
   | { type: 'theme'; name: string }
   | { type: 'openSource' }
   | { type: 'showProblems' }
-  | { type: 'reveal'; line: number; focus: boolean }
+  | { type: 'reveal'; line: number; focus: boolean; source?: string }
   | { type: 'copy'; text: string; done: string }
   | { type: 'export'; format: ExportFormat; node?: string; name: string }
   | { type: 'revealFile'; path: string };
@@ -141,7 +141,11 @@ class Preview implements vscode.Disposable {
         await this.render();
         break;
       case 'reveal':
-        await this.reveal(m.line, m.focus);
+        if (m.source) {
+          await this.revealIn(vscode.Uri.file(m.source), m.line);
+        } else {
+          await this.reveal(m.line, m.focus);
+        }
         break;
       case 'showProblems':
         await vscode.commands.executeCommand('workbench.actions.view.problems');
@@ -240,6 +244,14 @@ class Preview implements vscode.Disposable {
     editor.revealRange(text.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
 
+  /** Show `line` of another file, such as one the drawing imports. */
+  private async revealIn(uri: vscode.Uri, line: number): Promise<void> {
+    const doc = await vscode.workspace.openTextDocument(uri);
+    const text = doc.lineAt(Math.min(Math.max(line - 1, 0), doc.lineCount - 1));
+    const at = new vscode.Position(text.lineNumber, text.firstNonWhitespaceCharacterIndex);
+    await vscode.window.showTextDocument(doc, { viewColumn: this.codeColumn(), selection: new vscode.Range(at, at) });
+  }
+
   /**
    * Where the drawing's code goes: the editor it is already in, else beside
    * the preview, so the two are seen together.
@@ -308,10 +320,8 @@ class Preview implements vscode.Disposable {
     this.listing?.abort();
     const abort = (this.listing = new AbortController());
     const doc = await this.document();
-    const themes = parseThemes(doc.getText());
-    if (this.theme && !themes.includes(this.theme)) {
-      this.theme = undefined;
-    }
+    let themes = parseThemes(doc.getText());
+    let active = activeTheme(doc.getText());
     try {
       const result = await runKaku(
         listArgs({ fileName: stdinFileName(doc), themes: this.themes(), fontDownload: false }),
@@ -320,14 +330,22 @@ class Preview implements vscode.Disposable {
         abort.signal,
       );
       // A drawing that doesn't compile keeps its last lists.
-      const targets: Target[] | undefined =
-        result.code === 0 ? parseList(result.stdout.toString('utf8')) : undefined;
+      const listed = result.code === 0 ? result.stdout.toString('utf8') : undefined;
+      const targets: Target[] | undefined = listed === undefined ? undefined : parseList(listed);
       this.listed = targets !== undefined;
+      // The list has the themes of the files the drawing imports too.
+      if (listed !== undefined && parseThemes(listed).length > 0) {
+        themes = parseThemes(listed);
+        active = activeTheme(listed);
+      }
+      if (this.theme && !themes.includes(this.theme)) {
+        this.theme = undefined;
+      }
       if (targets && this.target && !targets.some((t) => t.id === this.target)) {
         this.target = undefined;
         void this.render();
       }
-      this.post({ type: 'lists', targets, themes, active: activeTheme(doc.getText()), state: this.state() });
+      this.post({ type: 'lists', targets, themes, active, state: this.state() });
     } catch (e) {
       if (!(e instanceof Cancelled) && !(e instanceof KakuNotFound)) {
         this.manager.log.appendLine(`kaku --list: ${e}`);
@@ -383,7 +401,16 @@ class Preview implements vscode.Disposable {
         }
       } else {
         const text = errorText(result.stderr) || 'kaku could not render this drawing';
-        this.post({ type: 'error', text, place: errorPlace(text) });
+        const place = errorPlace(text);
+        // An error in a file the drawing imports: going to it opens that file.
+        const dir = workingDir(doc);
+        if (place && dir && doc.uri.scheme === 'file') {
+          const full = path.resolve(dir, place.path);
+          if (full !== doc.uri.fsPath) {
+            place.source = full;
+          }
+        }
+        this.post({ type: 'error', text, place });
         this.manager.rendered({ uri: this.uri, ok: false, error: text });
       }
     } catch (e) {
@@ -484,7 +511,17 @@ export class PreviewManager
       vscode.window.onDidChangeTextEditorSelection((e) => {
         this.each(e.textEditor.document.uri, (p) => p.highlight(e.selections[0]?.active.line + 1));
       }),
-      vscode.workspace.onDidSaveTextDocument((d) => this.each(d.uri, (p) => void p.refresh())),
+      // A saved drawing may be imported by the others: redraw them all.
+      vscode.workspace.onDidSaveTextDocument((d) => {
+        if (d.languageId !== 'kaku') {
+          return;
+        }
+        for (const list of this.previews.values()) {
+          for (const p of list) {
+            void p.refresh();
+          }
+        }
+      }),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration('kaku')) {
           for (const list of this.previews.values()) {

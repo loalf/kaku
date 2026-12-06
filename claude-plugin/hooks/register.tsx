@@ -598,7 +598,9 @@ async function choices($: $, shot: Shot): Promise<Choices> {
       const text = shot.source ?? (await $.fs.read(shot.file ?? ''))
       const ran = await run($, { ...shot, args: [] }, ['--list'])
       const targets = ran.exitCode === 0 ? parseList(ran.stdout) : []
-      return { targets, themes: parseThemes(text), active: activeTheme(text) }
+      // The list has the themes of the files the drawing imports too.
+      const from = ran.exitCode === 0 && parseThemes(ran.stdout).length > 0 ? ran.stdout : text
+      return { targets, themes: parseThemes(from), active: activeTheme(from) }
     })().catch((): Choices => ({ targets: [], themes: [] }))
     listed.set(key, got)
     if (listed.size > 20) listed.delete(listed.keys().next().value as string)

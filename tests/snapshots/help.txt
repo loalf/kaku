@@ -19,10 +19,11 @@ guide's section (docs/kaku.md), or with --spec the specification's
   grid          1.4 KB  layout=grid: cols=, rows=, col=, row=, span=
   tokens        3.4 KB  design tokens: sets, types, {references}, maths, themes
   themes        0.8 KB  theme: which token sets apply; --theme
+  imports       1.4 KB  import: share tokens, themes, styles and components between files
   checks        4.3 KB  what kaku lint checks; kaku check, --diff, --crop, --around
-  export        2.2 KB  what kaku build (Penpot) and kaku figma make of a drawing
-  grammar       1.8 KB  the format's grammar, in EBNF
-  limitations   1.5 KB  what the format can't do yet
+  export        2.4 KB  what kaku build (Penpot) and kaku figma make of a drawing
+  grammar       1.9 KB  the format's grammar, in EBNF
+  limitations   1.8 KB  what the format can't do yet
 
 Also: the words of any heading (kaku help board options), a section of
 the specification by number (kaku help 10.3; kaku help --spec lists them),

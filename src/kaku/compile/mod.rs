@@ -59,8 +59,22 @@ const BOARD_GAP: f64 = 100.0;
 /// Where a built shape came from.
 #[derive(Debug, Clone)]
 pub struct Origin {
+    /// The drawing's line; for a shape from an imported file, the line of
+    /// the `import` that brought it in.
     pub line: usize,
     pub path: String,
+    /// For a shape from an imported file: that file and the line in it.
+    pub imported: Option<(String, usize)>,
+}
+
+impl Origin {
+    /// `line N`, or `FILE:N` for a shape from an imported file.
+    pub fn place(&self) -> String {
+        match &self.imported {
+            Some((file, line)) => format!("{file}:{line}"),
+            None => format!("line {}", self.line),
+        }
+    }
 }
 
 pub struct BuiltPage {
@@ -818,7 +832,27 @@ impl flow::Measure for Compiler<'_> {
     }
 }
 
+/// Compile a drawing. Findings and origins in imported files point at them
+/// (see [`super::Sources::relocate`]).
 pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
+    let mut out = build(doc, ctx);
+    let sources = &doc.sources;
+    match &mut out {
+        Ok(built) => {
+            sources.relocate_all(&mut built.notes);
+            for o in built.origins.values_mut() {
+                if let Some((file, line, via)) = sources.locate(o.line) {
+                    o.imported = Some((file.to_string(), line));
+                    o.line = via;
+                }
+            }
+        }
+        Err(errors) => sources.relocate_all(errors),
+    }
+    out
+}
+
+fn build(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
     let file_name = doc
         .file_name
         .clone()
@@ -998,7 +1032,8 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
                 line,
                 format!(
                     "no font is set, so this text uses the default Source Sans Pro, \
-                     while other texts set one ('{family}' on line {first}); {fix}"
+                     while other texts set one ('{family}' on {}); {fix}",
+                    doc.sources.place(first)
                 ),
             );
             d.level = crate::diag::Level::Warning;

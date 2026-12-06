@@ -1,0 +1,16 @@
+imports     claude-plugin/skills/kaku/examples/design-system.kaku
+shapes      23 lines (8 board, 2 component, 9 text, 4 use); 47 layers when built
+colours     26 (fills, strokes, text): 26 token (100%), 0 palette, 0 literal
+palette     0 colours; 9 styles
+tokens      58 in 3 sets (Core, Light, Dark): 3 border-radius, 31 color, 2 font-family, 6 font-size, 8 spacing, 8 typography
+themes      Mode/Light (active), Mode/Dark
+components  2 defined, 4 uses (4 copies)
+  Button  2 uses, 2 copies; 4 variants: Kind=Primary|Secondary Size=Medium|Small
+  Input  2 uses, 2 copies; 3 variants: State=Default|Focus|Error
+layout      9 of 10 boards and components have layout=; 19 shapes in a layout, 0 absolute, 1 placed by X,Y
+texts       9: 9 styled, 0 styled with own font options, 0 own font options only, 0 default
+page Page 1
+  Sign in board 1200x800
+page Acme design system  (components)
+  Button component 562x104.02
+  Input component 1108x127.96

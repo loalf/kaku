@@ -1,0 +1,37 @@
+# A sign-in screen built on another file's design system. It imports
+# design-system.kaku, so the tokens, the Light and Dark themes, the styles
+# and the components (Button, Input) stay defined in one place, and changing
+# them there changes every screen that imports them. Only the layout is
+# written here.
+#
+#   kaku check sign-in.kaku -e sign-in.png --strict
+#   kaku check sign-in.kaku --theme Mode/Dark -e sign-in-dark.png --strict
+#
+# The imported components it uses are drawn on a page of their own, named
+# after the design system's file, after this file's pages: Penpot and Figma
+# need their mains in the file.
+#
+# Grid: a 440-wide form centred on a 1200x800 canvas, padded 32 (space.8);
+# 24 between its groups (space.6), 16 between fields (space.4), 8 between a
+# label and its field (space.2).
+import "design-system.kaku"
+
+file "Acme sign-in"
+
+board "Sign in" 1200x800 {color.bg.canvas} layout=column justify-content=center align-items=center gap={space.6}
+  text Brand "Acme" style=heading
+  board Form w=440 h=hug {color.bg.surface} r={radius.lg} stroke={color.border.default}/1 layout=column gap={space.6} padding={space.8}
+    board Heading w=fill h=hug none layout=column gap={space.2}
+      text Title "Welcome back" style=title
+      text Intro w=fill "Sign in to pick up where your team left off." style=muted
+    board Fields w=fill h=hug none layout=column gap={space.4}
+      board Email w=fill h=hug none layout=column gap={space.2}
+        text Label "Email" style=label
+        use Input name=Field w=fill Value="ana@acme.com" Value.color={color.fg.default}
+      board Password w=fill h=hug none layout=column gap={space.2}
+        text Label "Password" style=label
+        use Input name=Field w=fill State=Error Value="••••••" Value.color={color.fg.default} Message="At least 8 characters"
+    board Actions w=fill h=hug none layout=row justify-content=end gap={space.4}
+      use Button name=Create Kind=Secondary Label="Create account"
+      use Button name=SignIn Label="Sign in"
+  text Help "Trouble signing in? Ask your workspace admin." style=muted

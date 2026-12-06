@@ -24,6 +24,9 @@ use crate::open::{self, Input};
 pub struct Stats {
     /// The drawing, as findings name it.
     pub file: String,
+    /// The files it imports (and those they import), whose definitions the
+    /// counts include.
+    pub imports: Vec<String>,
     pub shapes: Shapes,
     /// Layers in the compiled drawing: copies, repeats and variants
     /// included.
@@ -172,7 +175,7 @@ pub fn stats_file(
             input.label()
         );
     }
-    let ast = match kaku::parse(&input.read_text()?) {
+    let ast = match input.load()? {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
     };
@@ -189,6 +192,7 @@ pub fn stats_file(
 pub fn stats(file: &str, ast: &Doc, doc: &Document) -> Result<Stats> {
     let mut s = Stats {
         file: file.to_string(),
+        imports: ast.sources.files().map(String::from).collect(),
         styles: ast.styles.len(),
         palette: ast
             .palette

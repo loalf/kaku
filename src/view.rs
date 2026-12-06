@@ -381,7 +381,7 @@ pub fn layers_at(
         .filter(|s| s.0 >= best * 0.15)
         .take(n)
         .map(|(_, _, l)| match origins.get(&l.shape.id) {
-            Some(o) => format!("{} (line {})", l.path, o.line),
+            Some(o) => format!("{} ({})", l.path, o.place()),
             None => l.path.clone(),
         })
         .collect()

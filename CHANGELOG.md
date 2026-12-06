@@ -8,6 +8,19 @@ version number.
 
 - `brew install loalf/tap/kaku` installs the release's binary instead of
   building kaku with Rust, so it takes seconds and needs no Rust toolchain.
+- `import "design-system.kaku"` brings another file's palette, styles,
+  components, token sets and themes into a drawing, so the screens of a
+  product share one design system. Imported files can import others; a
+  name defined in two files is an error. The imported components a drawing
+  uses go on a page named after their file. Findings in an imported file
+  name it (`design-system.kaku:42: warning: ...`, and `imported` in
+  `lint --format json`), `stats` lists the imports, and `--list` lists the
+  themes, imported ones included. `kaku help imports`.
+- `kaku serve`, kaku-viewer and the VS Code preview redraw when a file the
+  drawing imports is saved; the extension's theme picker offers imported
+  themes, and its error strip opens the imported file an error is in.
+- The Claude Code skill keeps a product's design system in one file that
+  its other drawings import; `examples/sign-in.kaku` shows how.
 
 ## 0.1.11 — 2026-12-06
 

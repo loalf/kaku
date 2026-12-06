@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use super::import::Sources;
 use super::lex::{self, Tok};
 use super::tokens::{self, TValue, ThemeDef, TokenDef, TokenSet};
 use crate::diag::Diag;
@@ -121,6 +122,14 @@ pub struct VariantDef {
 pub struct Style {
     pub args: Vec<Arg>,
     pub props: Vec<(String, String)>,
+    pub line: usize,
+}
+
+/// An `import` line: the file it names, as written.
+#[derive(Debug, Clone)]
+pub struct Import {
+    pub path: String,
+    pub line: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -141,6 +150,11 @@ pub struct Doc {
     /// Design tokens, in set order, and the themes that combine sets.
     pub token_sets: Vec<TokenSet>,
     pub themes: Vec<ThemeDef>,
+    /// The files the drawing imports, in order.
+    pub imports: Vec<Import>,
+    /// The imported files the drawing's lines come from, once
+    /// [`super::load`] has read them.
+    pub sources: Sources,
 }
 
 fn split_args(toks: &[Tok]) -> (Vec<Arg>, Vec<(String, String)>) {
@@ -204,7 +218,7 @@ impl Builder {
         let Tok::Word(keyword) = &l.toks[0] else {
             self.errors.push(Diag::error(
                 l.line,
-                "a line must start with a keyword (board, component, variant, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file)",
+                "a line must start with a keyword (board, component, variant, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file, import)",
             ));
             return;
         };
@@ -232,7 +246,7 @@ impl Builder {
         }
         let top_level = matches!(
             keyword.as_str(),
-            "file" | "page" | "palette" | "style" | "tokens" | "theme"
+            "file" | "page" | "palette" | "style" | "tokens" | "theme" | "import"
         );
         if top_level && l.indent > 0 {
             self.errors.push(Diag::error(
@@ -246,6 +260,19 @@ impl Builder {
                 Some(n) => self.doc.file_name = Some(n),
                 None => self.errors.push(Diag::error(l.line, "file needs a name")),
             },
+            "import" => {
+                self.close_to(0);
+                match (name_tok(rest.first()), rest.len()) {
+                    (Some(path), 1) => self.doc.imports.push(Import {
+                        path,
+                        line: l.line,
+                    }),
+                    _ => self.errors.push(Diag::error(
+                        l.line,
+                        "usage: import \"FILE.kaku\" (one file per line, quoted if its path has spaces)",
+                    )),
+                }
+            }
             "page" => {
                 self.close_to(0);
                 let Some(name) = name_tok(rest.first()) else {
@@ -364,7 +391,14 @@ impl Builder {
                     return;
                 };
                 let (args, props) = split_args(&rest[1..]);
-                self.doc.styles.insert(name, Style { args, props });
+                self.doc.styles.insert(
+                    name,
+                    Style {
+                        args,
+                        props,
+                        line: l.line,
+                    },
+                );
             }
             kw => {
                 let Some(kind) = Kind::from_keyword(kw) else {
@@ -529,8 +563,16 @@ impl Builder {
     }
 }
 
+/// Parse a drawing on its own, without reading the files it imports (see
+/// [`super::load`]).
 pub fn parse(src: &str) -> Result<Doc, Vec<Diag>> {
-    let lines = lex::lex(src)?;
+    parse_from(src, 0, false)
+}
+
+/// Parse `src`, numbering its lines from `before + 1`. A `library` (an
+/// imported file) may have no shapes: only what others use.
+pub(super) fn parse_from(src: &str, before: usize, library: bool) -> Result<Doc, Vec<Diag>> {
+    let lines = lex::lex_from(src, before)?;
     let mut b = Builder {
         doc: Doc::default(),
         errors: Vec::new(),
@@ -543,7 +585,7 @@ pub fn parse(src: &str) -> Result<Doc, Vec<Diag>> {
     }
     b.close_to(0);
     if b.errors.is_empty() {
-        if b.doc.pages.iter().all(|p| p.nodes.is_empty()) {
+        if !library && b.doc.pages.iter().all(|p| p.nodes.is_empty()) {
             return Err(vec![Diag::error(1, "the drawing has no shapes")]);
         }
         Ok(b.doc)

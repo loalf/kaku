@@ -73,6 +73,19 @@ board Home 400x200 {color.bg}
 - The first theme is active, later sets win; theme sets hold only what
   changes. `--theme Dark` renders another.
 
+## Several files
+
+```
+import "design-system.kaku"   # its tokens, themes, palette, styles, components
+board Home 400x200 {color.bg}
+  use Button 24,24 Label="Send"
+```
+
+One design system file, imported by every drawing of a project: paths are
+relative to the importing file; a name defined in two files is an error;
+the components used land on a page named after the file. `kaku help
+imports`.
+
 ## Components and variants
 
 ```
@@ -135,6 +148,7 @@ lists the topics with their sizes. `kaku help COMMAND` (`lint`,
 | Copies, overrides, variants; reaching a part | `kaku help components`, `overrides`, `variants`, `names` |
 | Layouts | `kaku help layout`, `kaku help grid` |
 | Tokens and themes | `kaku help tokens`, `kaku help themes` |
+| Sharing them between files | `kaku help imports` |
 | Gradients; text; images | `kaku help gradients`, `text`, `images` |
 | Options per shape | `kaku help options` |
 | Lint findings; `--diff`, `--crop` | `kaku help checks` |

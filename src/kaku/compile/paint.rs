@@ -330,7 +330,9 @@ impl Compiler<'_> {
         keep_ratio: bool,
         line: usize,
     ) -> Result<Value, Diag> {
-        let path = self.ctx.base_dir.join(src);
+        // Relative to the file the line is in: the drawing, or an imported one.
+        let dir = self.doc.sources.dir(line).unwrap_or(self.ctx.base_dir);
+        let path = dir.join(src);
         let (id, w, h, mime) = match self.media_paths.get(&path) {
             Some(m) => m.clone(),
             None => {

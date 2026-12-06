@@ -272,7 +272,7 @@ impl Compiler<'_> {
         if let Some((_, names)) = n.props.iter().rev().find(|(k, _)| k == "style") {
             for name in names.split(',') {
                 match self.doc.styles.get(name) {
-                    Some(Style { args, props }) => {
+                    Some(Style { args, props, .. }) => {
                         for (k, v) in props {
                             if !own_keys.contains(&k.as_str())
                                 && allowed_keys(n.kind, in_layout).contains(&k.as_str())

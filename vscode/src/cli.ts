@@ -118,6 +118,11 @@ export interface Finding {
   level: 'error' | 'warning' | 'hint';
   layer: string | null;
   message: string;
+  /**
+   * For a finding in a file the drawing imports: that file and the line in
+   * it (`line` is then the drawing's `import` line). Absent from older kaku.
+   */
+  imported?: { file: string; line: number } | null;
 }
 
 export interface LintReport {
@@ -245,6 +250,13 @@ export function activeTheme(text: string): string | undefined {
 export interface ErrorPlace {
   /** The file's name, without its folder. */
   file: string;
+  /** The file as kaku printed it (relative to its working directory). */
+  path: string;
+  /**
+   * The full path of the file, when it is not the drawing but a file it
+   * imports: going to the error opens that file.
+   */
+  source?: string;
   /** 1-based. */
   line: number;
   /** The first error's message. */
@@ -262,7 +274,7 @@ export function errorPlace(text: string): ErrorPlace | undefined {
   let count = 0;
   for (const m of text.matchAll(/^(.+?):(\d+)(?::\d+)?: error: (.*)$/gm)) {
     count++;
-    first ??= { file: m[1].split(/[\\/]/).pop() ?? m[1], line: Number(m[2]), message: m[3], count: 0 };
+    first ??= { file: m[1].split(/[\\/]/).pop() ?? m[1], path: m[1], line: Number(m[2]), message: m[3], count: 0 };
   }
   return first && { ...first, count };
 }

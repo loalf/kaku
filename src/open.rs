@@ -43,9 +43,9 @@ impl Input {
     }
 
     /// A file's bytes. `path` is the file they stand for: its directory is
-    /// where images are looked up, its name labels findings and names the
-    /// drawing, and its extension says whether they are a .kaku drawing.
-    /// Without it, the content decides.
+    /// where images and imports are looked up, its name labels findings and
+    /// names the drawing, and its extension says whether they are a .kaku
+    /// drawing. Without it, the content decides.
     pub fn bytes(bytes: Vec<u8>, path: Option<PathBuf>) -> Input {
         let kaku = match &path {
             Some(name) => is_kaku(name),
@@ -89,7 +89,7 @@ impl Input {
             .map_or_else(|| fallback.into(), |s| s.to_string_lossy().to_string())
     }
 
-    /// Where paths in the drawing (images) are relative to.
+    /// Where paths in the drawing (images, imports) are relative to.
     pub fn base_dir(&self) -> &Path {
         self.path
             .as_deref()
@@ -106,6 +106,23 @@ impl Input {
             (None, Some(path)) => std::fs::read_to_string(path)
                 .with_context(|| format!("cannot read {}", path.display())),
             (None, None) => unreachable!("an input is a file or its bytes"),
+        }
+    }
+
+    /// Parse the input as a .kaku drawing, with the files it imports
+    /// (see [`kaku::load`]). Its errors come back as `Ok(Err(..))`.
+    pub fn load(&self) -> Result<std::result::Result<kaku::Doc, Vec<Diag>>> {
+        let src = self.read_text()?;
+        Ok(kaku::load(&src, self.path(), self.base_dir()))
+    }
+
+    /// The .kaku files the drawing imports, and those they import, even
+    /// when they have errors or are missing: the files a preview watches
+    /// besides the drawing.
+    pub fn imported_files(&self) -> Vec<PathBuf> {
+        match self.read_text() {
+            Ok(src) => kaku::imported_files(&src, self.base_dir()),
+            Err(_) => Vec::new(),
         }
     }
 
@@ -272,8 +289,7 @@ pub type Compiled = std::result::Result<Drawing, Vec<Diag>>;
 
 /// Compile a .kaku drawing. Its font warnings go to `warn`.
 pub fn compile(input: &Input, opts: &Options, warn: &mut dyn FnMut(&str)) -> Result<Compiled> {
-    let src = input.read_text()?;
-    let doc = match kaku::parse(&src) {
+    let doc = match input.load()? {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
     };
@@ -341,7 +357,7 @@ pub fn theme_names(input: &Input) -> Option<(Vec<String>, Option<String>)> {
     if !input.is_kaku() {
         return Some((Vec::new(), None));
     }
-    let doc = kaku::parse(&input.read_text().ok()?).ok()?;
+    let doc = input.load().ok()?.ok()?;
     Some(kaku::tokens::theme_names(&doc.themes))
 }
 
@@ -367,6 +383,52 @@ pub fn fonts_for(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_components_compile_with_their_own_paths_and_lines() {
+        let dir = std::env::temp_dir().join(format!("kaku-open-imports-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("ds")).unwrap();
+        let mut png = Vec::new();
+        image::RgbImage::new(2, 2)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(dir.join("ds/dot.png"), png).unwrap();
+        std::fs::write(
+            dir.join("ds/brand.kaku"),
+            "component Badge 40x20 #D02425\n  image Dot 0,0 20x20 \"dot.png\"\n",
+        )
+        .unwrap();
+        let path = dir.join("home.kaku");
+        std::fs::write(
+            &path,
+            "# Home\nimport \"ds/brand.kaku\"\nboard Home 100x100\n  use Badge 0,0\n",
+        )
+        .unwrap();
+        let drawing = compile(&Input::file(&path), &Options::default(), &mut |_| {})
+            .unwrap()
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        // The image is found next to the file that names it.
+        assert_eq!(drawing.built.media.len(), 1);
+        let pages: Vec<&str> = drawing
+            .built
+            .pages
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect();
+        assert_eq!(pages, ["Page 1", "brand"]);
+        // Shapes from the imported file say so, and point at the import.
+        let dot = drawing
+            .built
+            .origins
+            .values()
+            .find(|o| o.path == "Badge/Dot")
+            .unwrap();
+        let (file, line) = dot.imported.clone().unwrap();
+        assert!(file.ends_with("ds/brand.kaku"), "{file}");
+        assert_eq!((line, dot.line), (2, 2));
+        assert!(dot.place().ends_with("ds/brand.kaku:2"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn the_path_bytes_stand_for_gives_the_kind_label_and_base_dir() {

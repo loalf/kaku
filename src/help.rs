@@ -375,6 +375,20 @@ pub static TOPICS: &[Topic] = &[
         commands: &[],
     },
     Topic {
+        name: "imports",
+        summary: "import: share tokens, themes, styles and components between files",
+        guide: Some("Imports"),
+        spec: &["6.6 `import`"],
+        aliases: &[
+            "include",
+            "library",
+            "design system",
+            "shared",
+            "other files",
+        ],
+        commands: &[],
+    },
+    Topic {
         name: "checks",
         summary: "what kaku lint checks; kaku check, --diff, --crop, --around",
         guide: Some("What lint checks"),

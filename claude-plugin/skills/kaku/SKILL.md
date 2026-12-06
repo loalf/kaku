@@ -31,6 +31,7 @@ lists, once, and nothing more; never all of `kaku.md` or `spec.md`.
 | Screens: website, landing page, dashboard, iOS, Android | `workflow.md`, `cheatsheet.md`, `screens.md` |
 | Icons, illustration, social posts, banners, any other graphic | `workflow.md`, `cheatsheet.md`, `graphics.md` |
 | More work in an existing `.kaku` file | `workflow.md`, from "Working in an existing file"; the file shows its syntax, so `cheatsheet.md` only for what it doesn't use yet |
+| Several drawings of one product (screens, flows, pages) | as for screens, and `tokens.md` "One system, many files": one design system file that the others `import` |
 
 `workflow.md` is the process and the checks; `cheatsheet.md` the syntax,
 and the `kaku help TOPIC` that prints one section of the docs for the

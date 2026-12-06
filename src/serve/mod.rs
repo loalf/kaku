@@ -145,7 +145,7 @@ struct Shared {
     /// The `Host` values the page is asked for under: others are refused,
     /// so that no web site can read the drawing through a rebound name.
     hosts: [String; 2],
-    /// Counts the file's changes.
+    /// Counts the changes to the file and the files it imports.
     version: Mutex<u64>,
     changed: Condvar,
     /// Warnings already given, so that redrawing doesn't repeat them.
@@ -252,15 +252,26 @@ impl Shared {
         format!("http://127.0.0.1:{}/", self.port)
     }
 
-    /// Look at the file every [`POLL`], and wake the event streams when
-    /// it has changed.
+    /// The files the drawing is made from: itself, and the files it
+    /// imports.
+    fn files(&self) -> Vec<PathBuf> {
+        let mut files = vec![self.path.clone()];
+        files.extend(self.input().imported_files());
+        files
+    }
+
+    /// Look at the drawing and the files it imports every [`POLL`], and
+    /// wake the event streams when one has changed.
     fn watch(&self) {
-        let mut last = stamp(&self.path);
+        let stamps = |files: &[PathBuf]| files.iter().map(|f| stamp(f)).collect::<Vec<_>>();
+        let mut files = self.files();
+        let mut last = stamps(&files);
         while !self.stopped.load(Ordering::SeqCst) {
             std::thread::sleep(POLL);
-            let now = stamp(&self.path);
-            if now != last {
-                last = now;
+            if stamps(&files) != last {
+                // Its imports may have changed too.
+                files = self.files();
+                last = stamps(&files);
                 *self.version.lock().unwrap() += 1;
                 self.changed.notify_all();
             }
@@ -425,7 +436,7 @@ impl Shared {
             Some(serde_json::json!({
                 "file": self.path.file_name()?.to_string_lossy(),
                 "line": d.line?,
-                "message": d.msg,
+                "message": d.located_msg(),
                 "count": errors.len(),
             }))
         });
@@ -575,6 +586,7 @@ impl Shared {
                             "level": d.level.to_string(),
                             "layer": d.layer(),
                             "message": d.msg,
+                            "imported": d.imported_json(),
                         })
                     })
                     .collect();
@@ -785,6 +797,25 @@ mod tests {
         assert_eq!(reveal(&path), false);
         assert_eq!(*shown.lock().unwrap(), vec![file]);
         drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn watches_the_files_the_drawing_imports() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-imports-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("ds")).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(&path, "import \"ds/tokens.kaku\"\nboard Card 200x100\n").unwrap();
+        std::fs::write(dir.join("ds/tokens.kaku"), "import \"more.kaku\"\n").unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        assert_eq!(
+            server.shared.files(),
+            [
+                path.clone(),
+                dir.join("ds/tokens.kaku"),
+                dir.join("ds/more.kaku")
+            ]
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

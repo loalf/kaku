@@ -64,6 +64,7 @@ pub(crate) fn print_lint(
                         "level": d.level.to_string(),
                         "layer": d.layer(),
                         "message": d.msg,
+                        "imported": d.imported_json(),
                     })
                 })
                 .collect();

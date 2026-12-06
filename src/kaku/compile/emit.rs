@@ -62,6 +62,7 @@ impl Index<'_> {
             Origin {
                 line: it.line,
                 path: path.clone(),
+                imported: None,
             },
         );
         let l = &it.link;

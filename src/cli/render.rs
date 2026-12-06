@@ -9,13 +9,15 @@ use anyhow::{Context, Result, anyhow, bail};
 
 use ::kaku::document::Document;
 use ::kaku::export::{self, Format};
-use ::kaku::open::{Input, Opened};
+use ::kaku::open::{self, Input, Opened};
 use ::kaku::{kaku, picture, view};
 
 use super::args::{Cli, FontArgs, OutputArgs};
 use super::input::{default_output, is_dash, open_input, read_input, warn, write_output};
 
-pub(crate) fn list(doc: &Document) -> Result<()> {
+/// The pages and their top-level layers, then the drawing's themes (its
+/// own and those it imports), the one applied by default marked `active`.
+pub(crate) fn list(input: &Input, doc: &Document) -> Result<()> {
     use std::io::Write;
     let mut out = std::io::stdout().lock();
     // Stop quietly when the reader goes away (e.g. piped into `head`).
@@ -47,6 +49,22 @@ pub(crate) fn list(doc: &Document) -> Result<()> {
                     picture::size_label(&b)
                 );
             }
+        }
+    }
+    // As a drawing writes them, so that editors read them the same way.
+    if let Some((themes, active)) = open::theme_names(input) {
+        for theme in themes {
+            let shown = if theme.contains([' ', '"', '\\']) {
+                format!("\"{}\"", theme.replace('\\', "\\\\").replace('"', "\\\""))
+            } else {
+                theme.clone()
+            };
+            let mark = if active.as_ref() == Some(&theme) {
+                "  active"
+            } else {
+                ""
+            };
+            line!("theme  {shown}{mark}");
         }
     }
     Ok(())
@@ -234,7 +252,7 @@ pub(crate) fn run(cli: Cli) -> Result<()> {
     let opened = open_input(&input, &cli.fonts.open_options())?;
 
     if cli.list {
-        return list(&opened.doc);
+        return list(&input, &opened.doc);
     }
 
     let written = render(&input, opened, false, &cli.out, cli.out.preview, &cli.fonts)?;

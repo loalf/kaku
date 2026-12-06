@@ -8,6 +8,7 @@
 
 mod compile;
 mod document;
+mod import;
 mod lex;
 mod parse;
 pub mod pathd;
@@ -17,6 +18,7 @@ pub(crate) use compile::make_id;
 pub use compile::{
     Built, BuiltMedia, BuiltPage, Ctx, Origin, VariantSet, compile, component_variants, text_fonts,
 };
+pub use import::{Sources, imported_files, load};
 pub use parse::{Arg, Doc, Kind, Node, parse};
 
 #[cfg(test)]

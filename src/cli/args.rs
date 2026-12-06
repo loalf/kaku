@@ -60,7 +60,8 @@ pub(crate) struct Cli {
     #[command(flatten)]
     pub(crate) out: OutputArgs,
 
-    /// List the pages and boards in the file (with their ids) and exit.
+    /// List the pages and boards in the file (with their ids), and its
+    /// themes, and exit.
     #[arg(short = 'l', long = "list")]
     pub(crate) list: bool,
 
@@ -75,9 +76,9 @@ pub(crate) struct Cli {
 #[derive(Args, Debug, Clone, Default)]
 pub(crate) struct StdinArgs {
     /// With input `-`: the file the text on standard input stands for. Its
-    /// directory is where images are looked up, its name labels findings and
-    /// names the drawing, and its extension says whether it is a .kaku
-    /// drawing (without it, the content decides).
+    /// directory is where images and imports are looked up, its name labels
+    /// findings and names the drawing, and its extension says whether it is
+    /// a .kaku drawing (without it, the content decides).
     #[arg(long = "stdin-filename", value_name = "PATH")]
     pub(crate) stdin_filename: Option<PathBuf>,
 }

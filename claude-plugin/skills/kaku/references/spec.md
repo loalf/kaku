@@ -32,7 +32,9 @@ of the format.
 
 A `.kaku` file describes a drawing as a tree of shapes, one shape per line,
 with indentation for nesting. It also holds what the shapes refer to: a colour
-palette, reusable styles, components and design tokens.
+palette, reusable styles, components and design tokens. It MAY import them
+from other `.kaku` files instead (section 6.6), so that several drawings
+share one design system.
 
 ```
 palette pot=#E4572E metal=#3B3B45
@@ -144,7 +146,7 @@ bare word, the **keyword**:
 
 | Keyword | Kind | Indentation |
 |---|---|---|
-| `file`, `page`, `palette`, `style`, `tokens`, `theme` | document statements (section 6) | MUST be 0 |
+| `file`, `page`, `palette`, `style`, `tokens`, `theme`, `import` | document statements (section 6) | MUST be 0 |
 | `component` | shape (component definition) | MUST be 0 |
 | `board`, `group`, `rect`, `ellipse`, `circle`, `path`, `line`, `poly`, `text`, `image`, `use` | shapes (section 7) | any |
 | `variant` | a variant of the component it is in (section 10.4) | MUST be greater than 0 |
@@ -172,8 +174,8 @@ increase to nest; the amount is free, and siblings need not line up
 (the parent is always the nearest open shape with smaller indentation).
 Two spaces per level is RECOMMENDED.
 
-`page` and `tokens` close every open shape. The other document statements
-(`file`, `palette`, `style`, `theme`) do not change the stack.
+`page`, `tokens` and `import` close every open shape. The other document
+statements (`file`, `palette`, `style`, `theme`) do not change the stack.
 
 A `variant` line is not a shape. It first closes the open shapes as in
 step 1; the open shape left on top of the stack MUST then be a `component`,
@@ -186,7 +188,7 @@ Children are painted in order: later siblings paint on top of earlier ones.
 
 Shapes belong to the current page. Shapes before the first `page` statement
 go to an implicit page named `Page 1`. A document with no shapes at all, on
-any page, is invalid.
+any page, is invalid (an imported file is exempt, section 6.6).
 
 ## 5. Values
 
@@ -308,6 +310,57 @@ definition wins.
 ### 6.5 `tokens` and `theme`
 
 Design tokens are defined in section 11.
+
+### 6.6 `import`
+
+```
+import "PATH.kaku"
+```
+
+Makes the definitions of another `.kaku` file part of this one: its palette,
+styles, components, token sets and themes. A design system kept in one file
+can then be shared by every drawing that imports it.
+
+- The path is a string or a bare word, and MUST end in `.kaku`. A relative
+  path is relative to the directory of the file the `import` is written in.
+  A drawing read from standard input has no directory of its own: `kaku`
+  takes the directory of `--stdin-filename`, or the current one.
+- An `import` MUST be at indentation 0 and SHOULD come first in the file.
+  A file MAY import any number of files, one per line.
+- An imported file MAY import other files, with paths relative to its own
+  directory. A file imported more than once (directly, or through several
+  files) is read once. A file that imports itself, directly or through
+  others, is an error, and so is a file that can't be read.
+- An imported file is a document like any other, but it need not have
+  shapes. Of its shapes, only the component definitions are taken; its
+  boards, pages and `file` name are not part of the importing drawing.
+  Errors in it are errors of the importing drawing.
+
+**One set of names.** The imported definitions and the drawing's own share
+one name space for each kind: palette colours, styles, components, token
+sets and themes. A name defined in two files is an error, reported where it
+is defined last (the importing file, or the later import). Within one file,
+the rules of each statement apply as before (a later palette colour or style
+replaces an earlier one).
+
+**Order.** Imported definitions come before the drawing's own, in the order
+of the `import` lines, each file after the files it imports. This is the
+order of the token sets, which decides the token that wins when two active
+sets define it (section 11.4), and of the themes, so an imported theme can
+be "the first theme" when none is marked `active`.
+
+**Components.** The drawing MAY use an imported component anywhere a
+component of its own can be used, and an imported component MAY use the
+drawing's palette, styles and tokens like its own. The imported components
+the drawing uses, directly or through other components, are drawn (their
+mains, section 10.1) on a page added after the drawing's pages, one page per
+imported file, named by that file's `file` statement or else its file name
+without the extension, with the `bg=` of the page the first of them is
+defined on. Components the drawing does not use are left out.
+
+**Paths and lines.** An image path in an imported file is relative to that
+file's directory. Findings in an imported file name that file and its line
+(section 12).
 
 ## 7. Shapes
 
@@ -451,7 +504,8 @@ The text's own options win over those of a `typo=` token.
 image NAME X,Y WxH "file" [options]
 ```
 
-The path is relative to the directory of the `.kaku` file. The file MUST be
+The path is relative to the directory of the `.kaku` file it is written in
+(an imported file's own, section 6.6). The file MUST be
 PNG, JPEG or WebP (by content, not by extension). The image is embedded in
 the output.
 
@@ -977,7 +1031,8 @@ FILE:LINE: LEVEL: LAYER/PATH: MESSAGE
 
 `LEVEL` is `error`, `warning` or `hint`. The layer path is left out for
 syntax errors, and so is the line for findings that are not about a line
-(such as an unknown `--theme`). A summary line follows
+(such as an unknown `--theme`). A finding in an imported file gives that
+file and its line as `FILE:LINE`. A summary line follows
 (`0 errors, 1 warning, 0 hints`).
 
 **Lint** *(informative)*. On a valid document, `kaku lint` adds warnings and
@@ -1011,6 +1066,7 @@ and media).
 | `palette` | library colours |
 | styles with font options | library typographies |
 | `tokens`, `theme` | `tokens.json` (sets, `$themes`, `$metadata`) |
+| `import` | the imported definitions become the file's own: its library colours, typographies, tokens and components; the mains of the imported components used are on a page per imported file (section 6.6) |
 
 The children of a board with a layout are listed from the top layer down,
 which is the order Penpot lays them out in. The compiler stores the position
@@ -1037,10 +1093,11 @@ of section 3. Positional arguments of shapes are matched by form
 
 ```
 document    = { statement } ;
-statement   = file | page | palette | style | tokens | theme | shape ;
+statement   = file | page | palette | style | tokens | theme | import | shape ;
 variant     = "variant" { WORD | OPTION } ;  (* only directly in a component *)
 
 file        = "file" name ;
+import      = "import" name ;                 (* a path ending in .kaku *)
 page        = "page" name [ "bg=" colour ] ;
 palette     = "palette" { NAME "=" hexcolour [ "@" opacity ] } ;
 style       = "style" name { WORD | OPTION } ;
@@ -1088,6 +1145,11 @@ These are candidates for a later version of the format:
   instance swaps); a variant can't add or move shapes, only change, hide
   and show them. `kaku figma` doesn't combine them into a Figma component set.
 - **Literal `**`** cannot be written in a text.
+- **Imports.** An import takes all of a file's definitions under their own
+  names: there is no importing some of them, and no prefix to tell apart
+  two files that use the same names. The exports copy what a drawing
+  imports into its file; they don't link it to a shared Penpot or Figma
+  library.
 - **Statements that don't close shapes.** `palette`, `style`, `theme` and
   `file` at indentation 0 leave open shapes open (section 4.1). A later
   version SHOULD make every statement at indentation 0 close them.
