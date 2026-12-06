@@ -41,7 +41,8 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
 - requirements: every type README.md lists, from `kaku --list`,
   `kaku describe`, `kaku stats` (and, for text, the texts `kaku figma`
   wrote; a text split over several, such as "CRUX" + "LAB", passes
-  when it is in a board's texts joined in reading order). Names and text
+  when it is in a board's texts joined in reading order, or in a stack of
+  texts, such as a node's name over its role line). Names and text
   match case-insensitively (and a name matches
   any `/` part of a component's: `Button` finds `Button/Primary`);
   colours on their hex (#RGB or #RRGGBB, alpha ignored), also as palette
@@ -215,13 +216,17 @@ def figma_texts(path: Path) -> list[str]:
     return out
 
 
-def figma_boards(path: Path) -> list[tuple[str, str]]:
-    """Each top-level board's visible texts, joined in reading order:
-    (board name, text). Boxes are placed in the board with each node's
+def figma_boards(path: Path) -> list[tuple[str, str, str]]:
+    """Each top-level board's visible texts joined two ways: (board name,
+    how, text). Boxes are placed in the board with each node's
     relativeTransform (a group has none: its children are placed in its
-    parent's coordinates, as in Figma). Texts go top to bottom in lines (a
-    text whose middle falls within the first text of the line is on it),
-    and left to right along each line."""
+    parent's coordinates, as in Figma). In reading order, texts go top to
+    bottom in lines (a text whose middle falls within the first text of the
+    line is on it), and left to right along each line. In stacks, a text
+    joins the one right above it when they share most of their width and
+    the gap between them is under the upper one's height: a diagram node's
+    name over its role line, which reading order splits when other nodes
+    share its line."""
     try:
         data = json.loads(path.read_text())
     except (OSError, ValueError):
@@ -243,7 +248,7 @@ def figma_boards(path: Path) -> list[tuple[str, str]]:
             w, h = float(node.get('width') or 0), float(node.get('height') or 0)
             xs = [m[0][0] * x + m[0][1] * y + m[0][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
             ys = [m[1][0] * x + m[1][1] * y + m[1][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
-            out.append((min(xs), min(ys), max(ys), node['characters']))
+            out.append((min(xs), min(ys), max(ys), node['characters'], max(xs)))
         for c in node.get('children') or []:
             collect(c, m, out)
 
@@ -252,20 +257,40 @@ def figma_boards(path: Path) -> list[tuple[str, str]]:
         for top in page.get('children') or []:
             if not isinstance(top, dict) or top.get('type') == 'TEXT':
                 continue
-            texts: list[tuple[float, float, float, str]] = []
+            texts: list[tuple[float, float, float, str, float]] = []
             ident = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
             for c in top.get('children') or []:
                 collect(c, ident, texts)
             if len(texts) < 2:
                 continue  # one text is already matched on its own
+            name = top.get('name') or '?'
+            texts.sort(key=lambda t: (t[1], t[0]))
             lines: list[list] = []
-            for x, y0, y1, s in sorted(texts, key=lambda t: (t[1], t[0])):
+            for x, y0, y1, s, _ in texts:
                 if lines and lines[-1][0] <= (y0 + y1) / 2 <= lines[-1][1]:
                     lines[-1][2].append((x, s))
                 else:
                     lines.append([y0, y1, [(x, s)]])
             joined = ' '.join(s for _, _, line in lines for _, s in sorted(line, key=lambda t: t[0]))
-            boards.append((top.get('name') or '?', joined))
+            boards.append((name, 'reading order', joined))
+            # Stacks: chains of texts, each below the last.
+            below: dict[int, int] = {}
+            for i, (ax0, ay0, ay1, _, ax1) in enumerate(texts):
+                for j in range(i + 1, len(texts)):
+                    bx0, by0, by1, _, bx1 = texts[j]
+                    shared = min(ax1, bx1) - max(ax0, bx0)
+                    narrower = min(ax1 - ax0, bx1 - bx0)
+                    if narrower > 0 and shared >= narrower / 2 and 0 <= by0 - ay1 < ay1 - ay0:
+                        if j not in below.values():
+                            below[i] = j
+                        break
+            for i in range(len(texts)):
+                if i in below and i not in below.values():
+                    chain, k = [texts[i][3]], i
+                    while k in below:
+                        k = below[k]
+                        chain.append(texts[k][3])
+                    boards.append((name, 'stacked texts', ' '.join(chain)))
     return boards
 
 
@@ -406,15 +431,16 @@ def check_requirement(r: dict, ctx: dict) -> tuple[bool, str]:
                 shown = re.sub(r'\s+', ' ', hit)
                 shown = shown if len(shown) <= 60 else shown[:57] + '...'
                 return True, f'in {where}: "{shown}"'
-        # Split over several texts ("CRUX" + "LAB", a headline in two):
-        # a board's texts joined in reading order.
-        for board, joined in ctx['board_texts']:
+        # Split over several texts ("CRUX" + "LAB", a headline in two, a
+        # node's name over its role): a board's texts joined in reading
+        # order, or a stack of them.
+        for board, how, joined in ctx['board_texts']:
             f = fold(joined)
             i = f.find(want)
             if i >= 0:
                 a, b = max(0, i - 20), min(len(f), i + len(want) + 20)
                 shown = ('...' if a else '') + f[a:b] + ('...' if b < len(f) else '')
-                return True, f'in board {board}\'s texts joined in reading order: "{shown}"'
+                return True, f'in board {board}\'s {how}: "{shown}"'
         hits = [x for x in ctx['source_strings'] if want in fold(x)]
         if hits:
             shown = re.sub(r'\s+', ' ', hits[0])

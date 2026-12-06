@@ -162,10 +162,13 @@ full texts (from `kaku figma`'s JSON), one at a time; when no single text
 has it, it also passes if it is in a top-level board's visible texts joined
 in reading order: top to bottom, then left to right (texts form a line
 when a text's middle falls within the height of the line's first text),
-joined with a space, whitespace collapsed, case-insensitive. So a headline
-split over two texts, or a wordmark made of "CRUX" + "LAB", passes; the
-detail says which way it matched ("in a text: ..." or "in board X's texts
-joined in reading order: ..."). A string found only in the source (a
+joined with a space, whitespace collapsed, case-insensitive, or in a stack
+of texts: each right below the last (sharing at least half the narrower
+one's width, the gap under the upper one's height). So a headline split
+over two texts, a wordmark made of "CRUX" + "LAB", or a diagram node's name
+over its role line ("Orders" + "service") passes, even when other nodes
+share their lines; the detail says which way it matched ("in a text: ...",
+"in board X's reading order: ..." or "in board X's stacked texts: ..."). A string found only in the source (a
 comment, say) fails. `uses-colour` passes on any colour a
 shape takes in any theme, a palette or token value, or a literal.
 
