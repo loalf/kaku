@@ -1,0 +1,55 @@
+# The kaku website: the examples gallery, desktop (1440) and mobile (390),
+# in Light and Dark. Each card is a drawing in the repository, rendered by
+# kaku: docs/examples/ and the Claude Code skill's examples (their renders
+# are in assets/).
+#
+#   kaku check site/design/examples.kaku -e examples.png --strict
+#   kaku check site/design/examples.kaku --theme Dark -e examples-dark.png --strict
+#
+# Desktop: a 3-column grid of 384 cards ((1200 - 2*24) / 3). Mobile: one
+# column, the filters in a row that scrolls (here: the first three).
+import "system.kaku"
+
+page Examples bg={color.bg.canvas}
+board Desktop 0,0 w=1440 h=hug {color.bg.canvas} layout=column
+  use Nav w=fill Links/Examples.color={color.fg.default}
+  use Gallery w=fill
+  use Footer w=fill
+
+# Mobile, 100 to the right of Desktop.
+board Mobile 1540,0 w=390 h=hug {color.bg.canvas} layout=column
+  use Nav w=fill Device=Mobile
+  use Gallery w=fill Device=Mobile
+  use Footer w=fill Device=Mobile
+
+page Parts bg={color.bg.canvas}
+
+component Gallery 0,0 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding=72,{space.margin},{space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding=40,{space.marginM},{space.sectionM},{space.marginM} Title.style=h1m Lead.style=leadM Lead.w=fill Grid.cols=1 Grid.gap={space.lg} hide=Systems,Brand,Icons
+  board Header w=fill h=hug none layout=column gap={space.lg}
+    text Eyebrow "Examples" style=eyebrow
+    text Title w=fill "Drawn with kaku" style=h1
+    text Lead w=640 "Every drawing here is a .kaku file in the repository. Open one, change a line, and render it again: kaku drawing.kaku." style=lead
+  board Filters w=fill h=hug none layout=row gap={space.sm}
+    use Chip name=All State=Active
+    use Chip name=Ill Label="Illustration"
+    use Chip name=Screens Label="Screens"
+    use Chip name=Systems Label="Design systems"
+    use Chip name=Brand Label="Brand"
+    use Chip name=Icons Label="Icons"
+  board Grid w=fill h=hug none layout=grid cols=3 gap={space.xl}
+    use ExampleCard w=fill h=fill
+    use ExampleCard w=fill h=fill Art="../../docs/examples/pricing.png" Tag="Components" Name="Pricing" Caption="A Plan component with a row layout, three copies with their own texts."
+    use ExampleCard w=fill h=fill Fit=Contain Art="../../docs/examples/themes-light.png" Tag="Tokens" Name="Themes" Caption="Colours and radius as tokens; --theme Dark renders the other theme."
+    use ExampleCard w=fill h=fill Art="assets/landing-page.png" Tag="Screens" Name="Landing page" Caption="A 12-column desktop page in sections, placed on the grid."
+    use ExampleCard w=fill h=fill Art="assets/ios-app-screen.png" Tag="Screens" Name="iPhone app" Caption="iOS chrome, list rows and a tab bar from one Tab component."
+    use ExampleCard w=fill h=fill Art="assets/product-list.png" Tag="Screens" Name="Product list" Caption="One product list component with two variants, View=Grid and View=List."
+    use ExampleCard w=fill h=fill Art="assets/design-system.png" Tag="Design systems" Name="Design system" Caption="Token layers, Light and Dark, a button and an input with their states."
+    use ExampleCard w=fill h=fill Art="assets/brand-sheet.png" Tag="Brand" Name="Brand sheet" Caption="Logo components, palette, type and applications, on one page."
+    use ExampleCard w=fill h=fill Fit=Contain Art="../../docs/logo/kaku-icon-512.png" Tag="Icons" Name="The kaku icon" Caption="A shell prompt whose cursor is a brush stroke: two paths."
+
+component Chip 0,1600 w=hug h=hug none r={radius.pill} stroke={color.border.strong}/1 layout=row padding=7,14
+  variant State=Default
+  variant State=Active {color.fg.default} stroke={color.fg.default}/1 Label.color={color.bg.canvas}
+  text Label "All" style=navOn

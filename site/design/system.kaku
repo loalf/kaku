@@ -1,0 +1,248 @@
+# The kaku website: design system. Tokens, text styles and the parts every
+# page shares (nav, footer, buttons, code windows). The pages import it:
+# home.kaku, docs.kaku, examples.kaku.
+#
+#   kaku check site/design/system.kaku -n Components -e system.png --strict
+#   kaku check site/design/system.kaku --theme Dark -n Components -e system-dark.png --strict
+#
+# Brand: the logo's three colours. Paper (#FBF7EF) is the page, night
+# (#17171C) the ink and the code windows, seal (#C8322A) the one accent:
+# the brush-stroke cursor, the primary button, the active item. Accents are
+# rare on purpose; most of the page is ink on paper.
+#
+# Grid: desktop 1440 wide, content 1200 in 120 margins (12 columns of 78,
+# 24 gutters). Docs: a 280 sidebar, a 720 article, a 240 contents column.
+# Mobile 390 wide, 20 margins.
+# Spacing: 4 8 12 16 24 32 48 64 96; sections 96 apart on desktop, 64 on
+# mobile.
+# Type: Newsreader (display, headings), Instrument Sans (text, interface),
+# JetBrains Mono (code, eyebrows). Display 76/46, H1 52/36, H2 40/30,
+# H3 24, lead 20/18, body 16, small 14, code 14 on 24 lines.
+file "kaku website"
+
+tokens Core
+  spacing space xs=4 sm=8 md=12 lg=16 xl=24 xxl=32 xxxl=48 huge=64 section=96 sectionM=64 margin=120 marginM=20
+  radius radius sm=6 md=10 lg=14 xl=20 pill=999
+  font-family font display=Newsreader text="Instrument Sans" mono="JetBrains Mono"
+  typography type.display font={font.display} size=76 weight=500 lh=1.05 ls=-2.2
+  typography type.displayM font={font.display} size=46 weight=500 lh=1.08 ls=-1.2
+  typography type.h1 font={font.display} size=52 weight=500 lh=1.1 ls=-1.4
+  typography type.h1m font={font.display} size=36 weight=500 lh=1.15 ls=-0.8
+  typography type.h2 font={font.display} size=40 weight=500 lh=1.15 ls=-1
+  typography type.h2m font={font.display} size=30 weight=500 lh=1.2 ls=-0.6
+  typography type.h3 font={font.display} size=24 weight=500 lh=1.25 ls=-0.4
+  typography type.logo font={font.display} size=26 weight=600 lh=1 ls=-0.6
+  typography type.lead font={font.text} size=20 weight=400 lh=1.55
+  typography type.leadM font={font.text} size=18 weight=400 lh=1.55
+  typography type.body font={font.text} size=16 weight=400 lh=1.65
+  typography type.bodyStrong font={font.text} size=16 weight=600 lh=1.65
+  typography type.small font={font.text} size=14 weight=400 lh=1.5
+  typography type.ui font={font.text} size=15 weight=600 lh=1.3
+  typography type.uiSm font={font.text} size=14 weight=500 lh=1.3
+  typography type.eyebrow font={font.mono} size=12 weight=500 lh=1.4 ls=1.2 case=uppercase
+  typography type.code font={font.mono} size=14 weight=400 lh=1.7143
+  typography type.codeS font={font.mono} size=12 weight=400 lh=1.6667
+  # The brand, the same in both themes: white on seal is 5.6:1.
+  color color.brand seal=#C8322A night=#17171C paper=#FBF7EF
+  color color.accent base={color.brand.seal} on=#FFFFFF
+  # Code windows are dark in both themes; their syntax colours are shared.
+  color color.code fg=#EDE7DB muted=#9A9488 kw=#FF8F7E str=#E8C27A bar=#22222A
+tokens Light
+  color color.bg canvas={color.brand.paper} subtle=#F3ECDF surface=#FFFDF9
+  color color.fg default={color.brand.night} muted=#5E584E
+  color color.border default=#E5DCCB strong=#CFC3AD
+  color color.accent text=#B02A22 soft=#F7E3DA
+  color color.code bg={color.brand.night} pane=#F3ECDF
+  # An edge for the night logo tile: none on paper, a line on the dark canvas.
+  color color.logo edge={color.brand.paper}
+tokens Dark
+  color color.bg canvas=#101013 subtle=#1C1C22 surface=#24242B
+  color color.fg default=#F3EEE4 muted=#A9A397
+  color color.border default=#383842 strong=#4A4A55
+  color color.accent text=#F47A6C soft=#3A1D1B
+  color color.code bg=#1C1C22 pane=#2B2B33
+  color color.logo edge=#3A3A44
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style display typo={type.display} {color.fg.default}
+style displayM typo={type.displayM} {color.fg.default}
+style h1 typo={type.h1} {color.fg.default}
+style h1m typo={type.h1m} {color.fg.default}
+style h2 typo={type.h2} {color.fg.default}
+style h2m typo={type.h2m} {color.fg.default}
+style h3 typo={type.h3} {color.fg.default}
+style logo typo={type.logo} {color.fg.default}
+style lead typo={type.lead} {color.fg.muted}
+style leadM typo={type.leadM} {color.fg.muted}
+style body typo={type.body} {color.fg.muted}
+style bodyInk typo={type.body} {color.fg.default}
+style strong typo={type.bodyStrong} {color.fg.default}
+style small typo={type.small} {color.fg.muted}
+style nav typo={type.uiSm} {color.fg.muted}
+style navOn typo={type.uiSm} {color.fg.default}
+style btn typo={type.ui} {color.accent.on}
+style btnInk typo={type.ui} {color.fg.default}
+style eyebrow typo={type.eyebrow} {color.accent.text}
+style eyebrowMuted typo={type.eyebrow} {color.fg.muted}
+style link typo={type.body} {color.accent.text}
+style inline typo={type.code} {color.fg.default}
+# Code: plain text, keywords, strings, comments; S for the small size.
+style c typo={type.code} {color.code.fg}
+style kw typo={type.code} {color.code.kw}
+style str typo={type.code} {color.code.str}
+style com typo={type.code} {color.code.muted}
+style cS typo={type.codeS} {color.code.fg}
+style kwS typo={type.codeS} {color.code.kw}
+style strS typo={type.codeS} {color.code.str}
+style comS typo={type.codeS} {color.code.muted}
+# Colour only, for [part]{.k} spans in code: the size stays the text's.
+style k {color.code.kw}
+style s {color.code.str}
+style m {color.code.muted}
+style codeIn typo={type.codeS} {color.fg.default}
+style cardTitle typo={type.h3} {color.fg.default}
+style onCode typo={type.h2} {color.code.fg}
+style onCodeM typo={type.h2m} {color.code.fg}
+style onCodeBody typo={type.body} {color.code.muted}
+style card {color.bg.surface} r={radius.lg} stroke={color.border.default}/1
+
+page Components bg={color.bg.canvas}
+
+# ---- Brand --------------------------------------------------------------
+
+# The icon (the PNG export of docs/logo/kaku-icon.kaku) and the wordmark.
+component Logo 0,0 w=hug h=hug none layout=row align-items=center gap=10
+  image Icon w=30 h=30 "../../docs/logo/kaku-icon-64.png" r=7 stroke={color.logo.edge}/1
+  text Word "kaku" style=logo
+
+# The logo's brush-stroke cursor at half size (55x21), to end a headline
+# like a prompt waiting for input. Made with the logo path scaled by 0.5.
+component Cursor 56x22 240,0 none
+  path Stroke "M6.5,8.5 C22.5,6.5 38.5,6.5 48.5,7.5 C51.5,7.5 53.5,5 54.5,1.5 C56,10.5 52.5,18.5 46.5,19 C33.5,18.5 20.5,18.5 7.5,20.5 C0.5,21.5 0,9 6.5,8.5 Z" {color.accent.base}
+
+# ---- Controls -----------------------------------------------------------
+
+component Button 0,120 w=hug h=hug {color.accent.base} r={radius.md} layout=row align-items=center gap={space.sm} padding=13,22
+  variant Kind=Primary Size=Medium
+  variant Kind=Secondary Size=Medium {color.bg.surface} stroke={color.border.strong}/1 Label.style=btnInk
+  variant Kind=Primary Size=Small padding=8,14 r={radius.sm}
+  variant Kind=Secondary Size=Small {color.bg.surface} stroke={color.border.strong}/1 padding=8,14 r={radius.sm} Label.style=btnInk
+  text Label "Get started" style=btn
+
+# The install line: a prompt, the command, a copy button.
+component Install 0,320 w=hug h=hug {color.code.bg} r={radius.md} layout=row align-items=center gap={space.lg} padding=7,7,7,18
+  text Prompt "$" style=com
+  text Command "brew install loalf/tap/kaku" style=c
+  # Copy: two overlapping 12x14 sheets, the front one filled so it hides
+  # the back one's corner.
+  board Copy w=32 h=32 {color.code.bar} r={radius.sm}
+    rect Back 12,7 11x13 none stroke={color.code.muted}/1.5 r=2
+    rect Front 9,11 11x13 {color.code.bar} stroke={color.code.fg}/1.5 r=2
+
+component Search 500,320 w=240 h=36 {color.bg.surface} stroke={color.border.default}/1 r={radius.sm} layout=row align-items=center gap={space.sm} padding=0,8,0,12
+  # The lens sits up and left of centre, the handle fills the rest.
+  board Glass w=16 h=16 none
+    circle Lens 7,7 5 none stroke={color.fg.muted}/1.5
+    line Handle 10.5,10.5 14.5,14.5 stroke={color.fg.muted}/1.5 cap=round
+  text Hint w=fill "Search the docs" style=nav
+  board Key w=hug h=hug {color.bg.subtle} r=4 layout=row padding=2,6
+    text Keys "⌘K" style=nav
+
+# Light/dark switch: a circle, half filled.
+component ThemeToggle 800,320 w=36 h=36 none r={radius.sm} stroke={color.border.default}/1
+  circle Ring 18,18 7 none stroke={color.fg.default}/1.5
+  path Half "M18,11 A7,7 0 0,1 18,25 Z" {color.fg.default}
+
+component Badge 900,320 w=hug h=hug {color.bg.subtle} r={radius.pill} layout=row padding=3,10
+  text Label "v0.1.12" style=nav
+
+# ---- Navigation ---------------------------------------------------------
+
+# Desktop: logo and sections on the left, search, version, GitHub and the
+# theme switch on the right. Mobile: logo, theme switch and a menu button.
+component Nav 0,480 w=1440 h=68 {color.bg.canvas} layout=row justify-content=space-between align-items=center padding=0,{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 padding=0,{space.marginM} Rule.w=390 hide=Links,Search,Version,GitHub show=Menu
+  board Left w=hug h=hug none layout=row align-items=center gap=40
+    use Logo
+    board Links w=hug h=hug none layout=row gap={space.xxl}
+      text Docs "Docs" style=nav
+      text Format "Format" style=nav
+      text Examples "Examples" style=nav
+      text Tools "Tools" style=nav
+      text Changelog "Changelog" style=nav
+  board Right w=hug h=hug none layout=row align-items=center gap={space.md}
+    use Search
+    use Badge name=Version
+    use Button name=GitHub Kind=Secondary Size=Small Label="GitHub"
+    use ThemeToggle
+    # 36 box like the toggle, three 18x2 bars at y 11, 17, 23.
+    board Menu w=36 h=36 none r={radius.sm} stroke={color.border.default}/1 hidden
+      rect Bar 9,11 18x2 {color.fg.default} r=1 repeat=3,0,6
+  rect Rule 0,67 1440x1 {color.border.default} absolute
+
+# Desktop: the blurb and three columns of links. Mobile: one column.
+component Footer 0,800 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.huge},{space.margin},{space.xxxl},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.xxxl},{space.marginM} Rule.w=390 Top.layout=column Top.gap={space.xxl} Cols.cols=2 Cols.gap=32,24 Cols.w=fill Bottom.layout=column Bottom.align-items=start Bottom.gap={space.sm}
+  rect Rule 0,0 1440x1 {color.border.default} absolute
+  board Top w=fill h=hug none layout=row justify-content=space-between gap={space.huge}
+    board Brand w=hug h=hug none layout=column gap={space.lg}
+      use Logo
+      text Blurb w=300 "A text format for drawings, and the tool that draws them." style=small
+    board Cols w=hug h=hug none layout=grid cols=3 gap={space.huge}
+      board Docs w=hug h=hug none layout=column gap={space.md}
+        text Head "Docs" style=eyebrowMuted
+        text L1 "Getting started" style=nav
+        text L2 "The .kaku format" style=nav
+        text L3 "Specification" style=nav
+        text L4 "Command line" style=nav
+      board Tools w=hug h=hug none layout=column gap={space.md}
+        text Head "Tools" style=eyebrowMuted
+        text L1 "VS Code" style=nav
+        text L2 "Penpot and Figma" style=nav
+        text L3 "Claude Code" style=nav
+        text L4 "kaku-viewer" style=nav
+      board Project w=hug h=hug none layout=column gap={space.md}
+        text Head "Project" style=eyebrowMuted
+        text L1 "GitHub" style=nav
+        text L2 "All releases" style=nav
+        text L3 "Changelog" style=nav
+        text L4 "Contributing" style=nav
+  board Bottom w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text License "MIT licensed. kaku 0.1.12." style=small
+    text Colophon "This site was designed in .kaku files." style=small
+
+# ---- Content ------------------------------------------------------------
+
+# A code window's title bar: three dots and a file name. Windows are
+# written per page (their code differs), each starting with this bar.
+component TitleBar 0,1500 w=600 h=40 {color.code.bar} layout=row align-items=center gap={space.lg} padding=0,{space.lg}
+  board Dots w=hug h=hug none layout=row gap=6
+    circle Dot 5,5 5 {color.code.muted} repeat=3
+  text File w=fill "drawing.kaku" style=comS
+
+# A note in an article: a seal bar on the left, then the text.
+component Callout 800,1500 w=720 h=hug {color.accent.soft} r={radius.md} layout=row gap={space.md} padding={space.lg},{space.xl},{space.lg},{space.lg}
+  variant Kind=Tip
+  variant Kind=Note {color.bg.subtle} Bar={color.fg.muted} Title.style=strong
+  rect Bar w=3 h=fill {color.accent.base} r=2
+  board Text w=fill h=hug none layout=column gap={space.xs}
+    text Title "Tip" style=strong
+    text Body w=fill "Run kaku check after every edit: it lints, and renders only when there is nothing to fix." style=body
+
+# A drawing in the gallery: its render, its kind, its name and what it
+# shows.
+component ExampleCard 0,1700 w=384 h=hug style=card layout=column gap={space.lg} padding={space.md}
+  # Renders fill the frame (Cover), or sit whole inside it (Contain: icons,
+  # wide banners). In a grid, copies with h=fill take their row's height,
+  # and Meta's fill pushes nothing: the caption stays under the name.
+  variant Fit=Cover
+  variant Fit=Contain Frame.padding=16 Art.fit=contain
+  board Frame w=fill h=240 {color.bg.subtle} r=8 layout=column
+    image Art w=fill h=fill "../../docs/examples/cooking-pot.png"
+  board Meta w=fill h=hug none layout=column gap={space.xs} padding=0,{space.sm},{space.sm},{space.sm}
+    text Tag w=fill "Illustration" style=eyebrowMuted
+    text Name w=fill "Cooking pot" style=strong
+    text Caption w=fill "An illustration: one line per shape, mirror= and repeat=." style=small

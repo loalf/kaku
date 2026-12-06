@@ -1,0 +1,190 @@
+# The kaku website: a documentation page ("Components", from the format
+# guide), desktop (1440) and mobile (390), in Light and Dark. Every page of
+# the docs uses this layout; only the article changes.
+#
+#   kaku check site/design/docs.kaku -e docs.png --strict
+#   kaku check site/design/docs.kaku --theme Dark -e docs-dark.png --strict
+#
+# Desktop: three columns in the 1200 content width. The sidebar (240) lists
+# every page by section, the article fills the middle (1200 - 240 - 192 -
+# 2*48 = 672, about 75 characters of 16px body text), and "On this page"
+# (192) follows the reader. Mobile: the sidebar becomes a bar under the nav
+# that opens it, and "On this page" is left out.
+#
+# The article shows every element the docs need: breadcrumb, title, lead,
+# headings, body text, inline code, a code block, a figure with its
+# caption, a table of options, a tip, the previous and next pages.
+import "system.kaku"
+
+page Docs bg={color.bg.canvas}
+board Desktop 0,0 w=1440 h=hug {color.bg.canvas} layout=column
+  use Nav w=fill Links/Docs.color={color.fg.default}
+  use DocsMain w=fill
+  use Footer w=fill
+
+# Mobile, 100 to the right of Desktop.
+board Mobile 1540,0 w=390 h=hug {color.bg.canvas} layout=column
+  use Nav w=fill Device=Mobile
+  use DocsMain w=fill Device=Mobile
+  use Footer w=fill Device=Mobile
+
+page Parts bg={color.bg.canvas}
+
+# ---- The page -----------------------------------------------------------
+
+component DocsMain 0,0 w=1440 h=hug {color.bg.canvas} layout=row align-items=start gap={space.xxxl} padding={space.xxxl},{space.margin},{space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 layout=column gap=0 padding=0,0,{space.sectionM},0 hide=Sidebar,Toc,Crumb show=Bar Article.padding=28,{space.marginM},0,{space.marginM} Title.style=h1m Lead.style=leadM Code.Device=Mobile Table.Device=Mobile Pager.Device=Mobile Tip.w=fill Shot.h=280 Art.w=240 Art.h=225
+  # Mobile only: where you are, and the button that opens the sidebar.
+  board Bar w=390 h=52 {color.bg.subtle} layout=row align-items=center gap={space.md} padding=0,{space.marginM} hidden
+    board Menu w=20 h=18 none
+      rect Line 2,3 16x2 {color.fg.default} r=1 repeat=3,0,5
+    text Where w=fill "The format  /  Components" style=navOn
+  use Sidebar
+  # Sections 40 apart, their parts 20 apart: a heading sits closer to its
+  # text than to the section above it.
+  board Article w=fill h=hug none layout=column gap=40
+    board Header w=fill h=hug none layout=column gap={space.lg}
+      text Crumb "The format  /  Components" style=small
+      text Title w=fill "Components" style=h1
+      text Lead w=fill "Anything that appears twice is a component: define it once, place copies with use, and change their texts and colours by name. Copies stay linked in Penpot." style=lead
+    board Define w=fill h=hug none layout=column gap=20
+      text H1 w=fill "Define and use" style=h2m
+      text P1 w=fill "A component is defined at the top level, like a board. It can hold any shapes, a layout, and copies of other components. Path/Name groups it in Penpot's assets panel." style=body
+      # Inline code: a text between texts, in a chip.
+      board P2 w=fill h=hug none layout=row wrap align-items=center gap=6
+        text A "Place a copy with" style=body
+        board Chip w=hug h=hug {color.bg.subtle} r=4 layout=row padding=1,6
+          text Code "use" style=codeIn
+        text B "and give each copy its own texts:" style=body
+      use CodeBlock name=Code
+      board Figure w=fill h=hug none layout=column gap={space.md}
+        board Shot w=fill h=340 {color.bg.subtle} r={radius.lg} layout=column align-items=center justify-content=center
+          image Art w=320 h=300 "../../docs/examples/pricing.png" r={radius.sm}
+        text Caption w=fill "kaku pricing.kaku -n Plans -s 2: the board above, at twice the size." typo={type.codeS} {color.fg.muted} align=center
+    board Override w=fill h=hug none layout=column gap=20
+      text H2 w=fill "Override by name" style=h2m
+      text P3 w=fill "A copy changes the shapes inside it by their names. Nothing else: not a stroke, a size or a layout option. For those, make a variant." style=body
+      use OptionTable name=Table
+      use Callout name=Tip w=fill Title="Tip" Body="Give the copies in a list one name (use Plan name=Card), and a variant line changes every one of them."
+    board End w=fill h=hug none layout=column gap={space.xl}
+      use Pager w=fill
+      board Meta w=fill h=hug none layout=row justify-content=space-between
+        text Edit "Edit this page on GitHub" typo={type.uiSm} {color.accent.text}
+        text Changed "Last changed in 0.1.12" style=small
+  use Toc
+
+# ---- Sidebar and contents ----------------------------------------------
+
+component Sidebar 2100,0 w=240 h=hug none layout=column gap={space.xxl}
+  board Start w=fill h=hug none layout=column gap=2
+    board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
+      text Head "Getting started" style=eyebrowMuted
+    use SideItem w=fill Label="Introduction"
+    use SideItem w=fill Label="Install"
+    use SideItem w=fill Label="Your first drawing"
+    use SideItem w=fill Label="Command line"
+  board Format w=fill h=hug none layout=column gap=2
+    board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
+      text Head "The format" style=eyebrowMuted
+    use SideItem w=fill Label="Lines and shapes"
+    use SideItem w=fill State=Active Label="Components"
+    use SideItem w=fill Label="Layouts"
+    use SideItem w=fill Label="Variants"
+    use SideItem w=fill Label="Design tokens"
+    use SideItem w=fill Label="Colours and options"
+    use SideItem w=fill Label="Imports"
+  board Check w=fill h=hug none layout=column gap=2
+    board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
+      text Head "Checking" style=eyebrowMuted
+    use SideItem w=fill Label="Lint"
+    use SideItem w=fill Label="Describe"
+    use SideItem w=fill Label="Check and diff"
+  board Tools w=fill h=hug none layout=column gap=2
+    board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
+      text Head "Tools" style=eyebrowMuted
+    use SideItem w=fill Label="VS Code and kaku serve"
+    use SideItem w=fill Label="Penpot and Figma"
+    use SideItem w=fill Label="Claude Code"
+  board Reference w=fill h=hug none layout=column gap=2
+    board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
+      text Head "Reference" style=eyebrowMuted
+    use SideItem w=fill Label="Specification"
+    use SideItem w=fill Label="Fonts"
+    use SideItem w=fill Label="Limitations"
+
+# The space above each group's first item comes from the heading's line
+# box; the items are 34 high with 12 inside.
+component SideItem 2400,0 w=240 h=34 none r={radius.sm} layout=row align-items=center padding=0,{space.md}
+  variant State=Default
+  variant State=Active {color.accent.soft} Label.style=navOn Label.color={color.accent.text}
+  text Label "Components" style=nav
+
+component Toc 2400,200 w=192 h=hug none layout=column gap={space.md}
+  text Head "On this page" style=eyebrowMuted
+  board Items w=fill h=hug none layout=column gap={space.sm}
+    use TocItem w=fill State=Active
+    use TocItem w=fill Label="Override by name"
+    use TocItem w=fill Label="Nested copies"
+    use TocItem w=fill Label="In Penpot and Figma"
+  board Rule w=fill h=1 {color.border.default}
+  text Md "View as Markdown" typo={type.uiSm} {color.accent.text}
+
+# The current heading has a seal bar and ink text.
+component TocItem 2400,450 w=192 h=hug none layout=row gap={space.md}
+  variant State=Default
+  variant State=Active Bar={color.accent.base} Label.style=navOn
+  rect Bar w=2 h=fill {color.border.default} r=1
+  text Label w=fill "Define and use" style=nav
+
+# ---- Article parts ------------------------------------------------------
+
+# A code block: the file name, a copy button, the lines: numbers (N) and
+# code (C, one text with [part]{.k} spans). Mobile: 12px, no numbers.
+component CodeBlock 0,2600 w=672 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column
+  variant Device=Desktop
+  variant Device=Mobile w=350 Code.padding=16,16,20,16 C.style=cS hide=N
+  board Top w=fill h=hug {color.code.bar} layout=row align-items=center justify-content=space-between padding=6,8,6,16
+    text File "pricing.kaku" style=comS
+    text Copy "Copy" typo={type.codeS} {color.code.fg}
+  board Code w=fill h=hug none layout=row gap=16 padding=20,24,24,8
+    text N w=24 "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11" align=right style=com
+    text C w=fill "[component]{.k} Plan w=280 h=hug style=row,card\n  [board]{.k} Info w=hug h=hug none layout=column\n    [text]{.k} Tier [\"Starter\"]{.s} style=tier\n    [text]{.k} Perk [\"For trying it out\"]{.s} style=perk\n  [text]{.k} Price [\"$0\"]{.s} style=price\n\n[board]{.k} Plans w=hug h=hug tint style=stack\n  [text]{.k} Heading [\"Choose a plan\"]{.s} style=head\n  [use]{.k} Plan\n  [use]{.k} Plan Tier=\"Pro\" Price=\"$12\"\n  [use]{.k} Plan Tier=\"Business\" Price=\"$49\"" style=c
+
+# What a copy can change. Desktop: two columns. Mobile: the option over
+# its meaning.
+component OptionTable 0,3100 w=672 h=hug {color.bg.surface} r={radius.lg} stroke={color.border.default}/1 layout=column
+  variant Device=Desktop
+  variant Device=Mobile w=350 Row.Device=Mobile hide=Head
+  # A fixed width, not fill: lint reports a hidden w=fill copy as given no space.
+  use TableHead name=Head w=672
+  use OptionRow name=Row w=fill
+  use OptionRow name=Row w=fill Key="Child=colour" Meaning="The fill of a shape."
+  use OptionRow name=Row w=fill Key="Child.color=C" Meaning="The colour of a text."
+  use OptionRow name=Row w=fill Key="hide=A,B" Meaning="Hides shapes; hidden shapes take no space in a layout."
+  use OptionRow name=Row w=fill Key="name=\"Layer\"" Meaning="Renames the copy, so other overrides can reach into it."
+
+component TableHead 1200,3100 w=672 h=hug {color.bg.subtle} r=14,14,0,0 layout=row gap={space.xl} padding=10,{space.xl}
+  variant Device=Desktop
+  variant Device=Mobile w=350 layout=column gap=2
+  text Option w=200 "Override" style=eyebrowMuted
+  text Meaning w=fill "What it changes" style=eyebrowMuted
+
+# A row: the override in code, what it does. A rule on top separates rows.
+component OptionRow 1200,3300 w=672 h=hug none layout=row align-items=start gap={space.xl} padding=14,{space.xl}
+  variant Device=Desktop
+  variant Device=Mobile w=350 layout=column gap={space.xs} Key.w=fill Rule.w=350
+  rect Rule 0,0 672x1 {color.border.default} absolute
+  text Key w=200 "Child=\"text\"" style=codeIn
+  text Meaning w=fill "Replaces the content of a text." style=body
+
+# Previous and next. Desktop: side by side. Mobile: stacked.
+component Pager 0,3750 w=672 h=hug none layout=row gap={space.lg}
+  variant Device=Desktop
+  variant Device=Mobile w=350 layout=column
+  board Prev w=fill h=hug style=card layout=column gap={space.xs} padding={space.lg},{space.xl}
+    text Dir "← Previous" style=small
+    text Page "Lines and shapes" style=strong
+  board Next w=fill h=hug style=card layout=column align-items=end gap={space.xs} padding={space.lg},{space.xl}
+    text Dir "Next →" style=small
+    text Page "Layouts" style=strong
