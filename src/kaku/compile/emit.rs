@@ -7,7 +7,7 @@
 //! are asked for: a render needs one page of many.
 
 use super::components::{CompMeta, component_id, component_names};
-use super::item::{Body, Item, geom_json, path_key};
+use super::item::{Body, Item, geom_json, path_key, round2};
 use super::*;
 
 /// What emitting a page needs from the whole drawing, shared by its pages.
@@ -156,6 +156,10 @@ impl Emitter<'_> {
                 let (x, y, w, h) = it.bounds();
                 geom_json(&mut m, x, y, w.max(0.01), h.max(0.01), 0.0);
             }
+            Body::Rect if it.contain => {
+                let (x, y, w, h) = it.contained();
+                geom_json(&mut m, x, y, w, h, it.rot);
+            }
             _ => geom_json(&mut m, it.x, it.y, it.w, it.h, it.rot),
         }
         m.insert("parentId".into(), json!(parent));
@@ -260,6 +264,26 @@ impl Emitter<'_> {
             };
             m.insert("layoutItemHSizing".into(), json!(hs.penpot()));
             m.insert("layoutItemVSizing".into(), json!(vs.penpot()));
+        }
+        if parent_lay.is_some()
+            && let Some(h) = flow::min_h(it).filter(|h| *h > 0.0)
+        {
+            m.insert("layoutItemMinH".into(), json!(h));
+        }
+        // A contained image is smaller than its slot in the layout: margins
+        // make up the rest, so Penpot lays it out where kaku did, and it
+        // keeps its size.
+        if it.contain && parent_lay.is_some() && !it.flow.absolute {
+            let (x, y, w, h) = it.contained();
+            let fix = json!(Sizing::Fix.penpot());
+            m.insert("layoutItemHSizing".into(), fix.clone());
+            m.insert("layoutItemVSizing".into(), fix);
+            m.insert("layoutItemMarginType".into(), json!("multiple"));
+            m.insert(
+                "layoutItemMargin".into(),
+                json!({"m1": round2(y - it.y), "m2": round2(it.x + it.w - x - w),
+                       "m3": round2(it.y + it.h - y - h), "m4": round2(x - it.x)}),
+            );
         }
         if let Some(pl) = parent_lay {
             if it.flow.absolute {

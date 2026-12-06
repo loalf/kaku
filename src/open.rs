@@ -12,7 +12,7 @@ use base64::Engine;
 
 use crate::diag::Diag;
 use crate::document::Document;
-use crate::fonts::{self, FontOptions, Fonts};
+use crate::fonts::{self, FontOptions, Fonts, RunFont};
 use crate::model::{Page, Shape};
 use crate::render::{self, Resources};
 use crate::{kaku, penpot};
@@ -202,6 +202,16 @@ impl Resources for Res<'_> {
             .measure_with_fallback(family, weight, style, size, text)
             // Rough average advance when no font at all is available.
             .unwrap_or(size * 0.5 * text.chars().count() as f64)
+    }
+
+    fn font_runs(
+        &self,
+        family: &str,
+        weight: &str,
+        style: &str,
+        text: &str,
+    ) -> Vec<(RunFont, String)> {
+        self.fonts.font_runs(family, weight, style, text)
     }
 
     fn font_metrics(&self, family: &str, weight: &str, style: &str) -> (f64, f64) {

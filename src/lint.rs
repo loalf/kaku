@@ -12,12 +12,13 @@ use anyhow::Result;
 
 use crate::diag::{self, Diag, Level};
 use crate::document::Document;
+use crate::fonts::RunFont;
 use crate::geom::{Point, Rect, fmt_num};
 use crate::kaku::Origin;
 use crate::model::{Fill, Page, ROOT_ID, Shape};
 use crate::open::{self, Input, Opened, Res};
 use crate::picture::DEFAULT_PAGE_BACKGROUND;
-use crate::render::{Resources, boolean, layout, path};
+use crate::render::{self, Resources, boolean, layout, path};
 
 type Poly = Vec<Vec<[f64; 2]>>;
 
@@ -36,6 +37,9 @@ pub(crate) struct Item<'a> {
     pub(crate) glyphs: Vec<Rect>,
     /// Text only: the words it shows.
     pub(crate) text: String,
+    /// Text only: characters its fonts lack, with the fallback family that
+    /// draws them or `None` when no font has them.
+    pub(crate) fallbacks: Vec<(Option<String>, String)>,
     /// Closed outline with a fill: something other shapes can sit on.
     pub(crate) solid: bool,
     /// Effective alpha of the top-most visible fill (0 when none).
@@ -277,6 +281,42 @@ struct TextBoxes {
     runs: Vec<Rect>,
     glyphs: Vec<Rect>,
     text: String,
+    fallbacks: Vec<(Option<String>, String)>,
+}
+
+/// The characters of `runs` their own fonts lack, by the family that draws
+/// them instead (`None`: no font has them), each character once.
+fn fallbacks(
+    runs: &[&crate::model::PositionData],
+    res: &dyn Resources,
+) -> Vec<(Option<String>, String)> {
+    let mut out: Vec<(Option<String>, String)> = Vec::new();
+    for r in runs.iter().filter(|r| !r.text.is_ascii()) {
+        let family = render::primary_family(r.font_family.as_deref().unwrap_or("sourcesanspro"));
+        let weight = r.font_weight.as_deref().unwrap_or("400");
+        let style = r.font_style.as_deref().unwrap_or("normal");
+        for (font, chars) in res.font_runs(&family, weight, style, &r.text) {
+            let family = match font {
+                RunFont::Own => continue,
+                RunFont::Fallback(f) => Some(f),
+                RunFont::Missing => None,
+            };
+            let i = match out.iter().position(|(f, _)| *f == family) {
+                Some(i) => i,
+                None => {
+                    out.push((family, String::new()));
+                    out.len() - 1
+                }
+            };
+            for c in chars.chars().filter(|c| !c.is_whitespace()) {
+                if !out[i].1.contains(c) {
+                    out[i].1.push(c);
+                }
+            }
+        }
+    }
+    out.retain(|(_, chars)| !chars.is_empty());
+    out
 }
 
 /// Glyph bands run from cap height to baseline, leaving out the line's
@@ -319,47 +359,81 @@ fn text_boxes(s: &Shape, res: &dyn Resources) -> TextBoxes {
             .map(|r| r.text.trim())
             .collect::<Vec<_>>()
             .join(" "),
+        fallbacks: fallbacks(&runs, res),
     }
 }
 
-/// First text leaf's (colour, alpha, size, weight).
+/// The first text leaf's (colour, alpha, size, weight).
 pub(crate) fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
-    fn first_leaf(v: &serde_json::Value) -> Option<&serde_json::Value> {
+    text_styles(s, false).into_iter().next()
+}
+
+/// Every text leaf's (colour, alpha, size, weight), in order: a text with
+/// `[text]{.style}` spans has several. `shown`: only leaves with something
+/// other than spaces.
+fn text_styles(s: &Shape, shown: bool) -> Vec<([f64; 3], f64, f64, u32)> {
+    fn leaves<'v>(v: &'v serde_json::Value, out: &mut Vec<&'v serde_json::Value>) {
         if v.get("text").is_some() {
-            return Some(v);
+            out.push(v);
         }
-        v.get("children")?.as_array()?.iter().find_map(first_leaf)
+        for c in v
+            .get("children")
+            .and_then(|c| c.as_array())
+            .into_iter()
+            .flatten()
+        {
+            leaves(c, out);
+        }
     }
     let num = |v: Option<&serde_json::Value>| -> Option<f64> {
         let v = v?;
         v.as_f64()
             .or_else(|| v.as_str()?.trim_end_matches("px").parse().ok())
     };
-    if let Some(leaf) = first_leaf(&s.content) {
-        let fill = leaf.get("fills")?.as_array()?.first()?;
-        let rgb = parse_rgb(fill.get("fillColor")?.as_str()?)?;
-        let alpha = fill
-            .get("fillOpacity")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1.0);
-        let size = num(leaf.get("fontSize")).unwrap_or(14.0);
-        let weight = num(leaf.get("fontWeight")).unwrap_or(400.0) as u32;
-        return Some((rgb, alpha, size, weight));
+    let mut found = Vec::new();
+    leaves(&s.content, &mut found);
+    if !found.is_empty() {
+        return found
+            .into_iter()
+            .filter(|leaf| {
+                !shown
+                    || leaf
+                        .get("text")
+                        .and_then(|t| t.as_str())
+                        .is_some_and(|t| !t.trim().is_empty())
+            })
+            .filter_map(|leaf| {
+                let fill = leaf.get("fills")?.as_array()?.first()?;
+                let rgb = parse_rgb(fill.get("fillColor")?.as_str()?)?;
+                let alpha = fill
+                    .get("fillOpacity")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(1.0);
+                let size = num(leaf.get("fontSize")).unwrap_or(14.0);
+                let weight = num(leaf.get("fontWeight")).unwrap_or(400.0) as u32;
+                Some((rgb, alpha, size, weight))
+            })
+            .collect();
     }
-    let pd = s.position_data.first()?;
-    let fill = pd.fills.first()?;
-    let rgb = parse_rgb(fill.fill_color.as_deref()?)?;
-    let size = pd
-        .font_size
-        .as_deref()
-        .and_then(|v| v.trim_end_matches("px").parse().ok())
-        .unwrap_or(14.0);
-    let weight = pd
-        .font_weight
-        .as_deref()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(400);
-    Some((rgb, fill.fill_opacity.unwrap_or(1.0), size, weight))
+    s.position_data
+        .iter()
+        .filter(|pd| !shown || !pd.text.trim().is_empty())
+        .filter_map(|pd| {
+            let fill = pd.fills.first()?;
+            let rgb = parse_rgb(fill.fill_color.as_deref()?)?;
+            let size = pd
+                .font_size
+                .as_deref()
+                .and_then(|v| v.trim_end_matches("px").parse().ok())
+                .unwrap_or(14.0);
+            let weight = pd
+                .font_weight
+                .as_deref()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(400);
+            Some((rgb, fill.fill_opacity.unwrap_or(1.0), size, weight))
+        })
+        .collect()
 }
 
 /// The font size from which a word alone on a text's last line is reported.
@@ -392,7 +466,13 @@ pub(crate) struct TextContrast {
 pub(crate) fn text_contrast(page: &Page, items: &[Item], i: usize) -> Option<TextContrast> {
     let it = &items[i];
     let s = it.s;
-    let (rgb, alpha, size, weight) = text_style(s)?;
+    let mut styles = text_styles(s, true);
+    if styles.is_empty() {
+        styles.extend(text_style(s));
+    }
+    if styles.is_empty() {
+        return None;
+    }
     let center = it.bbox.center();
     let mut backdrop: Option<([f64; 3], String)> = None;
     for b in items[..i].iter().rev() {
@@ -419,13 +499,19 @@ pub(crate) fn text_contrast(page: &Page, items: &[Item], i: usize) -> Option<Tex
         },
     };
     let (bg, bg_name) = backdrop?;
-    let fg = blend(rgb, alpha * s.opacity.unwrap_or(1.0), bg);
-    let large = size >= 24.0 || (size >= 18.66 && weight >= 700);
-    Some(TextContrast {
-        ratio: contrast(fg, bg),
-        needed: if large { 3.0 } else { 4.5 },
-        backdrop: bg_name,
-    })
+    // The part of the text that stands out least, against what it needs.
+    styles
+        .into_iter()
+        .map(|(rgb, alpha, size, weight)| {
+            let fg = blend(rgb, alpha * s.opacity.unwrap_or(1.0), bg);
+            let large = size >= 24.0 || (size >= 18.66 && weight >= 700);
+            TextContrast {
+                ratio: contrast(fg, bg),
+                needed: if large { 3.0 } else { 4.5 },
+                backdrop: bg_name.clone(),
+            }
+        })
+        .min_by(|a, b| (a.ratio / a.needed).total_cmp(&(b.ratio / b.needed)))
 }
 
 /// Collects the drawable shapes of a page in paint order.
@@ -457,10 +543,10 @@ impl<'a> Collector<'a> {
         };
         let opacity = opacity * s.opacity.unwrap_or(1.0);
         if !s.is_group() {
-            let (mut glyphs, mut text) = (Vec::new(), String::new());
+            let (mut glyphs, mut text, mut fallbacks) = (Vec::new(), String::new(), Vec::new());
             let (outline, bbox) = if s.is_text() {
                 let t = text_boxes(s, self.res);
-                (glyphs, text) = (t.glyphs, t.text);
+                (glyphs, text, fallbacks) = (t.glyphs, t.text, t.fallbacks);
                 let bbox = Rect::join(t.runs).unwrap_or_else(|| s.points_rect());
                 (rect_poly(&bbox), bbox)
             } else {
@@ -483,6 +569,7 @@ impl<'a> Collector<'a> {
                 outline,
                 glyphs,
                 text,
+                fallbacks,
                 solid: closed && fill_alpha > 0.0,
                 fill_alpha,
                 fill_rgb,
@@ -822,6 +909,22 @@ impl<'a> Linter<'a> {
                         "'{word}' is {}px wide, more than the {}px box",
                         fmt_num(w.ceil()),
                         fmt_num(s.width.round())
+                    ),
+                ));
+            }
+        }
+
+        for (family, chars) in &it.fallbacks {
+            if family.is_none() {
+                let codes: Vec<String> = chars
+                    .chars()
+                    .map(|c| format!("U+{:04X}", c as u32))
+                    .collect();
+                found.push((
+                    Level::Warning,
+                    format!(
+                        "no font has {chars} ({}), so it is drawn as a box: use another character, or draw it as a shape",
+                        codes.join(", ")
                     ),
                 ));
             }

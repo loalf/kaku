@@ -935,3 +935,94 @@ fn align_on_a_text_without_a_box_is_a_warning() {
         assert!(warned(src).is_empty(), "{src}");
     }
 }
+
+#[test]
+fn a_hidden_fill_shape_is_not_short_of_space() {
+    let b = build(
+        "board B 0,0 500x200
+  use Row 20,20 Device=Mobile
+component Row 300x40 layout=row gap=8
+  variant Device=Desktop
+  variant Device=Mobile w=200 hide=Rule
+  text Label \"Label\"
+  rect Rule w=fill h=1 #999999
+",
+    )
+    .unwrap();
+    let notes: Vec<&str> = b.notes.iter().map(|d| d.msg.as_str()).collect();
+    assert!(!notes.iter().any(|m| m.contains("no space")), "{notes:?}");
+}
+
+#[test]
+fn spans_are_split_from_plain_text() {
+    use super::text::spans;
+    let s =
+        |names: &[&str], t: &str| (names.iter().map(|n| n.to_string()).collect(), t.to_string());
+    assert_eq!(
+        spans("[const]{.kw} x = [\"a\"]{.str .em};"),
+        vec![
+            s(&["kw"], "const"),
+            s(&[], " x = "),
+            s(&["str", "em"], "\"a\""),
+            s(&[], ";")
+        ]
+    );
+    // Brackets that don't make a span stay as written.
+    for plain in ["items[0]", "[a] {.kw}", "[a]{kw}", "[a]{.}", "[[a]{.kw}"] {
+        let parts = spans(plain);
+        assert!(
+            parts.iter().any(|(n, _)| n.is_empty()),
+            "{plain}: {parts:?}"
+        );
+        let text: String = parts.iter().map(|(_, t)| t.as_str()).collect();
+        if plain != "[[a]{.kw}" {
+            assert_eq!(text, plain);
+        }
+    }
+    assert_eq!(spans("[[a]{.kw}"), vec![s(&[], "["), s(&["kw"], "a")]);
+}
+
+#[test]
+fn spans_take_their_styles_colour_font_and_flags() {
+    let b = build(
+        "style kw #FF0000 weight=bold
+style com color=#888888 italic font=\"Fira Code\"
+board B 0,0 400x100
+  text T 10,10 \"[if]{.kw} x **then [y]{.com}** z\" #000000
+  use C 10,50 Label=\"[a]{.kw}b\"
+component C 100x20
+  text Label 0,0 \"x\"
+",
+    )
+    .unwrap();
+    let t = shape(&b, "T");
+    let leaves = t["content"]["children"][0]["children"][0]["children"]
+        .as_array()
+        .unwrap();
+    let texts: Vec<&str> = leaves.iter().map(|l| l["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["if", " x ", "then ", "y", " z"]);
+    assert_eq!(leaves[0]["fills"][0]["fillColor"], "#FF0000");
+    assert_eq!(leaves[0]["fontWeight"], "700");
+    assert_eq!(leaves[1]["fills"][0]["fillColor"], "#000000");
+    // Bold carries into the span, which adds its own font and slant.
+    assert_eq!(leaves[3]["fontWeight"], "700");
+    assert_eq!(leaves[3]["fontStyle"], "italic");
+    assert_eq!(leaves[3]["fontFamily"], "Fira Code");
+    assert_eq!(leaves[3]["fills"][0]["fillColor"], "#888888");
+    assert_eq!(leaves[4]["fontWeight"], "400");
+    // Overrides take spans too.
+    let labels: Vec<Value> = b.pages[0]
+        .shapes()
+        .into_iter()
+        .filter(|s| s["name"] == "Label")
+        .collect();
+    assert!(labels.iter().any(|l| {
+        l["content"]["children"][0]["children"][0]["children"][0]["fills"][0]["fillColor"]
+            == "#FF0000"
+    }));
+    // An unknown style is an error.
+    let Err(e) = build("board B 0,0 100x100\n  text T 0,0 \"[a]{.nope}\"\n") else {
+        panic!("an unknown span style compiles");
+    };
+    assert!(e[0].msg.contains("unknown style 'nope'"), "{e:?}");
+}

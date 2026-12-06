@@ -20,6 +20,11 @@ which allows redistributing them:
 | `noto-sans-symbols-2-*.ttf` | Noto Sans Symbols 2 | Google |
 | `plus-jakarta-sans-*.ttf` | Plus Jakarta Sans | Tokotype, Google Fonts |
 
+Most were downloaded before kaku asked Google Fonts for every character
+set (`subset=all`), so they hold only Latin characters; that is all the
+drawings use them for. Noto Sans Symbols 2 is the whole font, for its
+symbols.
+
 A drawing added to the repository that needs another font fails the snapshot
 test until that font is added here: render it once with kaku, which downloads
 the font into its cache (`~/Library/Caches/kaku/fonts` on macOS,

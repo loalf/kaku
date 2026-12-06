@@ -17,6 +17,7 @@ mod text;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
+use crate::fonts::RunFont;
 use crate::geom::{Rect, fmt_num};
 use crate::model::{Page, Shape};
 use crate::xml::{El, Node};
@@ -33,6 +34,17 @@ pub trait Resources {
     fn measure_text(&self, family: &str, weight: &str, style: &str, size: f64, text: &str) -> f64;
     /// (ascent, descent) per em of the font used for a family.
     fn font_metrics(&self, family: &str, weight: &str, style: &str) -> (f64, f64);
+    /// `text` in stretches drawn by one font each (see
+    /// [`crate::fonts::Fonts::font_runs`]).
+    fn font_runs(
+        &self,
+        _family: &str,
+        _weight: &str,
+        _style: &str,
+        text: &str,
+    ) -> Vec<(RunFont, String)> {
+        vec![(RunFont::Own, text.to_string())]
+    }
 }
 
 pub struct Renderer<'a> {

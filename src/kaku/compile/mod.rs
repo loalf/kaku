@@ -530,9 +530,13 @@ impl Compiler<'_> {
         let strokes = p.all("stroke");
         if n.kind == Kind::Image {
             let fit = p.get("fit").unwrap_or_else(|| "cover".into());
-            if fit != "cover" && fit != "stretch" {
-                self.err(n.line, format!("fit must be cover or stretch, not '{fit}'"));
+            if !["cover", "contain", "stretch"].contains(&fit.as_str()) {
+                self.err(
+                    n.line,
+                    format!("fit must be cover, contain or stretch, not '{fit}'"),
+                );
             }
+            item.contain = fit == "contain";
             if !fill_specs.is_empty() {
                 self.err(n.line, "image takes no fill colour");
             }

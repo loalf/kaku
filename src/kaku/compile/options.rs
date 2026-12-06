@@ -240,7 +240,7 @@ pub(super) fn parse_num(s: &str) -> Option<f64> {
 impl Compiler<'_> {
     /// `unknown style 'logo'`, with the styles there are, and the
     /// typography token the name may have meant (`typo={web.logo}`).
-    fn unknown_style(&self, name: &str) -> String {
+    pub(super) fn unknown_style(&self, name: &str) -> String {
         let styles: Vec<&str> = self.doc.styles.keys().map(String::as_str).collect();
         let known = if styles.is_empty() {
             "no styles are defined".to_string()

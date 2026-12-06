@@ -49,31 +49,104 @@ pub(super) fn variant_id(weight: &str, italic: bool) -> String {
     }
 }
 
-/// The runs of one paragraph: `**bold**` parts get weight 700.
-pub(super) fn text_runs(line: &str, attrs: &Value) -> Vec<Value> {
-    let parts: Vec<&str> = line.split("**").collect();
-    let mut out = Vec::new();
-    for (i, part) in parts.iter().enumerate() {
-        if part.is_empty() {
-            continue;
-        }
-        let mut leaf = attrs.clone();
-        if i % 2 == 1 {
-            let italic = attrs["fontStyle"] == "italic";
-            leaf["fontWeight"] = json!("700");
-            leaf["fontVariantId"] = json!(variant_id("700", italic));
-            if let Some(m) = leaf.as_object_mut() {
-                m.remove("typographyRefId");
-                m.remove("typographyRefFile");
+/// A paragraph's parts: plain text (no style names), and `[text]{.style}`
+/// spans with the names of their styles (`{.kw .strong}` gives two). A `[`
+/// that doesn't start a span is plain text: `items[0]` stays as written.
+pub(super) fn spans(line: &str) -> Vec<(Vec<String>, String)> {
+    let mut out: Vec<(Vec<String>, String)> = Vec::new();
+    let mut plain = String::new();
+    let mut rest = line;
+    while let Some(open) = rest.find('[') {
+        let after = &rest[open + 1..];
+        let span = after.find(']').and_then(|close| {
+            if after[..close].contains('[') {
+                return None;
+            }
+            let attrs = after[close + 1..].strip_prefix('{')?;
+            let end = attrs.find('}')?;
+            let names: Vec<String> = attrs[..end]
+                .split_whitespace()
+                .map(|n| {
+                    n.strip_prefix('.')
+                        .filter(|n| !n.is_empty())
+                        .map(String::from)
+                })
+                .collect::<Option<_>>()?;
+            (!names.is_empty()).then(|| (names, after[..close].to_string(), close + 2 + end + 1))
+        });
+        match span {
+            Some((names, text, len)) => {
+                plain.push_str(&rest[..open]);
+                if !plain.is_empty() {
+                    out.push((Vec::new(), std::mem::take(&mut plain)));
+                }
+                out.push((names, text));
+                rest = &after[len..];
+            }
+            None => {
+                plain.push_str(&rest[..=open]);
+                rest = after;
             }
         }
-        leaf["text"] = json!(part);
-        out.push(leaf);
+    }
+    plain.push_str(rest);
+    if !plain.is_empty() {
+        out.push((Vec::new(), plain));
+    }
+    out
+}
+
+/// The runs of one paragraph from its parts, each with its attributes:
+/// `**bold**` parts get weight 700, and bold may start in one part and end
+/// in another.
+pub(super) fn text_runs(base: &Value, parts: &[(Value, String)]) -> Vec<Value> {
+    let mut out = Vec::new();
+    let mut bold = false;
+    for (attrs, text) in parts {
+        for (i, part) in text.split("**").enumerate() {
+            if i > 0 {
+                bold = !bold;
+            }
+            if part.is_empty() {
+                continue;
+            }
+            let mut leaf = attrs.clone();
+            if bold {
+                let italic = attrs["fontStyle"] == "italic";
+                leaf["fontWeight"] = json!("700");
+                leaf["fontVariantId"] = json!(variant_id("700", italic));
+                unlink_typography(&mut leaf);
+            }
+            leaf["text"] = json!(part);
+            out.push(leaf);
+        }
     }
     if out.is_empty() {
-        let mut leaf = attrs.clone();
+        let mut leaf = base.clone();
         leaf["text"] = json!("");
         out.push(leaf);
+    }
+    out
+}
+
+fn unlink_typography(leaf: &mut Value) {
+    if let Some(m) = leaf.as_object_mut() {
+        m.remove("typographyRefId");
+        m.remove("typographyRefFile");
+    }
+}
+
+/// The style names `[text]{.style}` spans use in `content`.
+pub(super) fn span_styles(content: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in content.split('\n') {
+        for (names, _) in spans(line) {
+            for n in names {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+        }
     }
     out
 }
@@ -171,6 +244,58 @@ pub fn text_fonts(doc: &Doc, themes: &[String]) -> (Vec<(String, String, String)
             }
         }
     }
+    // `[text]{.style}` spans in another font, weight or slant need it in
+    // every family and weight in use (a span's font is its text's unless
+    // its style sets one).
+    let token_text = |v: &str| match tokens::reference(v).and_then(|r| tk.get(r)) {
+        Some((_, Resolved::Text(t))) => Some(t.clone()),
+        _ => None,
+    };
+    let mut changes: Vec<(Option<String>, Option<String>, bool)> = Vec::new();
+    for name in texts.iter().flat_map(|t| span_styles(t)) {
+        let Some(st) = doc.styles.get(&name) else {
+            continue;
+        };
+        let get = |k: &str| {
+            st.props
+                .iter()
+                .rev()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.as_str())
+        };
+        let typo = match get("typo")
+            .and_then(tokens::reference)
+            .and_then(|r| tk.get(r))
+        {
+            Some((_, Resolved::Typo(t))) => t.clone(),
+            _ => tokens::Typo::default(),
+        };
+        let font = get("font")
+            .map(|f| token_text(f).unwrap_or_else(|| f.to_string()))
+            .or(typo.font);
+        let weight = get("weight")
+            .and_then(|w| token_text(w).or_else(|| weight_value(w)))
+            .or(typo.weight);
+        let italic = st
+            .args
+            .iter()
+            .any(|a| matches!(a, Arg::Word(w) if w == "italic"));
+        if (font.is_some() || weight.is_some() || italic)
+            && !changes.contains(&(font.clone(), weight.clone(), italic))
+        {
+            changes.push((font, weight, italic));
+        }
+    }
+    let own = fonts.clone();
+    for (font, weight, italic) in changes {
+        for (f, w, st) in own.iter().cloned() {
+            fonts.push((
+                font.clone().unwrap_or(f),
+                weight.clone().unwrap_or(w),
+                if italic { "italic".into() } else { st },
+            ));
+        }
+    }
     // `**bold**` runs need the bold face of every family in use.
     if texts.iter().any(|t| t.contains("**")) {
         let families: Vec<(String, String)> = fonts
@@ -187,6 +312,143 @@ pub fn text_fonts(doc: &Doc, themes: &[String]) -> (Vec<(String, String, String)
 }
 
 impl Compiler<'_> {
+    /// The runs of one paragraph of a text whose own attributes are
+    /// `attrs`: its `[text]{.style}` spans get their styles' attributes.
+    pub(super) fn runs(&mut self, text: &str, attrs: &Value, line: usize) -> Vec<Value> {
+        let parts: Vec<(Value, String)> = spans(text)
+            .into_iter()
+            .map(|(names, t)| {
+                let a = if names.is_empty() {
+                    attrs.clone()
+                } else {
+                    self.span_attrs(attrs, &names, line)
+                };
+                (a, t)
+            })
+            .collect();
+        text_runs(attrs, &parts)
+    }
+
+    /// A span's attributes: the text's own, changed by what its styles set
+    /// of colour, font, size, weight, letter spacing and the text flags.
+    /// The rest of a style (line height, alignment, sizes) is the whole
+    /// text's, and a span leaves it alone.
+    fn span_attrs(&mut self, base: &Value, names: &[String], line: usize) -> Value {
+        let mut a = base.clone();
+        let mut font_changed = false;
+        for name in names {
+            let Some(st) = self.doc.styles.get(name).cloned() else {
+                let msg = self.unknown_style(name);
+                self.err(line, msg);
+                continue;
+            };
+            let set_color =
+                |this: &mut Self, a: &mut Value, spec: &str| match this.color(spec, line) {
+                    Ok(c) => a["fills"] = json!([this.color_fill(&c)]),
+                    Err(e) => this.errors.push(e),
+                };
+            for arg in &st.args {
+                let Arg::Word(w) = arg else { continue };
+                match w.as_str() {
+                    "italic" => {
+                        a["fontStyle"] = json!("italic");
+                        font_changed = true;
+                    }
+                    "underline" => a["textDecoration"] = json!("underline"),
+                    "strike" => a["textDecoration"] = json!("line-through"),
+                    "upper" => a["textTransform"] = json!("uppercase"),
+                    "lower" => a["textTransform"] = json!("lowercase"),
+                    "capitalize" => a["textTransform"] = json!("capitalize"),
+                    "hidden" | "absolute" => {}
+                    colour => set_color(self, &mut a, colour),
+                }
+            }
+            let mut typo = tokens::Typo::default();
+            if let Some((_, spec)) = st.props.iter().rev().find(|(k, _)| k == "typo") {
+                match tokens::reference(spec).map(|r| self.token(r, "typography", line)) {
+                    Some(Ok(Resolved::Typo(t))) => typo = t.clone(),
+                    Some(Err(e)) => self.errors.push(e),
+                    _ => self.err(
+                        line,
+                        format!("typo= takes a typography token, not '{spec}'"),
+                    ),
+                }
+            }
+            let get = |k: &str| {
+                st.props
+                    .iter()
+                    .rev()
+                    .find(|(key, _)| key == k)
+                    .map(|(_, v)| v.clone())
+            };
+            let text_tok = |this: &Self, spec: &str, attr: &str| match tokens::reference(spec) {
+                Some(r) => this.token(r, attr, line).ok().cloned(),
+                None => None,
+            };
+            let family = match get("font") {
+                Some(f) => match text_tok(self, &f, "font-family") {
+                    Some(Resolved::Text(v)) => Some(v),
+                    _ => Some(f),
+                },
+                None => typo.font.clone(),
+            };
+            if let Some(f) = family {
+                let (id, family) = font_ids(&f);
+                a["fontId"] = json!(id);
+                a["fontFamily"] = json!(family);
+                font_changed = true;
+            }
+            let weight = match get("weight") {
+                Some(w) => match text_tok(self, &w, "font-weight") {
+                    Some(Resolved::Text(v)) => Some(v),
+                    _ => weight_value(&w).or_else(|| {
+                        self.err(
+                            line,
+                            format!("weight must be 100..900 or a name like bold, not '{w}'"),
+                        );
+                        None
+                    }),
+                },
+                None => typo.weight.clone(),
+            };
+            if let Some(w) = weight {
+                a["fontWeight"] = json!(w);
+                font_changed = true;
+            }
+            for (key, attr, field, from_typo) in [
+                ("size", "font-size", "fontSize", typo.size),
+                ("ls", "letter-spacing", "letterSpacing", typo.ls),
+            ] {
+                let v = match get(key) {
+                    Some(v) => match text_tok(self, &v, attr) {
+                        Some(Resolved::Num(n)) => Some(n),
+                        _ => parse_num(&v).or_else(|| {
+                            self.err(line, format!("{key} must be a number, not '{v}'"));
+                            None
+                        }),
+                    },
+                    None => from_typo,
+                };
+                if let Some(v) = v {
+                    a[field] = json!(crate::geom::fmt_num(v));
+                    font_changed = true;
+                }
+            }
+            for k in ["color", "fill"] {
+                if let Some(c) = get(k) {
+                    set_color(self, &mut a, &c);
+                }
+            }
+        }
+        if font_changed {
+            let italic = a["fontStyle"] == "italic";
+            let weight = a["fontWeight"].as_str().unwrap_or("400").to_string();
+            a["fontVariantId"] = json!(variant_id(&weight, italic));
+            unlink_typography(&mut a);
+        }
+        a
+    }
+
     /// Size of a text box after layout (auto-width and auto-height grow).
     /// Where the box is does not change it.
     pub(super) fn measure_text(
@@ -523,7 +785,7 @@ impl Compiler<'_> {
                 let mut para = attrs.clone();
                 para["type"] = json!("paragraph");
                 para["key"] = json!(format!("p{i}"));
-                para["children"] = Value::Array(text_runs(text, &attrs));
+                para["children"] = Value::Array(self.runs(text, &attrs, line));
                 para
             })
             .collect();

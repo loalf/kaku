@@ -460,6 +460,24 @@ text NAME X,Y [WxH] "content" [colour] [options]
 the content of each paragraph is split at `**`, and every second part gets
 weight 700. There is no way to write a literal `**`.
 
+**Spans.** `[TEXT]{.NAME}` in a paragraph is a span: TEXT with the style
+NAME (section 9) applied on top of the text's own attributes.
+`{.A .B}` applies A, then B (later wins). TEXT may not contain `[` or `]`;
+a `[` that doesn't start a span is literal text. `**` toggles bold across
+spans. A span takes these parts of its styles and ignores the rest (line
+height, alignment, sizes, which belong to the whole text): bare-word and
+`color=`/`fill=` colours, `font=`, `size=`, `weight=`, `ls=`, `typo=` (its
+font, size, weight and letter spacing) and the flags `italic`, `underline`,
+`strike`, `upper`, `lower`, `capitalize`. Naming a style that doesn't exist
+is an error. Changing a span's font, size, weight, slant or letter spacing
+unlinks it from a library typography.
+
+**Missing characters.** A character the text's font has no glyph for is
+drawn with the first of Source Sans Pro and the fallback fonts (chosen by
+script: Noto Sans JP, SC, KR, Arabic, Symbols 2, Noto Color Emoji...)
+that has it; the rest of the text keeps its font. A character none of them
+has is drawn as the font's missing-glyph box.
+
 **Box.** X,Y is the top-left of the text box. The box's size is one of:
 
 | Given | Sizing | Box |
@@ -510,6 +528,10 @@ PNG, JPEG or WebP (by content, not by extension). The image is embedded in
 the output.
 
 `fit=cover` (default) keeps the image's aspect ratio and fills the box.
+`fit=contain` keeps the aspect ratio and shows the whole image: the shape is
+the largest box with the image's proportions that fits in the given one,
+centred in it. In a layout the given box is the image's place, and the
+difference is written to Penpot as layout margins.
 `fit=stretch` stretches it to the box. `r=` rounds the corners.
 
 ### 7.7 Layouts
@@ -573,7 +595,10 @@ isn't in a layout. Texts size as in section 7.5. A `text` MUST NOT have
 
 **Least size.** The layout sizes boards from the least size of their
 shapes. A shape's least size along an axis is its size; for a board that
-hugs, the least size its content needs; for a shape that fills, **0**.
+hugs, the least size its content needs; for a shape that fills, **0**,
+except the height of a board with a layout, which is what its content
+needs (as for a board that hugs). A filling board is never made shorter
+than that: such a board in a grid makes its row as tall as its content.
 
 #### Rows and columns
 
@@ -1135,8 +1160,8 @@ These are candidates for a later version of the format:
   end colours) would make gradients from web designs easier to copy.
 - **Stop positions.** Gradient stops are always evenly spaced.
 - **Gradient strokes and text** are not supported.
-- **Layout.** Layouts (section 7.7) have no minimum or maximum sizes, no
-  margins, no z-index, no reversed or wrapping columns, no `stretch`
+- **Layout.** Layouts (section 7.7) have no minimum or maximum sizes
+  (except a filling board's content height), no margins, no z-index, no reversed or wrapping columns, no `stretch`
   alignment (use `fill`), no `align-content` (wrapped lines start at the
   top), no grid areas or column-first grids, and `fr` tracks that span
   several tracks don't widen. `kaku figma` writes layouts as fixed

@@ -5,6 +5,7 @@
 //! those runs (instead of re-flowing the paragraph tree) keeps line breaks
 //! identical to what the user saw in Penpot.
 
+use crate::fonts::RunFont;
 use crate::geom::fmt_num;
 use crate::model::{Fill, PositionData, Shape};
 use crate::xml::{El, Node};
@@ -149,10 +150,31 @@ impl Renderer<'_> {
         }
         el.set_style("white-space", "pre");
         el.set_style("fill", format!("url(#fill-{index}-{rid})"));
-        el.push(Node::Text(apply_text_transform(
-            &data.text,
-            data.text_transform.as_deref(),
-        )));
+        let text = apply_text_transform(&data.text, data.text_transform.as_deref());
+        // Characters the font lacks go in a tspan in the font that has
+        // them. Left to resvg, a fallback font that has every character of
+        // the run would draw all of it.
+        let primary = primary_family(family_css);
+        for (font, run) in self.res.font_runs(&primary, weight, style, &text) {
+            match font {
+                RunFont::Fallback(f) => {
+                    // The ideographic baseline sits at each font's descent:
+                    // put the fallback on the text's own font's baseline.
+                    let size = data
+                        .font_size
+                        .as_deref()
+                        .and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok())
+                        .unwrap_or(14.0);
+                    let (_, descent) = self.res.font_metrics(&primary, weight, style);
+                    let mut span = El::new("tspan");
+                    span.set_style("font-family", format!("\"{f}\""));
+                    span.set_style("dominant-baseline", "alphabetic");
+                    span.set_style("baseline-shift", format!("{}px", fmt_num(descent * size)));
+                    el.push(span.child(Node::Text(run)));
+                }
+                _ => el.push(Node::Text(run)),
+            }
+        }
         el
     }
 

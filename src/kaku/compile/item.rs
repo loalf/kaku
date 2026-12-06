@@ -80,6 +80,8 @@ pub(super) struct Item {
     pub(super) flow: Flow,
     /// The board that holds a component's variants.
     pub(super) variant_container: bool,
+    /// An image with `fit=contain`: drawn whole, in the middle of its box.
+    pub(super) contain: bool,
 }
 
 pub(super) fn rotate_point(p: P, c: P, deg: f64) -> P {
@@ -131,7 +133,28 @@ impl Item {
             lay: None,
             flow: Flow::default(),
             variant_container: false,
+            contain: false,
         }
+    }
+
+    /// The box an image with `fit=contain` is drawn in: as large as fits
+    /// in its own box with the picture's proportions, in the middle of it.
+    pub(super) fn contained(&self) -> (f64, f64, f64, f64) {
+        let size = self.fills.iter().find_map(|f| {
+            let img = f.get("fillImage")?;
+            Some((img["width"].as_f64()?, img["height"].as_f64()?))
+        });
+        let Some((iw, ih)) = size.filter(|(w, h)| *w > 0.0 && *h > 0.0) else {
+            return (self.x, self.y, self.w, self.h);
+        };
+        let scale = (self.w / iw).min(self.h / ih);
+        let (w, h) = (round2(iw * scale), round2(ih * scale));
+        (
+            round2(self.x + (self.w - w) / 2.0),
+            round2(self.y + (self.h - h) / 2.0),
+            w,
+            h,
+        )
     }
 
     pub(super) fn children_mut(&mut self) -> Option<&mut Vec<Item>> {

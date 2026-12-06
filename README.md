@@ -536,6 +536,11 @@ is drawn in 700), with a warning. A family Google Fonts doesn't have is
 remembered for a week, so it costs no request on every run. If no source has
 the family, Source Sans Pro is used and a warning is printed.
 
+kaku downloads a family's whole font, every script it covers: a Japanese
+font with its kana and kanji, Inter with Greek and Cyrillic. Characters a
+text's font lacks are drawn from a fallback font chosen by script (Noto Sans
+JP, Noto Sans Symbols 2, Noto Color Emoji...), and only those characters.
+
 ## How it works
 
 A `.kaku` drawing compiles to shapes in Penpot's shape model, the same shapes

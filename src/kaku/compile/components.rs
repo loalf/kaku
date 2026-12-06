@@ -3,7 +3,6 @@
 use super::item::{Body, Item};
 use super::options::{CHILD_KEYS, usage};
 use super::paint::recolor;
-use super::text::text_runs;
 use super::*;
 
 /// Splits `Button/Primary` into Penpot's (path, name, full name).
@@ -424,7 +423,7 @@ impl Compiler<'_> {
         let is_text = matches!(c.body, Body::Text { .. });
         let is_image = c.fills.iter().any(|f| f.get("fillImage").is_some());
         match attr {
-            "" if is_text => self.set_text(c, value),
+            "" if is_text => self.set_text(c, value, line),
             "color" if is_text => match self.color(value, line) {
                 Ok(col) => {
                     let fill = self.color_fill(&col);
@@ -477,7 +476,7 @@ impl Compiler<'_> {
         }
     }
 
-    pub(super) fn set_text(&mut self, c: &mut Item, value: &str) {
+    pub(super) fn set_text(&mut self, c: &mut Item, value: &str, line: usize) {
         let Body::Text { content, grow } = &mut c.body else {
             return;
         };
@@ -499,7 +498,7 @@ impl Compiler<'_> {
             .enumerate()
             .map(|(i, t)| {
                 let mut p = para.clone();
-                p["children"] = Value::Array(text_runs(t, &attrs));
+                p["children"] = Value::Array(self.runs(t, &attrs, line));
                 p["key"] = json!(format!("p{i}"));
                 p
             })

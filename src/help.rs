@@ -249,7 +249,7 @@ pub static TOPICS: &[Topic] = &[
     },
     Topic {
         name: "text",
-        summary: "text boxes, wrapping, **bold**, font options and their defaults",
+        summary: "text boxes, wrapping, **bold**, [spans]{.style}, font options and their defaults",
         guide: None,
         spec: &["7.5 Text"],
         aliases: &[
@@ -268,7 +268,7 @@ pub static TOPICS: &[Topic] = &[
     },
     Topic {
         name: "images",
-        summary: "image: files, fit=cover|stretch",
+        summary: "image: files, fit=cover|contain|stretch",
         guide: None,
         spec: &["7.6 Images"],
         aliases: &["photo", "picture", "fit", "png"],

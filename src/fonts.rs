@@ -100,6 +100,8 @@ pub struct Fonts {
     /// the same words come back in every copy of a component and again when
     /// the compiled drawing is rendered.
     advances: Mutex<HashMap<fontdb::ID, Advances>>,
+    /// Whether a face has every printable ASCII character.
+    ascii: Mutex<HashMap<fontdb::ID, bool>>,
 }
 
 /// Texts shaped with one face: each one's advance in font units, and the
@@ -340,7 +342,14 @@ struct Catalog {
     /// When Google Fonts was asked, in seconds since the Unix epoch.
     checked: u64,
     sources: Vec<Source>,
+    /// [`CATALOG_VERSION`] when it was written; older catalogs are asked
+    /// for again.
+    #[serde(default)]
+    version: u32,
 }
+
+/// Catalogs before version 2 point at files with only Latin characters.
+const CATALOG_VERSION: u32 = 2;
 
 fn catalog_path(dir: &Path, slug: &str) -> PathBuf {
     dir.join(format!("{slug}.json"))
@@ -355,17 +364,24 @@ fn write_catalog(dir: &Path, slug: &str, sources: &[Source]) {
     let catalog = Catalog {
         checked: now(),
         sources: sources.to_vec(),
+        version: CATALOG_VERSION,
     };
     if let Ok(json) = serde_json::to_vec_pretty(&catalog) {
         write_atomic(&catalog_path(dir, slug), &json).ok();
     }
 }
 
-/// Remove a family's cached files that are not among its variants: older
-/// kaku saved the closest weight under the name of the one asked for.
-fn prune(dir: &Path, slug: &str, sources: &[Source]) {
+/// Remove a family's cached files that are not among its variants (older
+/// kaku saved the closest weight under the name of the one asked for), and
+/// those whose address changed since `old` was written: a newer version of
+/// the font, or the whole font where only its Latin part was served.
+fn prune(dir: &Path, slug: &str, sources: &[Source], old: &[Source]) {
     for (v, path) in cached_files(dir, slug) {
-        if !sources.iter().any(|s| s.variant() == v) {
+        let keep = sources
+            .iter()
+            .find(|s| s.variant() == v)
+            .is_some_and(|s| !old.iter().any(|o| o.variant() == v && o.url != s.url));
+        if !keep {
             std::fs::remove_file(path).ok();
         }
     }
@@ -386,7 +402,10 @@ fn builtin_sources() -> Vec<Source> {
 /// doesn't have it.
 fn google_catalog(family: &str) -> Result<Option<Vec<Source>>> {
     let fam = family.replace(' ', "+");
-    let url = format!("https://fonts.googleapis.com/css?family={fam}:{ALL_VARIANTS}");
+    // Without `subset=all` Google Fonts serves only a family's Latin
+    // characters: a Japanese font without its kana and kanji, Inter
+    // without Greek and Cyrillic.
+    let url = format!("https://fonts.googleapis.com/css?family={fam}:{ALL_VARIANTS}&subset=all");
     let css = match http_get(&url) {
         Ok(css) => css,
         // A 4xx answer means Google doesn't know the family.
@@ -578,8 +597,9 @@ fn ask_google(families: &mut [Family], cache: &Path, opts: &FontOptions) {
                         sources.iter().map(|s| s.variant().to_string()).collect();
                     eprintln!("font {} on Google Fonts: {}", f.real, list.join(", "));
                 }
+                let old = read_catalog(cache, &f.slug).map(|c| c.sources);
                 write_catalog(cache, &f.slug, &sources);
-                prune(cache, &f.slug, &sources);
+                prune(cache, &f.slug, &sources, old.as_deref().unwrap_or(&[]));
                 Lookup::Known {
                     sources,
                     stored: false,
@@ -648,6 +668,7 @@ impl Fonts {
             system_loaded: false,
             warnings: Vec::new(),
             advances: Mutex::default(),
+            ascii: Mutex::default(),
         };
         let mut folder_files = Vec::new();
         for dir in &opts.extra_dirs {
@@ -787,6 +808,14 @@ impl Fonts {
                 }
             } else {
                 match read_catalog(cache, &slug) {
+                    // Written before kaku asked for every subset: ask again.
+                    Some(c)
+                        if !c.sources.is_empty()
+                            && c.version < CATALOG_VERSION
+                            && opts.download =>
+                    {
+                        Lookup::Ask
+                    }
                     Some(c) if !c.sources.is_empty() => Lookup::Known {
                         sources: c.sources,
                         stored: true,
@@ -967,6 +996,16 @@ impl Fonts {
             });
         }
         !missing.is_empty()
+    }
+
+    /// The families of the fonts kaku loaded itself (downloaded, cached or
+    /// from the font folders), not the system's.
+    pub fn own_families(&self) -> HashSet<String> {
+        self.db
+            .faces()
+            .filter(|f| matches!(f.source, fontdb::Source::Binary(_)))
+            .flat_map(|f| f.families.iter().map(|(n, _)| n.clone()))
+            .collect()
     }
 
     /// Add every installed font, as a fallback for glyphs no loaded font has.
@@ -1359,12 +1398,71 @@ impl Fonts {
         text: &str,
     ) -> Option<f64> {
         let primary = self.face_id(family, weight, style)?;
-        // ASCII text is always measured in its own font, so it skips
-        // building the fallback chain: that looks up a face per fallback,
-        // for every word measured.
-        if text.is_ascii() {
+        // ASCII text in a font that has it skips building the fallback
+        // chain: that looks up a face per fallback, for every word measured.
+        if text.is_ascii() && self.has_ascii(primary) {
             return self.measure(primary, size, text);
         }
+        let mut total = 0.0;
+        for (face, run) in self.face_runs(primary, weight, style, text) {
+            total += self
+                .measure(face.unwrap_or(primary), size, &run)
+                .unwrap_or(0.0);
+        }
+        Some(total)
+    }
+
+    /// `text` in stretches drawn by one font each: its own where it has the
+    /// characters, else the first fallback that has them. The renderer
+    /// draws each stretch in its font, so a missing character changes only
+    /// itself, never the font of the whole text.
+    pub fn font_runs(
+        &self,
+        family: &str,
+        weight: &str,
+        style: &str,
+        text: &str,
+    ) -> Vec<(RunFont, String)> {
+        let primary = match self.face_id(family, weight, style) {
+            Some(id) if !(text.is_ascii() && self.has_ascii(id)) => id,
+            _ => return vec![(RunFont::Own, text.to_string())],
+        };
+        self.face_runs(primary, weight, style, text)
+            .into_iter()
+            .map(|(face, run)| {
+                let font = match face {
+                    None => RunFont::Missing,
+                    Some(id) if id == primary => RunFont::Own,
+                    Some(id) => match self.db.face(id).and_then(|f| f.families.first()) {
+                        Some((name, _)) => RunFont::Fallback(name.clone()),
+                        None => RunFont::Own,
+                    },
+                };
+                (font, run)
+            })
+            .collect()
+    }
+
+    fn has_ascii(&self, id: fontdb::ID) -> bool {
+        *self.ascii.lock().unwrap().entry(id).or_insert_with(|| {
+            self.db
+                .with_face_data(id, |data, index| {
+                    rustybuzz::ttf_parser::Face::parse(data, index)
+                        .is_ok_and(|f| (' '..='~').all(|c| f.glyph_index(c).is_some()))
+                })
+                .unwrap_or(false)
+        })
+    }
+
+    /// `text` split into runs of characters served by the same face of
+    /// `primary`'s fallback chain; `None` for characters none of them has.
+    fn face_runs(
+        &self,
+        primary: fontdb::ID,
+        weight: &str,
+        style: &str,
+        text: &str,
+    ) -> Vec<(Option<fontdb::ID>, String)> {
         let mut chain = vec![primary];
         for f in
             std::iter::once(BUILTIN_FAMILY_NAME).chain(self.fallbacks.iter().map(String::as_str))
@@ -1375,31 +1473,41 @@ impl Fonts {
                 chain.push(id);
             }
         }
-        if chain.len() == 1 {
-            return self.measure(primary, size, text);
-        }
-        // Split into runs of characters served by the same face.
-        let mut total = 0.0;
-        let mut run = String::new();
-        let mut run_face = primary;
+        let mut runs: Vec<(Option<fontdb::ID>, String)> = Vec::new();
         for c in text.chars() {
-            let face = chain
-                .iter()
-                .copied()
-                .find(|id| self.has_glyph(*id, c))
-                .unwrap_or(primary);
-            if face != run_face && !run.is_empty() {
-                total += self.measure(run_face, size, &run).unwrap_or(0.0);
-                run.clear();
+            let face = match runs.last() {
+                // Marks, variation selectors and joiners belong to the
+                // character before them, whatever font has them.
+                Some((face, _)) if attaches(c) => *face,
+                _ => chain.iter().copied().find(|id| self.has_glyph(*id, c)),
+            };
+            match runs.last_mut() {
+                Some((f, run)) if *f == face => run.push(c),
+                _ => runs.push((face, c.to_string())),
             }
-            run_face = face;
-            run.push(c);
         }
-        if !run.is_empty() {
-            total += self.measure(run_face, size, &run).unwrap_or(0.0);
-        }
-        Some(total)
+        runs
     }
+}
+
+/// The font that draws a stretch of a text (see [`Fonts::font_runs`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum RunFont {
+    /// The text's own font.
+    Own,
+    /// A fallback family, for characters the text's font lacks.
+    Fallback(String),
+    /// No loaded font has these characters.
+    Missing,
+}
+
+/// A character drawn as part of the one before it: a combining mark, a
+/// variation selector (the emoji one among them), a zero-width joiner or a
+/// skin-tone modifier.
+fn attaches(c: char) -> bool {
+    matches!(c as u32,
+        0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x200D | 0x20D0..=0x20FF
+        | 0xFE00..=0xFE0F | 0xFE20..=0xFE2F | 0x1F3FB..=0x1F3FF | 0xE0100..=0xE01EF)
 }
 
 #[cfg(test)]
@@ -1620,6 +1728,34 @@ mod tests {
     }
 
     #[test]
+    fn files_whose_address_changed_are_dropped() {
+        let cache = cache_with(
+            "pruned",
+            &[
+                ("source-sans-pro-400.ttf", "lato-400.ttf"),
+                ("source-sans-pro-400.ttf", "lato-700.ttf"),
+                ("source-sans-pro-400.ttf", "lato-900.ttf"),
+            ],
+        );
+        let source = |weight, url: &str| Source {
+            weight,
+            italic: false,
+            url: url.into(),
+        };
+        let old = [source(400, "a/400"), source(700, "a/700")];
+        // 400 is the same file; 700 is now served whole; 900 is gone.
+        prune(
+            &cache,
+            "lato",
+            &[source(400, "a/400"), source(700, "b/700")],
+            &old,
+        );
+        assert!(cache.join("lato-400.ttf").exists());
+        assert!(!cache.join("lato-700.ttf").exists());
+        assert!(!cache.join("lato-900.ttf").exists());
+    }
+
+    #[test]
     fn families_google_lacks_are_remembered() {
         let cache = cache_with(
             "missing",
@@ -1629,6 +1765,7 @@ mod tests {
         let catalog = Catalog {
             checked,
             sources: Vec::new(),
+            version: 1,
         };
         std::fs::write(
             catalog_path(&cache, "no-such-family-xyz"),

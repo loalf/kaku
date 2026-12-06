@@ -338,8 +338,12 @@ impl Compiler<'_> {
     }
 
     /// Warn about `fill` shapes their layout gave no space: in a board
-    /// that hugs its content, a shape that fills counts as nothing.
+    /// that hugs its content, a shape that fills counts as nothing. A
+    /// hidden shape takes no space anyway (a variant may hide it).
     pub(super) fn check_fills(&mut self, it: &Item) {
+        if it.hidden {
+            return;
+        }
         for (sizing, size, key, attr) in [
             (it.flow.w, it.w, "w", "width"),
             (it.flow.h, it.h, "h", "height"),

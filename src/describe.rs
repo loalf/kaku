@@ -341,6 +341,12 @@ impl<'a> Describer<'a> {
             }
             out.push(font);
         }
+        for (family, chars) in &it.fallbacks {
+            out.push(match family {
+                Some(f) => format!("{chars} in {f}"),
+                None => format!("{chars} in NO FONT"),
+            });
+        }
         if let Some(c) = lint::text_contrast(self.page, &self.items, i) {
             let low = if c.ratio < c.needed {
                 format!(" LOW, needs {}", fmt_num(c.needed))

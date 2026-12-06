@@ -71,7 +71,24 @@ board "Cooking pot" 400x400 cream
 Rectangles, ellipses, circles and polygons with neither fill nor stroke get
 a default grey, `#B1B2B5` (Penpot's).
 
-In text content, `**bold**` makes that part bold (`"💡 **Tipp:** text"`).
+In text content, `**bold**` makes that part bold (`"💡 **Tipp:** text"`),
+and `[part]{.style}` gives a part a style's colour, font, size, weight,
+letter spacing and flags: one text, coloured like code, wrapping as one.
+
+```
+style kw #FF8F7E
+style str #E8C27A
+text Code 24,24 w=420 "[const]{.kw} price = [\"$12\"]{.str}" style=code
+```
+
+`{.a .b}` applies two styles; a `[` that isn't followed by `]{.style}`
+stays as written (`items[0]`). Spans work in overrides too
+(`Line="[$]{.muted} kaku check"`).
+
+A character the text's font lacks (a ✓ in a monospaced font, Japanese in a
+Latin one) is drawn in a fallback font that has it, the rest of the text in
+its own; `describe` names the fallback (`✓ in Noto Sans Symbols 2`). A
+character no font has is drawn as a box, and lint warns.
 
 Small shapes to copy (change only the first `M x,y`, the top-left corner
 of the shape's box; the rest is relative):
@@ -184,8 +201,11 @@ board Shop w=1200 h=hug layout=column gap=32 padding=32
   `repeat=N` without offsets.
 - A shape that fills counts as nothing when its board hugs: `w=fill` in a
   `w=hug` row gets no width (lint warns). Give one of them a size.
-- Layouts have no min/max sizes, margins or grid areas, and no `stretch`:
-  use `fill`.
+- A board with a layout that has `h=fill` is never shorter than its
+  content. Cards in a grid with `h=fill` all take the height of the tallest
+  in their row; in a column they share what is left, down to that height.
+- Layouts have no other min/max sizes, no margins or grid areas, and no
+  `stretch`: use `fill`.
 - The .penpot file keeps the layout, so Penpot goes on laying the board out
   when you edit it. `kaku figma` turns layouts into fixed positions.
 
@@ -331,7 +351,7 @@ board Home 1440x900 {color.bg}
 | `style=NAME[,NAME]` | Apply saved options. |
 | `clip=no` | Board only: let content show outside the board. A board clips by default, and `w=hug`/`h=hug` fits its children's boxes, not the shadows or outer strokes around them: give the board `clip=no` or padding to show those. |
 | `layout=row\|column\|grid` | Board only: place the children (see Layouts). |
-| `fit=cover\|stretch` | Image only (default cover). |
+| `fit=cover\|contain\|stretch` | Image only (default cover). `contain` shows the whole picture, as large as fits, in the middle of the box: the image shape takes the picture's proportions, and in a layout keeps the whole box's place. |
 
 Text options: `size=` (default 14), `font=` (Google Fonts family, or one in
 a `fonts` folder next to the drawing; default Source Sans Pro), `weight=` (100–900 or `bold`, `semibold`...), `lh=` line
@@ -422,6 +442,8 @@ reported once, on that line.
   one theme)
 - a text with no font (it falls back to Source Sans Pro) in a drawing where
   other texts set one
+- a character no font has (drawn as a box): use another character or draw
+  it as a shape
 - two texts side by side on one line with almost no space between them
   (less than 0.3 × the larger font size)
 - hints: a word alone on the last line of a headline that wraps (24px and

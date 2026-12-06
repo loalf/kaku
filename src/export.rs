@@ -73,14 +73,42 @@ pub fn outline_text(svg: &str, fonts: Fonts) -> Result<String> {
     Ok(parse(svg, fonts)?.to_string(&opts))
 }
 
+/// A usvg font resolver that leaves kaku's own texts alone. kaku already
+/// put each of their characters in a tspan in a font that has it
+/// (`render::text`), and usvg shapes each tspan with the whole line's text:
+/// with its own fallback, a font that has every character of the line (the
+/// system's LastResort has all of them, as boxes) would draw all of the
+/// tspan. A character no font has stays a box of its text's font, the same
+/// on every computer, and lint says so. Texts in fonts kaku didn't load
+/// (imported SVG) fall back as usual.
+macro_rules! font_resolver {
+    ($usvg:ident, $own:expr) => {{
+        let own: std::collections::HashSet<String> = $own;
+        let fallback = $usvg::FontResolver::default_fallback_selector();
+        $usvg::FontResolver {
+            select_font: $usvg::FontResolver::default_font_selector(),
+            select_fallback: Box::new(move |c, used, db| {
+                let kakus = used.first().is_some_and(|&base| {
+                    db.face(base)
+                        .and_then(|f| f.families.first())
+                        .is_some_and(|(name, _)| own.contains(name))
+                });
+                if kakus { None } else { fallback(c, used, db) }
+            }),
+        }
+    }};
+}
+
 /// Parse `svg` with `fonts` (and the system's, when it names a font they lack).
 fn parse(svg: &str, mut fonts: Fonts) -> Result<usvg::Tree> {
+    let own = fonts.own_families();
     if fonts.needs_system_fonts(svg) {
         fonts.load_system_fonts();
     }
     let opts = usvg::Options {
         fontdb: Arc::new(fonts.db),
         font_family: "Source Sans Pro".into(),
+        font_resolver: font_resolver!(usvg, own),
         ..Default::default()
     };
     usvg::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")
@@ -190,6 +218,7 @@ fn to_pdf(svg: &str, scale: f64, fonts: &Fonts) -> Result<Vec<u8>> {
     let opts = usvg45::Options {
         fontdb: Arc::new(db),
         font_family: "Source Sans Pro".into(),
+        font_resolver: font_resolver!(usvg45, fonts.own_families()),
         ..Default::default()
     };
     let tree =

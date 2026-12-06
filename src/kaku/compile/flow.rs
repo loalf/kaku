@@ -435,13 +435,21 @@ fn content_w(c: &Item, l: &Lay) -> f64 {
     }
 }
 
-/// The least height `c` takes (widths are known).
+/// The least height `c` takes (widths are known). A board with a layout
+/// that fills is never shorter than its content (CSS's `min-height: auto`;
+/// kaku writes it to Penpot as the board's minimum height), so cards that
+/// fill a grid's rows make the rows as tall as the tallest card.
 fn intrinsic_h(c: &Item) -> f64 {
     match &c.lay {
+        Some(l) if c.flow.h != Sizing::Fix => content_h(c, l) + l.pad[0] + l.pad[2],
         _ if c.flow.h == Sizing::Fill => 0.0,
-        Some(l) if c.flow.h == Sizing::Hug => content_h(c, l) + l.pad[0] + l.pad[2],
         _ => outer(c).3,
     }
+}
+
+/// The least height of a board with a layout that fills, when it has one.
+pub(super) fn min_h(c: &Item) -> Option<f64> {
+    (c.flow.h == Sizing::Fill && c.lay.is_some()).then(|| round2(intrinsic_h(c)))
 }
 
 fn content_h(c: &Item, l: &Lay) -> f64 {
@@ -628,7 +636,7 @@ fn set_h(c: &mut Item, h: f64) {
             for &i in &ix {
                 let k = &kids(c)[i];
                 let t = if k.flow.h == Sizing::Fill && !hug {
-                    share
+                    share.max(intrinsic_h(k))
                 } else {
                     intrinsic_h(k)
                 };
@@ -648,7 +656,7 @@ fn set_h(c: &mut Item, h: f64) {
                 for &i in line {
                     let k = &kids(c)[i];
                     let t = if k.flow.h == Sizing::Fill {
-                        line_h
+                        line_h.max(intrinsic_h(k))
                     } else {
                         intrinsic_h(k)
                     };
@@ -664,7 +672,7 @@ fn set_h(c: &mut Item, h: f64) {
                     continue;
                 };
                 let t = if k.flow.h == Sizing::Fill {
-                    span(&l.row_sizes, cell.row, cell.rows, l.row_gap)
+                    span(&l.row_sizes, cell.row, cell.rows, l.row_gap).max(intrinsic_h(k))
                 } else {
                     intrinsic_h(k)
                 };
