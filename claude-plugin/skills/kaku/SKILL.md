@@ -10,9 +10,13 @@ nesting, design tokens, components) to PNG, JPEG, WebP, SVG or PDF, offline,
 and exports them to Penpot and Figma. Its `lint` catches what is hard to see
 in an image (low contrast, clipped text, shapes lost in one theme, uneven
 spacing, near-miss alignment); its `describe` prints the drawing as text,
-measured with the real fonts, so most "how did it come out" questions need
-no image. The `.kaku` file is the source of truth and the design spec: keep
-the grid, spacing and decisions in its comments.
+measured with the real fonts, so measuring needs no image. Judging how it
+looks does. The `.kaku` file is the source of truth and the design spec:
+keep the grid, spacing and decisions in its comments.
+
+Work in a loop: write the drawing, lint it, read its description, render
+it, look at it, and fix it until it is right. Read the docs sparingly, but
+never skip the looking.
 
 ## Read only what the job needs
 

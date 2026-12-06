@@ -105,7 +105,7 @@ kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one pa
   next to the shape (the examples do this). A warning kept on purpose
   (content under a modal sheet, a shadow offset behind its shape) gets the
   same comment; check without `--strict` then, and say so in the report.
-- Measure with `describe` instead of guessing, before rendering. Wrapping
+- Measure with `describe` instead of guessing. Wrapping
   depends on real glyph widths, so never trust an estimate for a headline:
   write a section, read its description, then place what follows. A text
   shows its box and, as `text at`, where its lines really are (`2 lines`,
@@ -118,13 +118,14 @@ kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one pa
   describes one part (`-n Components` or a page's name: a whole page),
   `--depth 1` only the top layers, `--map` adds a character map of each
   board.
-- Lint and describe are cheap and exact; looking is costly and approximate.
+- Lint and describe are cheap and exact; looking catches what they can't.
   Lint until clean and fix what describe shows (uneven gaps, padding that
   doesn't match, things meant to be centred that aren't), then look at the
   image for what numbers can't tell: hierarchy, balance, colour, whether it
-  reads as intended. Look once per milestone (a section done, a theme), not
-  after every edit: check small fixes with describe or the `.diff.png` that
-  `--diff` writes. `--diff` needs the same image size, so a fix that changes
+  reads as intended. Look at every board at full size (`--full-size`), in
+  every theme, at least once before the review below, and again after the
+  last fix. Between those looks, check small fixes with describe or the
+  `.diff.png` that `--diff` writes. `--diff` needs the same image size, so a fix that changes
   a hug board's height (a headline that now wraps) is checked with
   `describe -n`.
 - `extends Npx past the top edge` on a display headline in a layout: its
