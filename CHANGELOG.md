@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.1.15 — 2026-12-07
+
 - A click on a layer in the preview outlines every layer of its line with
   its size, as before 0.1.14, and selects the line in the code when the
   code is open, without opening it; *Go to line* in the right-click menu
