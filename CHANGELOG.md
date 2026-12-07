@@ -19,6 +19,12 @@ version number.
 - VS Code shows the screen a `go` or `open` leads to, what leads to a
   screen and from it, and a component's lines on its `use` lines, when
   you hover them.
+- A new example, `docs/examples/habits/habits.kaku`: a small habit
+  tracker's sign-in and daily check-in, with its lines, to play in the
+  preview.
+- `scripts/vscode-run.sh` and the extension's integration tests work in a
+  checkout with a long path, such as a git worktree: VS Code's profile
+  goes in the temporary folder there.
 
 ## 0.1.15 — 2026-12-07
 

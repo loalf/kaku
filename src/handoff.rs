@@ -204,40 +204,59 @@ impl<'a> Shapes<'a> {
     }
 }
 
-/// The lines about the layers of `root` (a screen, or a component's main),
-/// in drawing order, and the components whose own lines its copies leave
-/// out.
-fn entries(
-    page: &Page,
-    root: &Shape,
-    shapes: &Shapes,
-    annotations: &Annotations,
-) -> (Vec<Entry>, Vec<String>) {
+/// The lines about the layers of `root` (a screen, or a component's main).
+struct Lines {
+    /// Its own lines, in drawing order.
+    own: Vec<Entry>,
+    /// The lines its copies have from their components that lead to a
+    /// board: they are listed with the component, but still lead there.
+    leads: Vec<Entry>,
+    /// The components whose lines its copies have.
+    components: Vec<String>,
+}
+
+fn entries(page: &Page, root: &Shape, shapes: &Shapes, annotations: &Annotations) -> Lines {
     let layers = view::paint_order(page, Some(&root.id));
     let prefix = layers
         .iter()
         .find(|l| l.shape.id == root.id)
         .map(|l| format!("{}/", l.path))
         .unwrap_or_default();
-    let mut out = Vec::new();
-    let mut used = Vec::new();
+    let mut out = Lines {
+        own: Vec::new(),
+        leads: Vec::new(),
+        components: Vec::new(),
+    };
     for l in &layers {
-        let own = annotations.of(&l.shape.id);
         let layer = l.path.strip_prefix(&prefix).unwrap_or("");
-        // A copy's head has its component's lines: those are the
-        // component's, listed with it.
-        for a in own {
+        for a in annotations.of(&l.shape.id) {
             if !a.inherited {
-                out.push(Entry::new(layer, a));
-            } else if let Some(main) = shapes.main_of(l.shape) {
-                let name = shapes.component_name(main);
-                if !used.contains(&name) {
-                    used.push(name);
+                out.own.push(Entry::new(layer, a));
+                continue;
+            }
+            // A copy's lines from its component, on its head or a shape
+            // inside: the component's, listed with it. Which of the copies
+            // around the shape it came from is not recorded: name each.
+            let mut shape = Some(l.shape);
+            while let Some(s) = shape.filter(|s| s.id != root.id) {
+                if let Some(main) = shapes.main_of(s) {
+                    let name = shapes.component_name(main);
+                    if !out.components.contains(&name) {
+                        out.components.push(name);
+                    }
                 }
+                shape = s
+                    .parent_id
+                    .as_deref()
+                    .and_then(|p| shapes.by_id.get(p).copied());
+            }
+            let e = Entry::new(layer, a);
+            if e.target_id.is_some() {
+                out.leads.push(e);
             }
         }
     }
-    (out, used)
+    out
 }
 
 /// The handoff of a drawing: its pages loaded, and what its lines say.
@@ -281,6 +300,7 @@ pub fn handoff(
     // Every screen's lines, and what leads where.
     let mut screens: Vec<ScreenOut> = Vec::new();
     let mut ids = Vec::new();
+    let mut leads: Vec<Vec<Entry>> = Vec::new();
     for s in &annotations.screens {
         let (Some(page), Some(shape)) =
             (page_of.get(s.id.as_str()), shapes.by_id.get(s.id.as_str()))
@@ -290,23 +310,33 @@ pub fn handoff(
         if shape.hidden {
             continue;
         }
-        let (entries, components) = entries(page, shape, &shapes, annotations);
+        let lines = entries(page, shape, &shapes, annotations);
         ids.push(s.id.as_str());
+        leads.push(lines.leads);
         screens.push(ScreenOut {
             name: s.name.clone(),
             line: s.line,
             width: shape.width,
             height: shape.height,
             start: s.start.clone(),
-            entries,
+            entries: lines.own,
             reached_from: Vec::new(),
-            components,
+            components: lines.components,
         });
     }
+    // What leads where: the screens' own lines, and their copies' lines
+    // from components (once per screen and line: a list of rows from one
+    // component all lead to the same board).
     let mut links: Vec<(String, Link)> = Vec::new();
-    for s in &screens {
-        for e in &s.entries {
-            if let Some(to) = e.target_id.clone() {
+    for (s, inherited) in screens.iter().zip(&leads) {
+        for e in s.entries.iter().chain(inherited) {
+            let Some(to) = e.target_id.clone() else {
+                continue;
+            };
+            let seen = links.iter().any(|(t, l)| {
+                *t == to && l.screen == s.name && l.entry.line == e.line && l.entry.file == e.file
+            });
+            if !seen {
                 links.push((
                     to,
                     Link {
@@ -317,7 +347,17 @@ pub fn handoff(
             }
         }
     }
-    let leads = !links.is_empty();
+    let leads_on: Vec<bool> = screens
+        .iter()
+        .zip(&leads)
+        .map(|(s, inherited)| {
+            s.entries
+                .iter()
+                .chain(inherited)
+                .any(|e| e.target_id.is_some())
+        })
+        .collect();
+    let any_leads = !links.is_empty();
     let mut reached: HashSet<&str> = HashSet::new();
     for (to, link) in links {
         if let Some(i) = ids.iter().position(|id| *id == to) {
@@ -327,16 +367,10 @@ pub fn handoff(
     }
     // Screens that lead on but that nothing leads to: a way in is missing.
     // (Screens with no lines at all are only not written up yet.)
-    let unreached: Vec<String> = if leads {
-        screens
-            .iter()
-            .zip(&ids)
-            .filter(|(s, id)| {
-                s.start.is_none()
-                    && !reached.contains(**id)
-                    && s.entries.iter().any(|e| e.target_id.is_some())
-            })
-            .map(|(s, _)| s.name.clone())
+    let unreached: Vec<String> = if any_leads {
+        (0..screens.len())
+            .filter(|&i| screens[i].start.is_none() && !reached.contains(ids[i]) && leads_on[i])
+            .map(|i| screens[i].name.clone())
             .collect()
     } else {
         Vec::new()
@@ -413,7 +447,7 @@ pub fn handoff(
         if only.is_some() && !used.contains(&name) {
             continue;
         }
-        let (entries, _) = entries(page, main, &shapes, annotations);
+        let entries = entries(page, main, &shapes, annotations).own;
         if entries.is_empty() {
             continue;
         }
@@ -679,6 +713,36 @@ board Draft 320x200
             "{md}"
         );
         assert!(md.contains("No lines yet about: Draft."), "{md}");
+    }
+
+    #[test]
+    fn lines_from_components_lead_on_but_are_listed_with_them() {
+        let h = handoff_of(
+            "\
+board List 320x200 start=Things
+  use Row 0,0 name=A
+  use Row 0,60 name=B
+  on key=Escape back
+board Detail 320x200
+  on click back
+component Row 320x56
+  on click go Detail \"Opens it\"
+  rect Check 8,8 40x40
+  on Check click \"Marks it done\"
+",
+            None,
+        );
+        let list = &h.pages[0].screens[0];
+        // The rows' lines, on them and on their Check, are Row's.
+        assert_eq!(list.entries.len(), 1, "{:?}", list.entries);
+        assert_eq!(list.components, ["Row"]);
+        assert_eq!(h.components[0].entries.len(), 2);
+        // Both rows lead to Detail: one link, from the component's line.
+        let detail = &h.pages[0].screens[1];
+        assert_eq!(detail.reached_from.len(), 1);
+        assert_eq!(detail.reached_from[0].screen, "List");
+        assert_eq!(detail.reached_from[0].entry.line, 8);
+        assert!(h.unreached.is_empty(), "{:?}", h.unreached);
     }
 
     #[test]

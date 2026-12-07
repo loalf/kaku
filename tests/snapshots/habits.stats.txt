@@ -1,0 +1,29 @@
+shapes      88 lines (25 board, 6 component, 4 path, 2 rect, 25 text, 26 use); 171 layers when built
+colours     38 (fills, strokes, text): 0 token (0%), 34 palette, 4 literal (#FFFFFF)
+palette     9 colours; 8 styles
+tokens      none
+components  6 defined, 26 uses (31 copies)
+  Button  10 uses, 10 copies; 3 variants: Kind=Primary|Secondary|Danger
+  Field  6 uses, 6 copies; 2 variants: State=Default|Error
+  HabitRow  4 uses, 4 copies; 2 variants: Done=No|Yes
+  Back  3 uses, 3 copies
+  Add  1 use, 1 copy
+  Day  2 uses, 7 copies; 2 variants: Done=No|Yes
+layout      27 of 31 boards and components have layout=; 69 shapes in a layout, 2 absolute, 3 placed by X,Y
+texts       25: 25 styled, 0 styled with own font options, 0 own font options only, 0 default
+page App
+  Welcome board 390x844
+  Sign in board 390x844
+  Sign in · wrong password board 390x844
+  Today board 390x844
+  Habit board 390x844
+  New habit board 390x362.3
+  Delete habit? board 310x209.9
+  Today · empty board 390x844
+page Components  (components)
+  Button component 457x112
+  Field component 764x161.8
+  HabitRow component 764x132
+  Back component 44x44
+  Add component 52x52
+  Day component 136x88

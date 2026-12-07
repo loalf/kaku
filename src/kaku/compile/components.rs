@@ -378,10 +378,9 @@ impl Compiler<'_> {
         if parent.is_none() {
             flow::refresh(&mut it, self);
         }
-        // The head has its component's lines; the copy's own come next.
-        for a in &mut it.notes {
-            a.inherited = true;
-        }
+        // The copy has its component's lines, on its head and on the shapes
+        // inside; the copy's own come next.
+        mark_inherited(&mut it);
         self.annotate(&mut it, n);
         let mut items = vec![it];
         if let Some(r) = repeat {
@@ -519,5 +518,15 @@ impl Compiler<'_> {
             }
             (c.w, c.h) = (w, h);
         }
+    }
+}
+
+/// Mark the lines on a copy and the shapes inside it as its component's.
+fn mark_inherited(it: &mut Item) {
+    for a in &mut it.notes {
+        a.inherited = true;
+    }
+    if let Some(children) = it.children_mut() {
+        children.iter_mut().for_each(mark_inherited);
     }
 }

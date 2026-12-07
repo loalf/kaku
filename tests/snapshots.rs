@@ -26,6 +26,7 @@ use std::sync::OnceLock;
 const SOURCES: &[&str] = &[
     "claude-plugin/skills/kaku/examples",
     "docs/examples",
+    "docs/examples/habits",
     "docs/logo",
     "figma/test/fixtures",
     "vscode/test/fixtures",
