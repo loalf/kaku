@@ -11,7 +11,7 @@ guide's section (docs/kaku.md), or with --spec the specification's
   images        0.7 KB  image: files, fit=cover|contain|stretch
   path          0.4 KB  path: SVG path data
   styles        0.6 KB  style=: saved options and how they merge; also page and file
-  notes         4.0 KB  note, on and when lines: what parts do and where they lead; flows; kaku handoff
+  notes         4.1 KB  note, on and when lines: what parts do and where they lead; flows; kaku handoff
   components    1.7 KB  component and use: copies, overrides, nested copies
   overrides     2.1 KB  what a copy can change: texts, colours, images, hide=; A/B targets
   names         1.1 KB  names, and paths such as Card/Title that reach a shape inside

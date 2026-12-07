@@ -96,63 +96,179 @@
     return out;
   }
 
-  /**
-   * An arrow from box `s` to box `t` (`{x, y, w, h}`): out of the side of
-   * `s` that faces `t` and into the facing side of `t`, as an SVG cubic.
-   * With `lift`, a sideways arrow arches that far up, over what lies
-   * between. Returns the path, its middle (for a label) and its end point.
-   */
-  function arrow(s, t, lift) {
-    lift = lift || 0;
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    let a;
-    let b;
-    let horizontal = true;
-    if (t.x >= s.x + s.w) {
-      const y = s.y + s.h / 2;
-      a = { x: s.x + s.w, y };
-      b = { x: t.x, y: clamp(y, t.y + Math.min(16, t.h / 2), t.y + t.h - Math.min(16, t.h / 2)) };
-    } else if (t.x + t.w <= s.x) {
-      const y = s.y + s.h / 2;
-      a = { x: s.x, y };
-      b = { x: t.x + t.w, y: clamp(y, t.y + Math.min(16, t.h / 2), t.y + t.h - Math.min(16, t.h / 2)) };
-    } else {
-      horizontal = false;
-      const down = t.y >= s.y + s.h / 2;
-      a = { x: s.x + s.w / 2, y: down ? s.y + s.h : s.y };
-      b = { x: clamp(a.x, t.x + 8, t.x + t.w - 8), y: down ? t.y : t.y + t.h };
+  /** The words for a trigger: `after 2s`, `key Escape`, `hover`. */
+  function triggerWords(t) {
+    if (t.startsWith('after=')) {
+      return `after ${t.slice(6)}`;
     }
-    const reach = horizontal ? Math.max(24, Math.abs(b.x - a.x) / 2) : Math.max(24, Math.abs(b.y - a.y) / 2);
-    const dir = horizontal ? Math.sign(b.x - a.x) || 1 : Math.sign(b.y - a.y) || 1;
-    const c1 = horizontal ? { x: a.x + dir * reach, y: a.y - lift } : { x: a.x, y: a.y + dir * reach };
-    const c2 = horizontal ? { x: b.x - dir * reach, y: b.y - lift } : { x: b.x, y: b.y - dir * reach };
-    const at = (k) => (1 - k) ** 3 * a.x + 3 * (1 - k) ** 2 * k * c1.x + 3 * (1 - k) * k ** 2 * c2.x + k ** 3 * b.x;
-    const atY = (k) => (1 - k) ** 3 * a.y + 3 * (1 - k) ** 2 * k * c1.y + 3 * (1 - k) * k ** 2 * c2.y + k ** 3 * b.y;
-    const r = (v) => Math.round(v * 10) / 10;
-    return {
-      d: `M${r(a.x)},${r(a.y)} C${r(c1.x)},${r(c1.y)} ${r(c2.x)},${r(c2.y)} ${r(b.x)},${r(b.y)}`,
-      mid: { x: at(0.5), y: atY(0.5) },
-      end: b,
-    };
+    if (t.startsWith('key=')) {
+      return `key ${t.slice(4)}`;
+    }
+    return t;
   }
 
   /**
-   * Whether the straight line from `a` to `b` crosses any of `boxes`
-   * (`{x, y, w, h}`), besides those it starts and ends in.
+   * The links gathered into arcs, one for each screen, board, kind (`go`,
+   * `open` or `when`) and trigger or condition: `{from, to, kind, label,
+   * layers, notes}`, with `from` the screen, `to` the board's layer (undefined
+   * when it is on another page) and `layers` the layers the lines are on.
+   * The label: a when line's condition, a trigger other than a click, and
+   * how many layers share the arc (`×4`).
    */
-  function crosses(a, b, boxes) {
-    const minX = Math.min(a.x, b.x);
-    const maxX = Math.max(a.x, b.x);
-    return boxes.some((r) => {
-      const inside = (p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-      if (inside(a) || inside(b) || r.x + r.w <= minX || r.x >= maxX) {
-        return false;
+  function arcs(map) {
+    const byId = new Map(map.layers.map((l) => [l.id, l]));
+    const out = [];
+    const found = new Map();
+    for (const link of links(map)) {
+      const n = link.note;
+      const kind = n.kind === 'when' ? 'when' : (n.action || '').startsWith('open') ? 'open' : 'go';
+      const how = n.kind === 'when' ? n.condition : n.trigger;
+      const from = byId.get(link.from.screenId);
+      if (!from) {
+        continue;
       }
-      // The line's height where it passes the box's middle.
-      const mx = Math.max(minX, Math.min(maxX, r.x + r.w / 2));
-      const k = maxX === minX ? 0 : (mx - a.x) / (b.x - a.x);
-      const y = a.y + (b.y - a.y) * k;
-      return y >= r.y && y <= r.y + r.h;
+      const key = `${from.id}|${n.targetId}|${kind}|${how}`;
+      let arc = found.get(key);
+      if (!arc) {
+        arc = { from, to: link.to, target: n.target, kind, how, layers: [], notes: [] };
+        found.set(key, arc);
+        out.push(arc);
+      }
+      if (!arc.layers.includes(link.from)) {
+        arc.layers.push(link.from);
+      }
+      arc.notes.push(n);
+    }
+    for (const arc of out) {
+      const parts = [];
+      if (arc.kind === 'when') {
+        parts.push(`when ${arc.how}`);
+      } else if (arc.how && arc.how !== 'click') {
+        parts.push(triggerWords(arc.how));
+      }
+      if (arc.layers.length > 1) {
+        parts.push(`×${arc.layers.length}`);
+      }
+      arc.label = parts.join(' · ');
+    }
+    return out;
+  }
+
+  /** Where arcs meet the sides of a screen, apart from one another. */
+  const PORT_FROM_TOP = 28;
+  const PORT_STEP = 10;
+  /** The room an arc keeps above the screens it passes over (their headers) and below them. */
+  const CLEAR_ABOVE = 46;
+  const CLEAR_BELOW = 24;
+
+  /**
+   * The paths of `list` (`{from, to}` screen ids, in order): onward arcs
+   * leave the right side of their screen and enter the left side of the
+   * board they lead to, over the screens in between; arcs back leave the
+   * bottom and dip below the screens in between into the board's bottom;
+   * a board above or below is reached straight up or down. Arcs that share
+   * a side sit apart, the longer ones outside the shorter ones, so they
+   * don't cross. `boxes`: every screen's `{x, y, w, h}` by id, in the
+   * units of the paths. Returns `{d, mid, start, end}` for each arc, with
+   * `mid` the top (or bottom) of the arc, for its label.
+   */
+  function routeArcs(list, boxes) {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const r = (v) => Math.round(v * 10) / 10;
+    const dirs = list.map(({ from, to }) => {
+      const s = boxes.get(from);
+      const t = boxes.get(to);
+      if (t.x >= s.x + s.w) {
+        return 'on';
+      }
+      if (t.x + t.w <= s.x) {
+        return 'back';
+      }
+      return t.y >= s.y + s.h / 2 ? 'down' : 'up';
+    });
+    // The arcs on each side of each screen, the farthest first.
+    const sides = new Map();
+    const reach = (i) => {
+      const s = boxes.get(list[i].from);
+      const t = boxes.get(list[i].to);
+      return Math.abs(t.x - s.x) + Math.abs(t.y - s.y);
+    };
+    const add = (key, i) => {
+      if (!sides.has(key)) {
+        sides.set(key, []);
+      }
+      sides.get(key).push(i);
+    };
+    list.forEach(({ from, to }, i) => {
+      const d = dirs[i];
+      add(`${from}|${d}|out`, i);
+      add(`${to}|${d}|in`, i);
+    });
+    for (const v of sides.values()) {
+      v.sort((a, b) => reach(b) - reach(a) || a - b);
+    }
+    const slot = (key, i) => sides.get(key).indexOf(i);
+    // What lies between two x positions, besides the two screens.
+    const between = (i, x0, x1) =>
+      [...boxes.entries()]
+        .filter(([id, b]) => id !== list[i].from && id !== list[i].to && b.x + b.w > x0 && b.x < x1)
+        .map(([, b]) => b);
+
+    return list.map(({ from, to }, i) => {
+      const s = boxes.get(from);
+      const t = boxes.get(to);
+      const dir = dirs[i];
+      const so = slot(`${from}|${dir}|out`, i);
+      const ti = slot(`${to}|${dir}|in`, i);
+      if (dir === 'on') {
+        const a = { x: s.x + s.w, y: clamp(s.y + PORT_FROM_TOP + so * PORT_STEP, s.y + 4, s.y + s.h - 4) };
+        const b = { x: t.x, y: clamp(t.y + PORT_FROM_TOP + ti * PORT_STEP, t.y + 4, t.y + t.h - 4) };
+        const over = between(i, a.x, b.x).filter((o) => o.y + o.h > Math.min(a.y, b.y));
+        const base = (a.y + b.y) / 2;
+        let h;
+        if (over.length || list[i].tall) {
+          const ceiling = Math.min(...over.map((o) => o.y), s.y, t.y) - CLEAR_ABOVE - so * PORT_STEP;
+          h = Math.max(36, (base - ceiling) / 0.75);
+        } else {
+          h = 30 + so * PORT_STEP;
+        }
+        // Across a narrow gap, a tall arc bows out past its ends, round
+        // rather than a spike.
+        const gap = b.x - a.x;
+        const c = h > 60 && gap < 80 ? -Math.min(28, h / 4) : Math.min(24, gap / 4);
+        return {
+          d: `M${r(a.x)},${r(a.y)} C${r(a.x + c)},${r(a.y - h)} ${r(b.x - c)},${r(b.y - h)} ${r(b.x)},${r(b.y)}`,
+          mid: { x: (a.x + b.x) / 2, y: base - 0.75 * h },
+          start: a,
+          end: b,
+        };
+      }
+      if (dir === 'back') {
+        const a = { x: clamp(s.x + 16 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: s.y + s.h };
+        const b = { x: clamp(t.x + t.w - 16 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: t.y + t.h };
+        const under = between(i, b.x, a.x).filter((o) => o.y < Math.max(a.y, b.y) + CLEAR_BELOW);
+        const foot = Math.max(a.y, b.y, ...under.map((o) => o.y + o.h));
+        const h = 36 + so * PORT_STEP + Math.min(80, (a.x - b.x) * 0.06);
+        let d = `M${r(a.x)},${r(a.y)}`;
+        if (foot > a.y) {
+          d += ` L${r(a.x)},${r(foot)}`;
+        }
+        d += ` C${r(a.x)},${r(foot + h)} ${r(b.x)},${r(foot + h)} ${r(b.x)},${r(foot)}`;
+        if (foot > b.y) {
+          d += ` L${r(b.x)},${r(b.y)}`;
+        }
+        return { d, mid: { x: (a.x + b.x) / 2, y: foot + 0.75 * h }, start: a, end: b };
+      }
+      const down = dir === 'down';
+      const a = { x: clamp(s.x + s.w / 2 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: down ? s.y + s.h : s.y };
+      const b = { x: clamp(t.x + t.w / 2 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: down ? t.y : t.y + t.h };
+      const c = Math.max(24, Math.abs(b.y - a.y) / 2) * (down ? 1 : -1);
+      return {
+        d: `M${r(a.x)},${r(a.y)} C${r(a.x)},${r(a.y + c)} ${r(b.x)},${r(b.y - c)} ${r(b.x)},${r(b.y)}`,
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        start: a,
+        end: b,
+      };
     });
   }
 
@@ -316,8 +432,9 @@
   exports.layerAt = layerAt;
   exports.pinned = pinned;
   exports.links = links;
-  exports.arrow = arrow;
-  exports.crosses = crosses;
+  exports.arcs = arcs;
+  exports.routeArcs = routeArcs;
+  exports.triggerWords = triggerWords;
   exports.noteSummary = noteSummary;
   exports.screensOf = screensOf;
   exports.flowsOf = flowsOf;

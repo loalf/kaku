@@ -1,0 +1,207 @@
+# The preview's Flows and Notes, redesigned: B · Arcs, detail on hover.
+# A mockup of the preview showing habits.kaku with Notes and Flows on.
+#
+#   kaku flows.kaku -e flows.png -s 2
+file "B · Arcs, detail on hover"
+
+palette canvas=#1E1E1E fg=#E6E6E6 muted=#9A9A9A faint=#6E6E6E
+palette board=#F4F3EF ink=#2B2A27 grey=#C9C5BB field=#FFFFFF errorbox=#FBE3E0
+palette green=#2F6B4F soft=#DCEBE2 red=#B3261E
+palette flow=#A48BFF flowDim=#4E4470 pill=#6D4BD8 pillDim=#3A3352 white=#FFFFFF
+palette card=#2B2B2E line=#3E3E44
+
+style h1 font=Inter size=20 weight=700 lh=1.3 fg
+style h2 font=Inter size=13 weight=400 lh=1.45 muted
+style tag font=Inter size=10 weight=600 lh=1.2 white
+style tag2 font=Inter size=17 weight=600 lh=1.2 white
+style tagDim font=Inter size=10 weight=600 lh=1.2 #B9B2D6
+style name font=Inter size=10 weight=500 lh=1.2 muted
+style legend font=Inter size=12 weight=500 lh=1.35 fg
+style legendMuted font=Inter size=12 weight=400 lh=1.45 muted
+style cardTitle font=Inter size=11 weight=600 lh=1.3 fg
+style cardText font=Inter size=11 weight=400 lh=1.4 #C8C8C8
+style cardSource font="JetBrains Mono" size=10 weight=400 lh=1.4 muted
+
+board "B · Arcs, detail on hover" 1364x800 canvas
+  text Title 48,32 "B · Arcs, detail on hover" style=h1
+  text Sub 48,62 w=1100 "One arc for each way from a screen to another: onward above the row, back below it. Pointing at a screen brings its arcs forward and outlines the layers they start from." style=h2
+  board "Welcome" 48,230 120x262 board
+    rect Mark 8,60 16x16 green r=8
+    rect Head 8,84 76x8 ink r=2
+    rect Head2 8,96 58x8 ink r=2
+    rect Body 8,112 96x4 grey r=2
+    rect Body2 8,120 70x4 grey r=2
+    rect Continue 8,214 104x16 green r=5
+    rect Privacy 8,236 104x14 soft r=5
+  board "Sign in" 212,230 120x262 board
+    rect Back 8,12 10x6 ink r=1
+    rect Title 8,30 46x9 ink r=2
+    rect Email 8,52 104x16 field r=4
+    rect Password 8,76 104x16 field r=4
+    rect Submit 8,104 104x16 green r=5
+  board "Sign in · wrong password" 376,230 120x262 board
+    rect Back 8,12 10x6 ink r=1
+    rect Title 8,30 46x9 ink r=2
+    rect Email 8,52 104x16 field r=4
+    rect Password 8,76 104x16 errorbox r=4
+    rect Error 8,96 80x4 red r=2
+    rect Submit 8,110 104x16 green r=5
+  board "Today" 540,230 120x262 board
+    rect Date 8,14 40x4 grey r=2
+    rect Title 8,22 40x10 ink r=2
+    rect Progress 8,40 30x4 ink r=2
+    rect Read 8,52 104x20 field r=5
+    rect Walk 8,76 104x20 field r=5
+    rect Water 8,100 104x20 field r=5
+    rect Stretch 8,124 104x20 field r=5
+    rect Add 96,236 16x16 green r=8
+  board "Habit" 704,230 120x262 board
+    rect Back 8,12 10x6 ink r=1
+    rect Title 8,30 70x9 ink r=2
+    rect Streak 8,50 104x40 field r=6
+    rect Week 8,96 104x30 field r=6
+    rect Delete 8,136 104x16 red r=5
+  board "New habit" 868,230 120x150 board shadow=0,8,24,0,#000@0.35
+    rect Grabber 52,5 16x3 grey r=1
+    rect Title 8,16 50x8 ink r=2
+    rect Name 8,34 104x16 field r=4
+    rect Often 8,64 104x16 field r=4
+    rect Cancel 8,120 50x16 soft r=5
+    rect Save 62,120 50x16 green r=5
+  board "Delete habit?" 1032,230 120x84 board shadow=0,8,24,0,#000@0.35
+    rect Title 8,12 70x8 ink r=2
+    rect Body 8,28 100x4 grey r=2
+    rect Body2 8,36 72x4 grey r=2
+    rect Cancel 8,58 50x16 soft r=5
+    rect Confirm 62,58 50x16 red r=5
+  board "Today · empty" 1196,230 120x262 board
+    rect Date 8,14 40x4 grey r=2
+    rect Title 8,22 40x10 ink r=2
+    rect Empty 30,120 60x6 ink r=2
+    rect Body 20,132 80x4 grey r=2
+    rect Start 24,146 72x16 green r=5
+  path "Welcome to Sign in" "M168,270 C186,236 194,236 212,270" stroke=flowDim/1.25 cap=round end=triangle
+  circle "Welcome to Sign in port" 168.0,270.0 2.5 flowDim
+  path "Welcome to Today" "M168,280 C178,130 530,120 540,270" stroke=flow/2 cap=round end=triangle dash=dashed
+  circle "Welcome to Today port" 168.0,280.0 2.5 flow
+  group "When signed in"
+    rect Pill 305.3,154.5 97x16 pill r=8
+    text Label 285.3,156.5 137x12 "when signed in" style=tag align=center
+  path "Sign in to Today" "M332,270 C342,160 530,170 540,280" stroke=flow/2 cap=round end=triangle
+  circle "Sign in to Today port" 332.0,270.0 2.5 flow
+  path "Sign in to Sign in · wrong password" "M332,280 C350,246 358,236 376,270" stroke=flowDim/1.25 cap=round end=triangle dash=dashed
+  circle "Sign in to Sign in · wrong password port" 332.0,280.0 2.5 flowDim
+  path "Sign in · wrong password to Today" "M496,270 C514,236 522,256 540,290" stroke=flow/2 cap=round end=triangle
+  circle "Sign in · wrong password to Today port" 496.0,270.0 2.5 flow
+  path "Today to Habit" "M660,270 C678,236 686,236 704,270" stroke=flow/2 cap=round end=triangle
+  circle "Today to Habit port" 660.0,270.0 2.5 flow
+  group "Today to Habit count"
+    rect Pill 669.9,236.5 24x16 pill r=8
+    text Label 649.9,238.5 64x12 "×4" style=tag align=center
+  rect "Leads Read" 546,280 108x24 none stroke=flow/1.5/center r=6
+  rect "Leads Walk" 546,304 108x24 none stroke=flow/1.5/center r=6
+  rect "Leads Water" 546,328 108x24 none stroke=flow/1.5/center r=6
+  rect "Leads Stretch" 546,352 108x24 none stroke=flow/1.5/center r=6
+  path "Today to New habit" "M660,280 C670,170 858,160 868,270" stroke=flow/2 cap=round end=arrow
+  circle "Today to New habit port" 660.0,280.0 2.5 flow
+  rect "Leads Add" 634,464 20x20 none stroke=flow/1.5/center r=6
+  path "Today to Today · empty" "M660,290 C670,100 1186,80 1196,270" stroke=flow/2 cap=round end=triangle dash=dashed
+  circle "Today to Today · empty port" 660.0,290.0 2.5 flow
+  group "When no habits"
+    rect Pill 879.3,129.5 97x16 pill r=8
+    text Label 859.3,131.5 137x12 "when no habits" style=tag align=center
+  path "Habit to Delete habit?" "M824,270 C834,160 1022,160 1032,270" stroke=flowDim/1.25 cap=round end=arrow
+  circle "Habit to Delete habit? port" 824.0,270.0 2.5 flowDim
+  path "Delete habit? to Today" "M1048,314 L1048,492 C1048,582 636,582 636,492" stroke=flow/2 cap=round end=triangle
+  circle "Delete habit? to Today port" 1048.0,314.0 2.5 flow
+  path "Today · empty to New habit" "M1212,492 L1212,492 C1212,552 964,552 964,492 L964,380" stroke=flowDim/1.25 cap=round end=arrow
+  circle "Today · empty to New habit port" 1212.0,492.0 2.5 flowDim
+  rect "Hovered" 537,227 126x268 none stroke=flow/2/center r=4
+  path Pointer "M610,420 l0,16 l4,-4 l3,7 l2.5,-1 l-3,-7 l5.5,0 z" white stroke=#000/1
+  group "Header Welcome"
+    text Name 48,215 "Welcome" style=name
+    group "Pin"
+      rect Bubble 150,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 153.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 153.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 153.825,221.22 4.675x1.36 white r=0.68
+    rect Flow 48,192 67x18 pill r=9
+    path Play "M56,197 l6,4 l-6,4 z" white
+    text "Flow name" 66,195 "Sign in" style=tag
+  group "Header Sign in"
+    text Name 212,215 "Sign in" style=name
+    group "Pin"
+      rect Bubble 314,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 317.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 317.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 317.825,221.22 4.675x1.36 white r=0.68
+  group "Header Sign in · wrong password"
+    text Name 376,215 "Sign in · wrong …" style=name
+    group "Pin"
+      rect Bubble 478,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 481.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 481.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 481.825,221.22 4.675x1.36 white r=0.68
+  group "Header Today"
+    text Name 540,215 "Today" style=name
+    group "Pin"
+      rect Bubble 642,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 645.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 645.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 645.825,221.22 4.675x1.36 white r=0.68
+    rect Flow 540,192 109x18 pill r=9
+    path Play "M548,197 l6,4 l-6,4 z" white
+    text "Flow name" 558,195 "Daily check-in" style=tag
+  group "Header Habit"
+    text Name 704,215 "Habit" style=name
+    group "Pin"
+      rect Bubble 806,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 809.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 809.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 809.825,221.22 4.675x1.36 white r=0.68
+  group "Header New habit"
+    text Name 868,215 "New habit" style=name
+    group "Pin"
+      rect Bubble 970,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 973.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 973.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 973.825,221.22 4.675x1.36 white r=0.68
+  group "Header Delete habit?"
+    text Name 1032,215 "Delete habit?" style=name
+  group "Header Today · empty"
+    text Name 1196,215 "Today · empty" style=name
+    group "Pin"
+      rect Bubble 1298,211.7 15.299999999999999x15.299999999999999 pill r=7.6499999999999995,7.6499999999999995,7.6499999999999995,1.7 stroke=white/1.275/outer shadow=0,1.7,5.1,0,#000@0.45
+      rect L1 1301.825,216.11999999999998 7.6499999999999995x1.36 white r=0.68
+      rect L2 1301.825,218.67 7.6499999999999995x1.36 white r=0.68
+      rect L3 1301.825,221.22 4.675x1.36 white r=0.68
+  group "Pin Sign in/Email"
+    rect Bubble 319,269.0 18.0x18.0 pill r=9.0,9.0,9.0,2.0 stroke=white/1.5/outer shadow=0,2.0,6.0,0,#000@0.45
+    rect L1 323.5,274.2 9.0x1.6 white r=0.8
+    rect L2 323.5,277.2 9.0x1.6 white r=0.8
+    rect L3 323.5,280.2 5.5x1.6 white r=0.8
+  group "Pin Habit/Week"
+    rect Bubble 811,313.0 18.0x18.0 pill r=9.0,9.0,9.0,2.0 stroke=white/1.5/outer shadow=0,2.0,6.0,0,#000@0.45
+    rect L1 815.5,318.2 9.0x1.6 white r=0.8
+    rect L2 815.5,321.2 9.0x1.6 white r=0.8
+    rect L3 815.5,324.2 5.5x1.6 white r=0.8
+  group "Pin New habit/Often"
+    rect Bubble 975,281.0 18.0x18.0 pill r=9.0,9.0,9.0,2.0 stroke=white/1.5/outer shadow=0,2.0,6.0,0,#000@0.45
+    rect L1 979.5,286.2 9.0x1.6 white r=0.8
+    rect L2 979.5,289.2 9.0x1.6 white r=0.8
+    rect L3 979.5,292.2 5.5x1.6 white r=0.8
+  group Legend
+    path "Key go" "M48,658 L84,658" stroke=flow/1.5 cap=round end=triangle
+    text "Key go text" 94,650 "go: the board replaces the screen" style=legend
+    path "Key open" "M361,658 L397,658" stroke=flow/1.5 cap=round end=arrow
+    text "Key open text" 407,650 "open: it shows over the screen" style=legend
+    path "Key when" "M653,658 L689,658" stroke=flow/1.5 cap=round end=triangle dash=dashed
+    text "Key when text" 699,650 "when: what no click leads to" style=legend
+    group "Key pin"
+      rect Bubble 935,649.0 18.0x18.0 pill r=9.0,9.0,9.0,2.0 stroke=white/1.5/outer shadow=0,2.0,6.0,0,#000@0.45
+      rect L1 939.5,654.2 9.0x1.6 white r=0.8
+      rect L2 939.5,657.2 9.0x1.6 white r=0.8
+      rect L3 939.5,660.2 5.5x1.6 white r=0.8
+    text "Key pin text" 961,650 "a note: click for its card" style=legend
+  text "Note 690" 48,690 w=1260 "The pointer is on Today: its arcs are bright and its rows and + button are outlined; the other arcs step back. An arc's height grows with the screens it skips, so arcs never cross a screen; ×4 is a bundle of four rows." style=legendMuted
+  text "Note 712" 48,712 w=1260 "Every screen gets a header, as in a design tool: its name, the ▶ flow that starts there, and the pin of its note. Pins are a comment marker with no number, on the corner of the layer they are about." style=legendMuted

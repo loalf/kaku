@@ -13,8 +13,9 @@ version number.
   Copies have their component's lines. Lint checks where they lead.
 - `kaku handoff` gathers them screen by screen, in Markdown for a person
   or an agent, or JSON.
-- The preview pins the layers with lines (*Notes*), draws arrows between
-  screens (*Flows*), and plays them (*Play*): one screen at a time,
+- The preview pins the layers with lines (*Notes*), draws arcs between
+  screens, those of the screen under the pointer brought forward (*Flows*),
+  names each screen above it, and plays them (*Play*): one screen at a time,
   following the lines as you click, onto other pages too. With several
   flows on the page, it asks which one to play.
 - VS Code shows the screen a `go` or `open` leads to, what leads to a

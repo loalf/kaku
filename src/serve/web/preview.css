@@ -18,6 +18,10 @@
   --tag-fg: var(--vscode-button-foreground, #fff);
   /* The cursor line's layers: amber in every theme, as in the design. */
   --mark: #e8a33d;
+  /* Notes and flows: the pins' purple, and the arcs', lighter in Dark. */
+  --pin: #6d4bd8;
+  --pin-strong: #5233b8;
+  --flow: #6d4bd8;
   --danger: var(--vscode-errorForeground, #f48771);
   --warn: var(--vscode-editorWarning-foreground, #cca700);
   --ok: var(--vscode-testing-iconPassed, #73c991);
@@ -28,6 +32,7 @@
 
 body.vscode-dark {
   --canvas: color-mix(in srgb, var(--vscode-editor-background) 60%, #000);
+  --flow: #a48bff;
 }
 
 body.vscode-high-contrast,
@@ -466,30 +471,122 @@ body.panning * {
   pointer-events: none;
 }
 
+/* A pin: a comment marker, its pointed corner on the layer's top right
+   corner. Pointed at, it widens to show its first line's words. */
 .note-pin {
   position: absolute;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  min-width: 18px;
+  max-width: 280px;
+  padding: 0;
   box-sizing: border-box;
-  border: 1.5px solid var(--vscode-editor-background, #fff);
-  border-radius: 10px;
+  border: 1.5px solid #fff;
+  border-radius: 9px 9px 9px 2px;
   color: #fff;
-  background: #6d4bd8;
-  font: 700 11px/17px var(--vscode-font-family, sans-serif);
-  text-align: center;
+  background: var(--pin);
+  font: 600 11px/1 var(--vscode-font-family, sans-serif);
   cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 1px 3px var(--shadow);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   z-index: 1;
 }
 
-.note-pin:hover,
-.note-pin.open {
-  background: #5233b8;
-  outline: 2px solid color-mix(in srgb, #6d4bd8 40%, transparent);
+.note-pin.in-head {
+  position: relative;
+  flex: none;
 }
 
+.pin-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.pin-icon path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.pin-words {
+  display: none;
+  overflow: hidden;
+  padding-right: 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note-pin:hover,
+.note-pin:focus-visible {
+  z-index: 2;
+}
+
+.note-pin:hover .pin-words,
+.note-pin:focus-visible .pin-words {
+  display: block;
+}
+
+.note-pin.open {
+  background: var(--pin-strong);
+  outline: 2px solid color-mix(in srgb, var(--pin) 45%, transparent);
+}
+
+/* Above each screen, as in a design tool: its name, its pin, and over
+   them the flow that starts there. */
+.screen-head {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  height: 18px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.screen-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+}
+
+.flow-start {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 8px 0 7px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  color: #fff;
+  background: var(--pin);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.flow-start span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow-start svg {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  fill: #fff;
+}
+
+/* Arcs between the screens. */
 .flows {
   position: absolute;
   left: 0;
@@ -497,45 +594,85 @@ body.panning * {
   overflow: visible;
 }
 
+.flow-arc {
+  transition: opacity 120ms;
+}
+
 .flow-line {
   fill: none;
-  stroke: #6d4bd8;
+  stroke: var(--flow);
   stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.flow-arc.when .flow-line {
+  stroke-dasharray: 5 4;
 }
 
 .flow-halo {
   fill: none;
-  stroke: var(--vscode-editor-background, #1e1e1e);
-  stroke-opacity: 0.8;
+  stroke: var(--canvas);
+  stroke-opacity: 0.7;
   stroke-width: 5;
 }
 
-.flow-line.when {
-  stroke-dasharray: 5 4;
-}
-
-.flow-line.open {
-  stroke-dasharray: 1.5 3;
-  stroke-linecap: round;
-}
-
+.flow-port,
 .flows marker path {
-  fill: #6d4bd8;
+  fill: var(--flow);
+}
+
+.flows marker path.open-head {
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flow-label rect {
+  fill: var(--pin);
+}
+
+.flow-label text {
+  fill: #fff;
+  font: 600 10px var(--vscode-font-family, sans-serif);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.flow-lead {
+  display: none;
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 1.5;
+}
+
+/* A screen pointed at: its arcs forward, the layers they start from
+   outlined; the others step back, without their labels. */
+.flows.focusing .flow-arc:not(.focus) {
+  opacity: 0.25;
+}
+
+.flows .flow-label.dim {
+  display: none;
+}
+
+.flows .flow-arc.focus .flow-line {
+  stroke-width: 2.25;
+}
+
+.flows .flow-arc.out .flow-lead {
+  display: inline;
 }
 
 .flow-tag {
   height: 18px;
-  padding: 0 5px;
-  color: #6d4bd8;
+  padding: 0 6px;
+  border-radius: 9px;
+  color: var(--flow);
   background: var(--vscode-editor-background, #fff);
-  border: 1px solid color-mix(in srgb, #6d4bd8 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--flow) 45%, transparent);
   font-weight: 600;
-}
-
-.flow-tag.start {
-  color: #fff;
-  background: #6d4bd8;
-  border-color: #6d4bd8;
 }
 
 .note-card {

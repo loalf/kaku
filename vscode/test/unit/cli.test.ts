@@ -17,8 +17,8 @@ import {
 } from '../../src/cli';
 const {
   afterMs,
-  arrow,
-  crosses,
+  arcs,
+  routeArcs,
   hotspotAt,
   hotspots,
   keyMatches,
@@ -267,27 +267,73 @@ test('links lead from screens only, to the boards in the map', () => {
   assert.equal(away[0].to, undefined);
 });
 
-test('arrow leaves the side that faces its target', () => {
-  const right = arrow({ x: 0, y: 0, w: 100, h: 100 }, { x: 200, y: 0, w: 100, h: 100 });
-  assert.match(right.d, /^M100,50 /);
-  assert.deepEqual(right.end, { x: 200, y: 50 });
-  const left = arrow({ x: 200, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 });
-  assert.match(left.d, /^M200,50 /);
-  const below = arrow({ x: 0, y: 0, w: 100, h: 40 }, { x: 0, y: 200, w: 100, h: 100 });
-  assert.match(below.d, /^M50,40 /);
+test('arcs gather the lines from one screen to one board, with a label for what is not a click', () => {
+  const row = (id: string, y: number) => ({
+    id,
+    path: `A/${id}`,
+    kind: 'rect',
+    line: 2,
+    x: 10,
+    y,
+    width: 20,
+    height: 10,
+    screenId: 'a',
+    notes: [{ ...go, inherited: true }],
+  });
+  const when = { kind: 'when', source: 'when "offline" go B', line: 3, condition: 'offline', action: 'go B', target: 'B', targetId: 'b' };
+  const map = {
+    ...flowMap,
+    layers: [
+      { ...flowMap.layers[0], screenId: 'a', notes: [when] },
+      row('r1', 10),
+      row('r2', 30),
+      row('r3', 50),
+      flowMap.layers[3],
+    ],
+  };
+  const found = arcs(map).map((a: { from: { id: string }; to: { id: string }; kind: string; label: string; layers: unknown[] }) => [
+    a.from.id,
+    a.to.id,
+    a.kind,
+    a.label,
+    a.layers.length,
+  ]);
+  assert.deepEqual(found, [
+    ['a', 'b', 'when', 'when offline', 1],
+    ['a', 'b', 'go', '×3', 3],
+  ]);
 });
 
-test('a lifted arrow arches up, and crosses finds the boards in between', () => {
-  const s = { x: 0, y: 100, w: 100, h: 100 };
-  const t = { x: 400, y: 100, w: 100, h: 100 };
-  const flat = arrow(s, t);
-  const arched = arrow(s, t, 120);
-  assert.equal(arched.end.x, flat.end.x);
-  assert.ok(arched.mid.y < flat.mid.y - 80);
-  const between = { x: 200, y: 100, w: 100, h: 100 };
-  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [between]), true);
-  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [{ x: 200, y: 300, w: 100, h: 100 }]), false);
-  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [s, t]), false);
+test('routeArcs: onward over the screens between, back under them, and nested on a shared side', () => {
+  const boxes = new Map([
+    ['a', { x: 0, y: 100, w: 100, h: 200 }],
+    ['b', { x: 140, y: 100, w: 100, h: 200 }],
+    ['c', { x: 280, y: 100, w: 100, h: 200 }],
+    ['s', { x: 420, y: 100, w: 100, h: 60 }],
+  ]);
+  const [next, far, back, sheet] = routeArcs(
+    [
+      { from: 'a', to: 'b' },
+      { from: 'a', to: 'c' },
+      { from: 'c', to: 'a' },
+      { from: 's', to: 'b' },
+    ],
+    boxes,
+  );
+  // Onward: out of the right side, into the left one.
+  assert.equal(next.start.x, 100);
+  assert.equal(next.end.x, 140);
+  assert.equal(far.end.x, 280);
+  // The arc to c clears b's header; the one to b, with nothing between, stays low.
+  assert.ok(far.mid.y <= 100 - 46, `${far.mid.y}`);
+  assert.ok(next.mid.y > 100 - 46, `${next.mid.y}`);
+  // On a's right side the longer arc is outside (above) the shorter one.
+  assert.ok(far.start.y < next.start.y);
+  // Back: from the bottom, under the screens between.
+  assert.equal(back.start.y, 300);
+  assert.ok(back.mid.y > 300);
+  // A short board drops to the foot of the screens it passes first.
+  assert.match(sheet.d, /^M\S+,160 L\S+,300 C/);
 });
 
 test('Play finds screens, the screen a layer is on, and its hotspots topmost first', () => {

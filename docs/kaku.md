@@ -471,8 +471,9 @@ for one part, `--format json` for a program). Penpot and Figma exports
 leave them out.
 
 The preview (VS Code, `kaku serve`, kaku-viewer) shows them too: *Notes*
-pins each layer that has lines, *Flows* draws an arrow for each `go` and
-`open`, and *Play* (▷, or *Play from here* on a screen's menu) shows one
+pins each layer that has lines, *Flows* draws an arc for each way from a
+screen to a board (onward above the screens, back below them; point at a
+screen to bring its arcs forward), and *Play* (▷, or *Play from here* on a screen's menu) shows one
 screen at a time and follows the lines. With several flows on the page,
 ▷ asks which one to play. A click on a layer with an `on click` line
 goes where it says, a board opened with `open` lies over the

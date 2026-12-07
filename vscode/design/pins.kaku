@@ -1,0 +1,65 @@
+# The preview's Flows and Notes, redesigned: the pin.
+# A mockup of the preview showing habits.kaku with Notes and Flows on.
+#
+#   kaku pins.kaku -e pins.png -s 2
+file "Pins"
+
+palette canvas=#1E1E1E fg=#E6E6E6 muted=#9A9A9A faint=#6E6E6E
+palette board=#F4F3EF ink=#2B2A27 grey=#C9C5BB field=#FFFFFF errorbox=#FBE3E0
+palette green=#2F6B4F soft=#DCEBE2 red=#B3261E
+palette flow=#A48BFF flowDim=#4E4470 pill=#6D4BD8 pillDim=#3A3352 white=#FFFFFF
+palette card=#2B2B2E line=#3E3E44
+
+style h1 font=Inter size=20 weight=700 lh=1.3 fg
+style h2 font=Inter size=13 weight=400 lh=1.45 muted
+style tag font=Inter size=10 weight=600 lh=1.2 white
+style tag2 font=Inter size=17 weight=600 lh=1.2 white
+style tagDim font=Inter size=10 weight=600 lh=1.2 #B9B2D6
+style name font=Inter size=10 weight=500 lh=1.2 muted
+style legend font=Inter size=12 weight=500 lh=1.35 fg
+style legendMuted font=Inter size=12 weight=400 lh=1.45 muted
+style cardTitle font=Inter size=11 weight=600 lh=1.3 fg
+style cardText font=Inter size=11 weight=400 lh=1.4 #C8C8C8
+style cardSource font="JetBrains Mono" size=10 weight=400 lh=1.4 muted
+
+board "Pins" 1150x400 canvas
+  text Title 32,28 "The pin, close up (2×)" style=h1
+  text "Caption 0" 32,76 "At rest" style=legendMuted
+  board "Screen 0" 32,112 236x150 board r=6
+    rect Label 16,24 60x8 grey r=2
+    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
+    rect Value 28,53 90x6 ink r=2
+    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
+  text "Caption 1" 380,76 "Pointed at: the note's first words" style=legendMuted
+  board "Screen 1" 380,112 236x150 board r=6
+    rect Label 16,24 60x8 grey r=2
+    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
+    rect Value 28,53 90x6 ink r=2
+    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
+  text "Caption 2" 860,76 "Clicked: its card, as now" style=legendMuted
+  board "Screen 2" 860,112 236x150 board r=6
+    rect Label 16,24 60x8 grey r=2
+    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
+    rect Value 28,53 90x6 ink r=2
+    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
+  group "Pin 0"
+    rect Bubble 218,122 36x36 pill r=18,18,18,4 stroke=white/3.0/outer shadow=0,4,12,0,#000@0.45
+    rect L1 227.0,132.4 18x3.2 white r=1.6
+    rect L2 227.0,138.4 18x3.2 white r=1.6
+    rect L3 227.0,144.4 11.0x3.2 white r=1.6
+  group "Pin 1"
+    rect Bubble 566,122 290x36 pill r=18,18,18,4 stroke=white/3/outer shadow=0,4,12,0,#000@0.45
+    rect L0 575,132.4 18x3.2 white r=1.6
+    rect L1 575,138.4 18x3.2 white r=1.6
+    rect L2 575,144.4 11x3.2 white r=1.6
+    text Words 604,129 "Filled in with the email…" style=tag2
+  group "Pin 2"
+    rect Bubble 1046,122 36x36 pill r=18,18,18,4 stroke=white/3.0/outer shadow=0,4,12,0,#000@0.45
+    rect L1 1055.0,132.4 18x3.2 white r=1.6
+    rect L2 1055.0,138.4 18x3.2 white r=1.6
+    rect L3 1055.0,144.4 11.0x3.2 white r=1.6
+  board Card 896,166 236x100 card r=10 stroke=line/1 shadow=0,8,24,0,#000@0.5
+    text Title 14,12 "Sign in / Email" style=cardTitle
+    text Note 14,32 w=208 "Filled in with the email last used on this device." style=cardText
+    text Source 14,74 "note · line 50" style=cardSource
+  text Foot 32,320 w=1000 "One marker for every kind of line, the card lists them all. 18 px at 1×, with a white rim and a shadow to stand out on any screen; its pointed corner touches the top right corner of the layer it is about. Screens' own notes sit in their header, beside the name." style=legendMuted

@@ -555,7 +555,11 @@
     return tag;
   }
 
-  /** Pins on the layers with notes, and arrows for the lines that lead to boards. */
+  /**
+   * With Notes or Flows on: a header above each screen (its name, the flow
+   * that starts there, the pin of its own lines), pins on the layers with
+   * lines of their own, and arcs between the screens.
+   */
   function drawNotes() {
     notesLayer.replaceChildren();
     drawNoteButtons();
@@ -566,24 +570,33 @@
     if (state.flows) {
       drawFlows();
     }
+    if (state.notes || state.flows) {
+      drawHeaders();
+    }
     if (state.notes) {
-      const pins = L.pinned(map);
       if (map.pageNotes && map.pageNotes.length) {
-        addPin('page', '¶', { x: 0, y: 0 }, 'The page');
+        // Left of the drawing's corner, clear of every screen.
+        notesLayer.append(pinButton('page', map.pageNotes, 'The page', { x: -26, y: 18 }));
       }
       // Pins that would sit on one another (a board and a scrim as big as
       // it) move along to the left.
       const placed = [];
-      pins.forEach((l, i) => {
+      for (const l of L.pinned(map)) {
+        // A layer whose own lines all lead to a board, and say no more,
+        // needs no pin while the arcs show where they lead.
+        const own = l.notes.filter((n) => !n.inherited);
+        if (isScreen(l) || (state.flows && own.every((n) => n.targetId && n.kind === 'on' && !n.text))) {
+          continue;
+        }
         const b = boxOf(l);
-        let x = Math.max(0, b.x + b.w - 10);
-        const y = Math.max(0, b.y - 10);
+        let x = b.x + b.w - 6;
+        const y = b.y + 6;
         while (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) {
           x -= 22;
         }
         placed.push({ x, y });
-        addPin(l.id, String(i + 1), { x, y }, l.path);
-      });
+        notesLayer.append(pinButton(l.id, l.notes, l.path, { x, y }));
+      }
     }
     if (openPin && !notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`)) {
       closeNoteCard();
@@ -592,15 +605,68 @@
     }
   }
 
-  /** A pin at frame point `at`, that opens the card of `id`'s lines. */
-  function addPin(id, label, at, title) {
+  function isScreen(l) {
+    return l.kind === 'board' && !l.path.includes('/');
+  }
+
+  /** Above each screen: its name, the flow that starts there and the pin of its own lines. */
+  function drawHeaders() {
+    const own = new Set(L.pinned(map).map((l) => l.id));
+    for (const s of L.screensOf(map)) {
+      const b = boxOf(s);
+      const head = document.createElement('div');
+      head.className = 'screen-head';
+      head.style.left = `${b.x}px`;
+      head.style.top = `${b.y - 22}px`;
+      head.style.width = `${b.w}px`;
+      const name = document.createElement('span');
+      name.className = 'screen-name';
+      name.textContent = L.layerName(s.path);
+      name.title = s.path;
+      head.append(name);
+      if (state.notes && own.has(s.id)) {
+        head.append(pinButton(s.id, s.notes, s.path));
+      }
+      notesLayer.append(head);
+      if (s.start) {
+        const chip = document.createElement('div');
+        chip.className = 'flow-start';
+        chip.style.left = `${b.x}px`;
+        chip.style.top = `${b.y - 46}px`;
+        chip.style.maxWidth = `${Math.max(b.w, 60)}px`;
+        chip.innerHTML = '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5,1 L7,4 L1.5,7 z"/></svg>';
+        const label = document.createElement('span');
+        label.textContent = s.start;
+        chip.append(label);
+        chip.title = `The flow "${s.start}" starts here`;
+        notesLayer.append(chip);
+      }
+    }
+  }
+
+  const PIN_ICON =
+    '<svg class="pin-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 6.2h8M5 9.2h8M5 12.2h5"/></svg>';
+
+  /**
+   * A pin that opens the card of `id`'s lines: a comment marker whose
+   * pointed corner is at frame point `at` (in a header when there is none).
+   * Pointed at, it shows the first line's words.
+   */
+  function pinButton(id, notes, title, at) {
     const pin = document.createElement('button');
-    pin.className = 'note-pin';
+    pin.className = at ? 'note-pin' : 'note-pin in-head';
     pin.dataset.pin = id;
-    pin.textContent = label;
-    pin.title = title;
-    pin.style.left = `${at.x}px`;
-    pin.style.top = `${at.y}px`;
+    pin.innerHTML = PIN_ICON;
+    const first = (notes || []).find((n) => !n.inherited) || (notes || [])[0];
+    const words = document.createElement('span');
+    words.className = 'pin-words';
+    words.textContent = first ? L.noteSummary(first) : '';
+    pin.append(words);
+    pin.setAttribute('aria-label', `${title}: ${words.textContent}`);
+    if (at) {
+      pin.style.left = `${at.x}px`;
+      pin.style.top = `${at.y - 18}px`;
+    }
     pin.classList.toggle('open', openPin === id);
     pin.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -610,9 +676,20 @@
         openNoteCard(id);
       }
     });
-    notesLayer.append(pin);
+    return pin;
   }
 
+  /** The most of a label an arc shows: its title has the whole line. */
+  const LABEL_CHARS = 24;
+
+  /** The screen whose arcs are brought forward: the one under the pointer. */
+  let flowFocus;
+
+  /**
+   * One arc for each way from a screen to a board: onward above the row,
+   * back below it. The screen under the pointer brings its arcs forward,
+   * with the layers they start from outlined, and the rest step back.
+   */
   function drawFlows() {
     const { w, h } = size();
     const k = view.factor;
@@ -621,60 +698,133 @@
     svg.setAttribute('width', String(Math.ceil(w * k)));
     svg.setAttribute('height', String(Math.ceil(h * k)));
     const defs = document.createElementNS(SVG, 'defs');
+    // go: a filled head; open: an open one (the board shows over the screen).
     defs.innerHTML =
-      '<marker id="flow-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>';
+      '<marker id="flow-go" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>' +
+      '<marker id="flow-open" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="open-head" d="M1,1 L7,4 L1,7"/></marker>';
     svg.append(defs);
     notesLayer.append(svg);
-    const screens = map.layers.filter((l) => l.kind === 'board' && !l.path.includes('/'));
-    for (const link of L.links(map)) {
-      const s = boxOf(link.from);
-      const label = link.note.trigger || 'when';
-      if (!link.to) {
-        noteTag(
-          'flow-tag away',
-          `${label} → ${link.note.target}`,
-          s.x + s.w + 4,
-          s.y + s.h / 2 - 10,
-          link.note.source,
-        );
-        continue;
-      }
-      if (link.to === link.from) {
-        continue;
-      }
-      const t = boxOf(link.to);
-      // Over the screens in between, not through them.
-      let a = L.arrow(s, t);
-      const others = screens.filter((b) => b.id !== link.to.id && b.id !== link.from.screenId).map(boxOf);
-      if (L.crosses({ x: s.x + s.w / 2, y: s.y + s.h / 2 }, a.end, others)) {
-        // A cubic peaks at 3/4 of its control points' rise: clear the
-        // top of the screens by 32.
-        a = L.arrow(s, t, (s.y + s.h / 2 - Math.min(s.y, t.y) + 32) / 0.75);
-      }
-      const cls = `flow-line ${link.note.kind}${link.note.action.startsWith('open') ? ' open' : ''}`;
-      for (const halo of [true, false]) {
-        const path = document.createElementNS(SVG, 'path');
-        path.setAttribute('d', a.d);
-        path.setAttribute('class', halo ? 'flow-halo' : cls);
-        if (!halo) {
-          path.setAttribute('marker-end', 'url(#flow-head)');
-          const tip = document.createElementNS(SVG, 'title');
-          tip.textContent = `${link.from.path}: ${link.note.source}`;
-          path.append(tip);
+    const boxes = new Map(L.screensOf(map).map((s) => [s.id, boxOf(s)]));
+    const all = L.arcs(map);
+    const drawn = all.filter((a) => a.to && a.to.id !== a.from.id && boxes.has(a.to.id) && boxes.has(a.from.id));
+    const routes = L.routeArcs(
+      drawn.map((a) => ({ from: a.from.id, to: a.to.id, tall: a.label.length > 3 })),
+      boxes,
+    );
+    const labels = [];
+    // Labels over every arc (in the page, so their text can be measured).
+    const labelLayer = document.createElementNS(SVG, 'g');
+    labelLayer.setAttribute('class', 'flow-labels');
+    svg.append(labelLayer);
+    drawn.forEach((arc, i) => {
+      const route = routes[i];
+      const g = document.createElementNS(SVG, 'g');
+      g.setAttribute('class', `flow-arc ${arc.kind}`);
+      g.dataset.from = arc.from.id;
+      g.dataset.to = arc.to.id;
+      // The layers it starts from, outlined when their screen is pointed at.
+      for (const l of arc.layers) {
+        if (l.id === arc.from.id) {
+          continue;
         }
-        svg.append(path);
+        const b = boxOf(l);
+        const lead = document.createElementNS(SVG, 'rect');
+        lead.setAttribute('class', 'flow-lead');
+        lead.setAttribute('x', String(b.x - 2));
+        lead.setAttribute('y', String(b.y - 2));
+        lead.setAttribute('width', String(b.w + 4));
+        lead.setAttribute('height', String(b.h + 4));
+        lead.setAttribute('rx', '4');
+        g.append(lead);
       }
-      // Clicks are the rule: only other triggers get a label.
-      if (label !== 'click') {
-        const tag = noteTag('flow-tag', label, a.mid.x, a.mid.y - 10, link.note.source);
-        tag.style.transform = 'translateX(-50%)';
+      for (const cls of ['flow-halo', 'flow-line']) {
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', route.d);
+        path.setAttribute('class', cls);
+        if (cls === 'flow-line') {
+          path.setAttribute('marker-end', `url(#flow-${arc.kind === 'open' ? 'open' : 'go'})`);
+        }
+        g.append(path);
+      }
+      const port = document.createElementNS(SVG, 'circle');
+      port.setAttribute('class', 'flow-port');
+      port.setAttribute('cx', String(route.start.x));
+      port.setAttribute('cy', String(route.start.y));
+      port.setAttribute('r', '2.5');
+      g.append(port);
+      const tip = document.createElementNS(SVG, 'title');
+      tip.textContent = arc.notes.map((n) => n.source).join('\n');
+      g.append(tip);
+      svg.insertBefore(g, labelLayer);
+      if (arc.label) {
+        const label = document.createElementNS(SVG, 'g');
+        label.setAttribute('class', 'flow-label');
+        label.dataset.from = arc.from.id;
+        label.dataset.to = arc.to.id;
+        const whole = document.createElementNS(SVG, 'title');
+        whole.textContent = arc.notes.map((n) => n.source).join('\n');
+        label.append(whole);
+        const text = document.createElementNS(SVG, 'text');
+        text.textContent = arc.label.length > LABEL_CHARS ? `${arc.label.slice(0, LABEL_CHARS - 1).trimEnd()}…` : arc.label;
+        const pill = document.createElementNS(SVG, 'rect');
+        label.append(pill, text);
+        labelLayer.append(label);
+        const tw = text.getComputedTextLength();
+        // Clear of the labels placed already: further out from the arc's side.
+        const box = { x: route.mid.x - tw / 2 - 6, y: route.mid.y - 8, w: tw + 12, h: 16 };
+        const away = route.mid.y < route.start.y ? -18 : 18;
+        const hit = () => labels.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
+        for (let n = 0; n < 8 && hit(); n++) {
+          box.y += away;
+        }
+        labels.push(box);
+        text.setAttribute('x', String(box.x + box.w / 2));
+        text.setAttribute('y', String(box.y + 8));
+        pill.setAttribute('x', String(box.x));
+        pill.setAttribute('y', String(box.y));
+        pill.setAttribute('width', String(box.w));
+        pill.setAttribute('height', '16');
+        pill.setAttribute('rx', '8');
+      }
+    });
+    // Lines to boards on other pages: a tag by their screen.
+    const away = all.filter((a) => !a.to && boxes.has(a.from.id));
+    const stacked = new Map();
+    for (const arc of away) {
+      const b = boxes.get(arc.from.id);
+      const n = stacked.get(arc.from.id) || 0;
+      stacked.set(arc.from.id, n + 1);
+      const words = arc.label ? `${arc.label} → ${arc.target}` : `→ ${arc.target}`;
+      noteTag('flow-tag away', words, b.x + b.w + 6, b.y + 18 + n * 24, arc.notes.map((x) => x.source).join('\n'));
+    }
+    const focus = flowFocus;
+    flowFocus = undefined;
+    focusFlows(focus);
+  }
+
+  /** Bring the arcs of screen `id` forward (none: all as they are). */
+  function focusFlows(id) {
+    if (id === flowFocus) {
+      return;
+    }
+    flowFocus = id;
+    const svg = notesLayer.querySelector('svg.flows');
+    if (!svg) {
+      return;
+    }
+    const touched = id ? [...svg.querySelectorAll('.flow-arc')].filter((g) => g.dataset.from === id || g.dataset.to === id) : [];
+    svg.classList.toggle('focusing', touched.length > 0);
+    const labelLayer = svg.querySelector('.flow-labels');
+    for (const g of svg.querySelectorAll('.flow-arc')) {
+      g.classList.toggle('focus', touched.includes(g));
+      g.classList.toggle('out', touched.includes(g) && g.dataset.from === id);
+      // In front of the others, under the labels.
+      if (touched.includes(g)) {
+        svg.insertBefore(g, labelLayer);
       }
     }
-    for (const l of map.layers) {
-      if (l.start) {
-        const b = boxOf(l);
-        noteTag('flow-tag start', `▶ ${l.start}`, b.x, b.y - 24, `The flow "${l.start}" starts here`);
-      }
+    for (const label of svg.querySelectorAll('.flow-label')) {
+      label.classList.toggle('dim', touched.length > 0 && label.dataset.from !== id && label.dataset.to !== id);
     }
   }
 
@@ -1677,12 +1827,21 @@
   frame.addEventListener('mousemove', (e) => {
     // The layer a menu is open for stays outlined.
     if (menus.length === 0) {
-      showHover(spaceDown || drag ? undefined : layerUnder(e));
+      // A pin or a flow chip is not the layer under it.
+      const onNote = /** @type {Element} */ (e.target).closest('.note-pin, .flow-start');
+      if (onNote) {
+        showHover(undefined);
+        return;
+      }
+      const l = spaceDown || drag ? undefined : layerUnder(e);
+      showHover(l);
+      focusFlows(state.flows && l && map ? L.screenOf(map, l)?.id : undefined);
     }
   });
   frame.addEventListener('mouseleave', () => {
     if (menus.length === 0) {
       showHover(undefined);
+      focusFlows(undefined);
     }
   });
   // A click on a layer outlines every layer of its line, with their sizes
