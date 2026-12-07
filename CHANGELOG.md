@@ -6,6 +6,18 @@ version number.
 
 ## Unreleased
 
+- The preview (VS Code, `kaku serve` and kaku-viewer) stays sharp when you
+  zoom in on a large drawing: the part on screen is rendered again at the
+  zoom's own resolution, where before the one image, shrunk to fit the
+  maximum size, only grew blurry.
+- A click on a layer in the preview opens its menu, as a right-click does,
+  and *Go to line* is the way to the code. The double-click that jumped to
+  the line is gone.
+- The preview's menu exports the whole page (or the board shown) as PNG,
+  JPEG or SVG, on a layer or on the empty canvas.
+- Rendering a drawing with a shadow's negative or positive spread is
+  faster, up to 5 times at 2× or more, for the same pixels.
+
 ## 0.1.13 — 2026-12-06
 
 - `[part]{.style}` in a text gives that part a style's colour, font, size,

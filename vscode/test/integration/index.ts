@@ -54,7 +54,7 @@ function nextRender(api: KakuApi, uri: vscode.Uri, what: string): Promise<Render
 
 const tests: [string, (api: KakuApi) => Promise<void>][] = [
   [
-    'a drawing opens as its preview, and a click there shows the code beside it',
+    'a drawing opens as its preview, and its menu shows the code beside it',
     async (api) => {
       const uri = fixture('pot.kaku');
       const rendered = nextRender(api, uri, 'the render of the preview editor');
@@ -68,7 +68,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       // The preview is the editor: there is no code editor yet.
       assert.equal(vscode.window.visibleTextEditors.length, 0);
 
-      // A click on a layer opens the code beside it, on the layer's line.
+      // The menu's Go to line opens the code beside it, on the layer's line.
       await api.previews.reveal(uri, 7, false);
       const code = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString());
       assert.ok(code, 'the code is shown');
@@ -116,7 +116,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       );
       assert.equal(ok.layers?.scale, 2);
 
-      // A click on it selects its line in the editor.
+      // The menu's Go to line selects its line in the editor.
       await api.previews.reveal(uri, 7, false);
       assert.equal(editor.selection.active.line, 6);
       assert.equal(editor.selection.active.character, 4);
@@ -140,7 +140,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
     },
   ],
   [
-    'the menu exports a layer as an image and the drawing for Penpot',
+    'the menu exports a layer or the page as an image and the drawing for Penpot',
     async (api) => {
       const uri = fixture('pot.kaku');
       const rendered = nextRender(api, uri, 'the render of the preview editor');
@@ -162,6 +162,15 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
         assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
         // 220x152 at 1x.
         assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [220, 152]);
+
+        // With no layer, an image is of the whole page or board shown.
+        const whole = vscode.Uri.file(path.join(dir, 'pot.png'));
+        const page = exported('the page export');
+        await api.previews.exportAs(uri, 'png', undefined, whole);
+        const all = await page;
+        assert.ok(all.ok, all.error);
+        const pageBytes = await readFile(whole.fsPath);
+        assert.deepEqual([pageBytes.readUInt32BE(16), pageBytes.readUInt32BE(20)], [400, 400]);
 
         const penpot = vscode.Uri.file(path.join(dir, 'pot.penpot'));
         const project = exported('the Penpot export');

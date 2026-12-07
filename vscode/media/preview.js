@@ -50,7 +50,7 @@
    * an exported file in the file manager, and build a .penpot file (not
    * from a .penpot file).
    */
-  let caps = { goToLine: false, revealFile: false, penpot: false };
+  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false };
   /** The menus open: the right-click menu, then its submenu. */
   let menus = [];
   let toastTimer;
@@ -85,6 +85,7 @@
   const stage = $('stage');
   const frame = $('frame');
   const image = $('image');
+  const detailImg = $('detail');
   const hover = $('hover');
   const hoverTag = $('hover-tag');
   const marks = $('marks');
@@ -152,6 +153,7 @@
     }
     drawMarks();
     drawMinimap();
+    placeDetail();
   }
 
   function saveView() {
@@ -188,6 +190,125 @@
 
   function panBy(dx, dy) {
     moveTo({ ...view, x: view.x + dx, y: view.y + dy });
+  }
+
+  // ---- A closer look -------------------------------------------------------
+  // A big drawing is shrunk to fit the maximum image size, and zoomed in it
+  // would be blurry. The host renders just the part on the stage at the zoom's
+  // own resolution; it lies over the whole picture while it covers the stage.
+
+  /** Room around the stage in a closer look, so a small pan stays sharp. */
+  const DETAIL_PAD = 0.15;
+  /** Most pixels in a closer look, which the host also keeps within its maximum size. */
+  const DETAIL_PIXELS = 6e6;
+  const DETAIL_WAIT_MS = 150;
+  /** The closer look shown: its area in canvas units, and the density it was asked for. */
+  let detail;
+  /** The request in flight (`id`), and the render the look must belong to (`gen`). */
+  let detailAsk = { id: 0, gen: 0 };
+  let detailTimer;
+
+  /** Device pixels the picture has per canvas unit. */
+  function pictureDensity() {
+    return image.naturalWidth / size().w;
+  }
+
+  /** The part of the drawing on the stage, in canvas units. */
+  function visibleArea() {
+    if (!map) {
+      return undefined;
+    }
+    const { w, h } = size();
+    const f = view.factor;
+    const x0 = Math.max(0, -view.x / f);
+    const y0 = Math.max(0, -view.y / f);
+    const x1 = Math.min(w, (stage.clientWidth - view.x) / f);
+    const y1 = Math.min(h, (stage.clientHeight - view.y) / f);
+    return x1 > x0 && y1 > y0 ? { x: map.x + x0, y: map.y + y0, w: x1 - x0, h: y1 - y0 } : undefined;
+  }
+
+  function covers(d, a) {
+    const e = 1e-6;
+    return d.x <= a.x + e && d.y <= a.y + e && d.x + d.w >= a.x + a.w - e && d.y + d.h >= a.y + a.h - e;
+  }
+
+  /** Put the closer look where it belongs, and show it while it covers the stage. */
+  function placeDetail() {
+    const area = detail && visibleArea();
+    const shown = !!area && covers(detail, area);
+    detailImg.hidden = !shown;
+    image.style.visibility = shown ? 'hidden' : '';
+    if (shown) {
+      const k = view.factor;
+      place(detailImg, { x: (detail.x - map.x) * k, y: (detail.y - map.y) * k, w: detail.w * k, h: detail.h * k });
+    }
+    scheduleDetail();
+  }
+
+  function dropDetail() {
+    detail = undefined;
+    detailImg.hidden = true;
+    detailImg.removeAttribute('src');
+    image.style.visibility = '';
+    clearTimeout(detailTimer);
+    detailAsk = { id: detailAsk.id, gen: detailAsk.gen + 1 };
+  }
+
+  /** Ask for a closer look when the zoom outgrows the picture, once the view settles. */
+  function scheduleDetail() {
+    clearTimeout(detailTimer);
+    if (!caps.detail || !map || !image.naturalWidth) {
+      return;
+    }
+    const area = visibleArea();
+    const need = view.factor * (window.devicePixelRatio || 1);
+    if (!area || pictureDensity() >= need * 0.98) {
+      if (detail) {
+        dropDetail();
+      }
+      return;
+    }
+    if (detail && covers(detail, area) && detail.wanted >= need * 0.9) {
+      return;
+    }
+    detailTimer = setTimeout(() => askDetail(), DETAIL_WAIT_MS);
+  }
+
+  function askDetail() {
+    const area = visibleArea();
+    if (!area) {
+      return;
+    }
+    const { w, h } = size();
+    const px = area.w * DETAIL_PAD;
+    const py = area.h * DETAIL_PAD;
+    const x0 = Math.max(map.x, area.x - px);
+    const y0 = Math.max(map.y, area.y - py);
+    const x1 = Math.min(map.x + w, area.x + area.w + px);
+    const y1 = Math.min(map.y + h, area.y + area.h + py);
+    const wanted = view.factor * (window.devicePixelRatio || 1);
+    const scale = Math.min(wanted, Math.sqrt(DETAIL_PIXELS / ((x1 - x0) * (y1 - y0))));
+    if (scale <= pictureDensity() * 1.05) {
+      return;
+    }
+    detailAsk = { id: detailAsk.id + 1, gen: detailAsk.gen, wanted };
+    vscode.postMessage({ type: 'detail', id: detailAsk.id, gen: detailAsk.gen, x: x0, y: y0, w: x1 - x0, h: y1 - y0, scale });
+  }
+
+  /** The host's closer look: lay it over the picture if it is still the one asked for. */
+  function takeDetail(m) {
+    if (m.id !== detailAsk.id || m.gen !== detailAsk.gen || !m.area) {
+      return;
+    }
+    const wanted = detailAsk.wanted;
+    detailImg.onload = () => {
+      if (m.id !== detailAsk.id || m.gen !== detailAsk.gen) {
+        return;
+      }
+      detail = { x: m.area.x, y: m.area.y, w: m.area.width, h: m.area.height, wanted };
+      placeDetail();
+    };
+    detailImg.src = `data:image/png;base64,${m.data}`;
   }
 
   // ---- Layers --------------------------------------------------------------
@@ -282,7 +403,7 @@
     hoverTag.style.top = `${above >= 0 ? b.y - 22 : b.y + 2}px`;
     hoverTag.title = l.path;
     frame.classList.add('pointing');
-    hint.textContent = `Click: line ${l.line} · double-click: edit`;
+    hint.textContent = 'Click: actions for this layer';
   }
 
   // ---- Minimap -----------------------------------------------------------
@@ -511,6 +632,7 @@
         scale = (map && map.scale) || m.scale || 1;
         renderMs = m.ms;
         showHover(undefined);
+        dropDetail();
         image.onload = () => {
           frame.hidden = false;
           empty.hidden = true;
@@ -548,6 +670,9 @@
         showStale(shown);
         break;
       }
+      case 'detail':
+        takeDetail(m);
+        break;
       case 'highlight':
         cursorLine = m.line;
         drawMarks();
@@ -624,16 +749,12 @@
       showHover(undefined);
     }
   });
+  // A click on a layer opens its menu, as a right-click does: the menu's
+  // "Go to line" is the way to the code.
   frame.addEventListener('click', (e) => {
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
-      vscode.postMessage({ type: 'reveal', line: l.line, focus: false });
-    }
-  });
-  frame.addEventListener('dblclick', (e) => {
-    const l = !spaceDown && !justPanned && layerUnder(e);
-    if (l) {
-      vscode.postMessage({ type: 'reveal', line: l.line, focus: true });
+      openLayerMenu(l, e);
     }
   });
   stage.addEventListener('mousemove', showPointer);
@@ -794,8 +915,18 @@
         { label: 'Figma', detail: '.figma.json', run: () => exportAs('figma') },
       ].filter(Boolean),
     };
+    // The whole of what the preview shows: its page, or the board picked.
+    const shown = targets.find((t) => t.id === state.target);
+    const whole = {
+      label: `Export ${shown?.kind === 'board' ? 'board' : 'page'} as`,
+      submenu: [
+        { label: 'PNG', detail: '.png', run: () => exportAs('png', undefined, shown?.name) },
+        { label: 'JPEG', detail: '.jpg', run: () => exportAs('jpeg', undefined, shown?.name) },
+        { label: 'SVG', detail: '.svg', run: () => exportAs('svg', undefined, shown?.name) },
+      ],
+    };
     if (!l) {
-      return [project];
+      return [whole, project];
     }
     const file = fileName();
     const short = L.shortPath(l.path);
@@ -817,6 +948,7 @@
           { label: 'SVG', detail: '.svg', run: () => exportAs('svg', l) },
         ],
       },
+      whole,
       'separator',
       project,
     ];
@@ -834,9 +966,20 @@
     vscode.postMessage({ type: 'copy', text, done });
   }
 
-  /** Ask the host to export layer `l` (an image), or the drawing (a project). */
-  function exportAs(format, l) {
-    vscode.postMessage({ type: 'export', format, node: l?.id, name: l ? L.layerName(l.path) : drawingStem() });
+  /**
+   * Ask the host to export layer `l` (an image), the page or board shown
+   * (an image, named `title` or for the file), or the drawing (a project).
+   */
+  function exportAs(format, l, title) {
+    vscode.postMessage({ type: 'export', format, node: l?.id, name: l ? L.layerName(l.path) : title || drawingStem() });
+  }
+
+  /** Open the menu for layer `l` (or the drawing), at the mouse event's point. */
+  function openLayerMenu(l, e) {
+    showHover(l);
+    // The menu's head names the layer: its tag would only cover the drawing.
+    hoverTag.hidden = true;
+    openContextMenu(l, e.clientX, e.clientY);
   }
 
   /** Open the menu for layer `l` (or the drawing) at viewport point (x, y). */
@@ -1032,11 +1175,7 @@
     if (t.closest('.overlay') || !image.naturalWidth || frame.hidden) {
       return;
     }
-    const l = frame.contains(t) && !spaceDown ? layerForMenu(e) : undefined;
-    showHover(l);
-    // The menu's head names the layer: its tag would only cover the drawing.
-    hoverTag.hidden = true;
-    openContextMenu(l, e.clientX, e.clientY);
+    openLayerMenu(frame.contains(t) && !spaceDown ? layerForMenu(e) : undefined, e);
   });
   // A press outside the menus closes them (and does nothing else).
   window.addEventListener(

@@ -78,7 +78,7 @@
         send({
           type: 'init',
           state: state(),
-          capabilities: { goToLine: false, revealFile: config.saves, penpot: config.kaku },
+          capabilities: { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true },
         });
         refresh();
         break;
@@ -98,6 +98,9 @@
         break;
       case 'export':
         void exportAs(m.format, m.node, m.name);
+        break;
+      case 'detail':
+        void detail(m);
         break;
       case 'revealFile':
         act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
@@ -135,7 +138,7 @@
   async function act(path, params) {
     const url = new URL(path, location.href);
     for (const [k, v] of Object.entries(params)) {
-      if (v) {
+      if (v !== undefined && v !== null && v !== '') {
         url.searchParams.set(k, v);
       }
     }
@@ -153,7 +156,9 @@
     }
     let r;
     try {
-      r = await act('/api/export', { format, node, name, theme });
+      // An image of no layer is of what the page shows: its page or board.
+      const image = format === 'png' || format === 'jpeg' || format === 'svg';
+      r = await act('/api/export', { format, node: node ?? (image ? target : undefined), name, theme });
     } catch {
       toast('error', STOPPED);
       return;
@@ -191,7 +196,7 @@
     const abort = (pending[path] = new AbortController());
     const url = new URL(path, location.href);
     for (const [k, v] of Object.entries(params)) {
-      if (v) {
+      if (v !== undefined && v !== null && v !== '') {
         url.searchParams.set(k, v);
       }
     }
@@ -246,6 +251,19 @@
       }
     } else {
       send({ type: 'error', text: r.text, place: r.place ?? undefined });
+    }
+  }
+
+  /** A closer look at the area `m` asks for, for the page to lay over its picture. */
+  async function detail(m) {
+    let r;
+    try {
+      r = await ask('/api/detail', { x: m.x, y: m.y, w: m.w, h: m.h, scale: m.scale, target, theme });
+    } catch {
+      return;
+    }
+    if (r?.ok) {
+      send({ type: 'detail', id: m.id, gen: m.gen, data: r.data, area: r.area });
     }
   }
 

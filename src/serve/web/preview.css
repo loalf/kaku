@@ -361,6 +361,17 @@ button {
   box-shadow: 0 1px 3px var(--shadow);
 }
 
+/* A closer look at the part on the stage, laid over the whole picture
+   (preview.js sizes and places it, and hides the picture beneath). */
+.stage img.detail {
+  position: absolute;
+  box-shadow: none;
+  pointer-events: none;
+}
+.stage img.detail[hidden] {
+  display: none;
+}
+
 body.checker .stage img {
   background-color: #fff;
   background-image: linear-gradient(45deg, #ddd 25%, transparent 25%),

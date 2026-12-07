@@ -37,6 +37,12 @@ test('render asks for the layer map when given a file for it', () => {
   assert.deepEqual(args.slice(-2), ['--layers', '/tmp/m.json']);
 });
 
+test('render looks closer at an area when given one', () => {
+  const args = renderArgs({ fileName: 'a.kaku', themes: [], fontDownload: true, scale: 6, maxSize: 4000, crop: '0.000,120.500,300.000x200.000' });
+  assert.deepEqual(args.slice(-2), ['--crop', '0.000,120.500,300.000x200.000']);
+  assert.ok(!renderArgs({ fileName: 'a.kaku', themes: [], fontDownload: true, scale: 1, maxSize: 800 }).includes('--crop'));
+});
+
 const map: LayerMap = {
   x: 0,
   y: 0,

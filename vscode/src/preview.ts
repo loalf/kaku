@@ -45,10 +45,11 @@ type FromView =
   | { type: 'reveal'; line: number; focus: boolean; source?: string }
   | { type: 'copy'; text: string; done: string }
   | { type: 'export'; format: ExportFormat; node?: string; name: string }
-  | { type: 'revealFile'; path: string };
+  | { type: 'revealFile'; path: string }
+  | { type: 'detail'; id: number; gen: number; x: number; y: number; w: number; h: number; scale: number };
 
 /** What the preview's host can do, for its menu to offer. */
-const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true };
+const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true };
 
 /** The outcome of an export from the preview's menu, as tests see it. */
 export interface ExportResult {
@@ -83,6 +84,8 @@ class Preview implements vscode.Disposable {
   private theme: string | undefined;
   private timer: NodeJS.Timeout | undefined;
   private rendering: AbortController | undefined;
+  /** The closer look being rendered, if any. */
+  private detailing: AbortController | undefined;
   private listing: AbortController | undefined;
   /** Whether the last list had the drawing's pages and boards: not when it didn't compile. */
   private listed = false;
@@ -165,6 +168,9 @@ class Preview implements vscode.Disposable {
           await this.exportAs(m.format, m.node, String(m.name));
         }
         break;
+      case 'detail':
+        await this.detail(m);
+        break;
       case 'revealFile':
         if (this.exported.has(m.path)) {
           await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(m.path));
@@ -180,13 +186,16 @@ class Preview implements vscode.Disposable {
    */
   async exportAs(format: ExportFormat, node: string | undefined, name: string, output?: vscode.Uri): Promise<void> {
     const { ext, label } = EXPORTS[format];
+    const image = format === 'png' || format === 'jpeg' || format === 'svg';
+    // An image of no layer is of what the preview shows: its page or board.
+    node ??= image ? this.target : undefined;
     const doc = await this.document();
     if (!output) {
       output = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(this.folder(), exportName(name, ext)),
         filters: { [label]: [ext.split('.').pop() ?? ext] },
         saveLabel: 'Export',
-        title: node ? `Export ${name} as ${format.toUpperCase()}` : `Export ${basename(this.uri)} for ${format === 'penpot' ? 'Penpot' : 'Figma'}`,
+        title: image ? `Export ${name} as ${format.toUpperCase()}` : `Export ${basename(this.uri)} for ${format === 'penpot' ? 'Penpot' : 'Figma'}`,
       });
     }
     if (!output) {
@@ -433,6 +442,51 @@ class Preview implements vscode.Disposable {
     }
   }
 
+  /**
+   * Render the area the preview is zoomed in on at the zoom's own
+   * resolution, as the picture it lays over the (smaller) whole one.
+   */
+  private async detail(m: Extract<FromView, { type: 'detail' }>): Promise<void> {
+    const nums = [m.x, m.y, m.w, m.h, m.scale];
+    if (!nums.every((n) => typeof n === 'number' && Number.isFinite(n)) || m.w <= 0 || m.h <= 0 || m.scale <= 0) {
+      return;
+    }
+    this.detailing?.abort();
+    const abort = (this.detailing = new AbortController());
+    const doc = await this.document();
+    const mapFile = layersFile();
+    const args = renderArgs({
+      layersFile: mapFile,
+      fileName: stdinFileName(doc),
+      themes: this.themes(),
+      fontDownload: fontDownload(),
+      scale: Math.min(m.scale, 32),
+      maxSize: vscode.workspace.getConfiguration('kaku').get<number>('preview.maxSize', 4000),
+      target: this.target,
+      crop: `${m.x.toFixed(3)},${m.y.toFixed(3)},${m.w.toFixed(3)}x${m.h.toFixed(3)}`,
+    });
+    try {
+      const result = await runKaku(args, doc.getText(), workingDir(doc), abort.signal);
+      const area = parseLayers(await readFile(mapFile, 'utf8').catch(() => ''));
+      if (!abort.signal.aborted && result.code === 0 && result.stdout.length > 0 && area) {
+        this.post({
+          type: 'detail',
+          id: m.id,
+          gen: m.gen,
+          data: result.stdout.toString('base64'),
+          area: { x: area.x, y: area.y, width: area.width, height: area.height, scale: area.scale },
+        });
+      }
+    } catch {
+      // The whole picture is still there: a closer look is only a bonus.
+    } finally {
+      if (this.detailing === abort) {
+        this.detailing = undefined;
+      }
+      unlink(mapFile).catch(() => undefined);
+    }
+  }
+
   private html(): string {
     const webview = this.panel.webview;
     const media = (f: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.manager.extensionUri, 'media', f));
@@ -458,6 +512,7 @@ ${this.manager.body}
   dispose(): void {
     clearTimeout(this.timer);
     this.rendering?.abort();
+    this.detailing?.abort();
     this.listing?.abort();
     this.manager.forget(this);
     for (const d of this.disposables) {

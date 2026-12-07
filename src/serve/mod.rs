@@ -26,6 +26,7 @@ use base64::Engine;
 
 use crate::diag::{self, Diag, Level};
 use crate::export::Format;
+use crate::geom::Rect;
 use crate::lint::{self, Linted};
 use crate::open::{self, Input};
 use crate::{figma, penpot, picture};
@@ -320,7 +321,8 @@ impl Shared {
         let theme = req.param("theme");
         match req.path.as_str() {
             "/" => Response::ok("text/html; charset=utf-8", self.page()),
-            "/api/render" => Response::json(&self.render(req.param("target"), theme)),
+            "/api/render" => Response::json(&self.render(req.param("target"), theme, None)),
+            "/api/detail" => Response::json(&self.detail(req, theme)),
             "/api/lists" => Response::json(&self.lists(theme)),
             "/api/lint" => Response::json(&self.lint(theme)),
             path => match path
@@ -396,12 +398,18 @@ impl Shared {
     /// The page or board `target` (the first page with content when
     /// `None`), as a PNG and its layer map, as `kaku -e - --layers` gives
     /// the extension.
-    fn render(&self, target: Option<&str>, theme: Option<&str>) -> serde_json::Value {
+    fn render(
+        &self,
+        target: Option<&str>,
+        theme: Option<&str>,
+        look: Option<(Rect, f64)>,
+    ) -> serde_json::Value {
         let opts = self.opts(theme);
         let picture = picture::Options {
-            scale: SCALE,
+            scale: look.map_or(SCALE, |(_, scale)| scale),
             preview: Some(MAX_SIZE),
             node: target.map(String::from),
+            crop: look.map(|(area, _)| area),
             ..picture::Options::default()
         };
         let input = self.input();
@@ -416,14 +424,51 @@ impl Shared {
             Ok(Ok(drawn))
         });
         match drawn {
-            Ok(Ok(drawn)) => serde_json::json!({
-                "ok": true,
-                "data": base64::engine::general_purpose::STANDARD.encode(&drawn.bytes),
-                "layers": drawn.layer_map(),
-            }),
+            Ok(Ok(drawn)) => {
+                let data = base64::engine::general_purpose::STANDARD.encode(&drawn.bytes);
+                if look.is_some() {
+                    // Only where it is and how sharp: its layers are the whole's.
+                    serde_json::json!({
+                        "ok": true,
+                        "data": data,
+                        "area": {
+                            "x": drawn.area.x,
+                            "y": drawn.area.y,
+                            "width": drawn.area.width,
+                            "height": drawn.area.height,
+                            "scale": drawn.scale,
+                        },
+                    })
+                } else {
+                    serde_json::json!({ "ok": true, "data": data, "layers": drawn.layer_map() })
+                }
+            }
             Ok(Err(diags)) => self.compile_error(diags),
             Err(e) => serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
         }
+    }
+
+    /// A closer look: the area `x`, `y`, `w`, `h` (canvas units) at `scale`
+    /// pixels per unit, for the page to lay over the picture it has zoomed in on.
+    fn detail(&self, req: &Request, theme: Option<&str>) -> serde_json::Value {
+        let num = |name: &str| {
+            req.param(name)
+                .and_then(|v| v.parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+        };
+        let (Some(x), Some(y), Some(w), Some(h), Some(scale)) =
+            (num("x"), num("y"), num("w"), num("h"), num("scale"))
+        else {
+            return serde_json::json!({ "ok": false, "text": "x, y, w, h and scale are numbers" });
+        };
+        if w <= 0.0 || h <= 0.0 || scale <= 0.0 {
+            return serde_json::json!({ "ok": false, "text": "the area and scale are positive" });
+        }
+        self.render(
+            req.param("target"),
+            theme,
+            Some((Rect::new(x, y, w, h), scale.min(32.0))),
+        )
     }
 
     /// A drawing's compile errors, as the preview's error strip shows them.
@@ -658,6 +703,52 @@ mod tests {
         let mut out = String::new();
         stream.read_to_string(&mut out).unwrap();
         out
+    }
+
+    #[test]
+    fn looks_closer_at_an_area_of_the_drawing() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-detail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(
+            &path,
+            "board Card 200x100 #FFFFFF\n  rect Dot 10,10 20x30 #FF0000\n",
+        )
+        .unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let handle = server.spawn();
+        let look = body(&get(
+            &url,
+            "/api/detail?x=0&y=0&w=50&h=40&scale=4",
+            url.trim_start_matches("http://").trim_end_matches('/'),
+        ));
+        assert_eq!(look["ok"], true, "{look}");
+        let area = &look["area"];
+        assert_eq!(
+            [
+                &area["x"],
+                &area["y"],
+                &area["width"],
+                &area["height"],
+                &area["scale"]
+            ],
+            [0.0, 0.0, 50.0, 40.0, 4.0]
+        );
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(look["data"].as_str().unwrap())
+            .unwrap();
+        // 50x40 at 4x, and no layer map: it is the whole picture's.
+        assert_eq!(&data[16..24], &[0, 0, 0, 200, 0, 0, 0, 160]);
+        assert!(look.get("layers").is_none());
+        let bad = body(&get(
+            &url,
+            "/api/detail?x=0&y=0&w=0&h=40&scale=4",
+            url.trim_start_matches("http://").trim_end_matches('/'),
+        ));
+        assert_eq!(bad["ok"], false);
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

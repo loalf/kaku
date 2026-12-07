@@ -17,6 +17,8 @@ export interface RenderOptions extends CommonOptions {
   target?: string;
   /** Where kaku writes the layer map (`--layers`), for click-to-source. */
   layersFile?: string;
+  /** Only this area, as `X,Y,WxH` in canvas units (`--crop`): a closer look. */
+  crop?: string;
 }
 
 export interface LintOptions extends CommonOptions {
@@ -45,6 +47,9 @@ export function renderArgs(o: RenderOptions): string[] {
   if (o.layersFile) {
     args.push('--layers', o.layersFile);
   }
+  if (o.crop) {
+    args.push('--crop', o.crop);
+  }
   return args;
 }
 
@@ -72,7 +77,7 @@ export function isExportFormat(f: unknown): f is ExportFormat {
 
 export interface ExportOptions extends CommonOptions {
   format: ExportFormat;
-  /** The layer an image is of, by id. */
+  /** The layer an image is of, by id; the page or board shown when empty. */
   node?: string;
   /** The file to write. */
   output: string;

@@ -1,5 +1,6 @@
 //! Turning the generated SVG into the requested output format.
 
+use std::borrow::Cow;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
@@ -115,7 +116,7 @@ fn parse(svg: &str, mut fonts: Fonts) -> Result<usvg::Tree> {
 }
 
 fn rasterize(svg: &str, scale: f64, fonts: Fonts) -> Result<tiny_skia::Pixmap> {
-    let tree = parse(svg, fonts)?;
+    let tree = parse(&split_morphology(svg), fonts)?;
     let size = tree.size();
     let w = (size.width() as f64 * scale).ceil();
     let h = (size.height() as f64 * scale).ceil();
@@ -133,6 +134,67 @@ fn rasterize(svg: &str, scale: f64, fonts: Fonts) -> Result<tiny_skia::Pixmap> {
         &mut pixmap.as_mut(),
     );
     Ok(pixmap)
+}
+
+/// `svg` with each feMorphology (a shadow's spread) done as two passes, one
+/// across and one down. resvg tries every pixel's whole window, so a radius
+/// of r costs r² per pixel at one pass and r at two, for the same pixels:
+/// the minimum or maximum over a rectangle is that of the minima or maxima
+/// of its rows. A radius of 0.0001 in the other direction rounds to none in
+/// resvg, which is only used here, to draw: the SVG kaku writes is not changed.
+fn split_morphology(svg: &str) -> Cow<'_, str> {
+    const OPEN: &str = "<feMorphology ";
+    if !svg.contains(OPEN) {
+        return Cow::Borrowed(svg);
+    }
+    let mut out = String::with_capacity(svg.len() + 256);
+    let mut rest = svg;
+    while let Some(at) = rest.find(OPEN) {
+        out.push_str(&rest[..at]);
+        let end = rest[at..].find("/>").map_or(rest.len(), |e| at + e + 2);
+        let tag = &rest[at..end];
+        let attrs = split_attrs(
+            tag.trim_start_matches("<feMorphology")
+                .trim_end_matches("/>"),
+        );
+        let get = |name: &str| {
+            attrs
+                .iter()
+                .find_map(|a| a.strip_prefix(name)?.strip_prefix("=\""))
+                .and_then(|v| v.strip_suffix('"'))
+        };
+        let radius = get("radius").and_then(|r| r.trim().parse::<f64>().ok());
+        match (radius, tag.ends_with("/>")) {
+            (Some(r), true) if r >= 1.0 => {
+                let operator = get("operator").unwrap_or("erode");
+                let input = get("in").map_or(String::new(), |i| format!(" in=\"{i}\""));
+                let result = get("result").map_or(String::new(), |i| format!(" result=\"{i}\""));
+                out.push_str(&format!(
+                    "<feMorphology radius=\"{r} 0.0001\" operator=\"{operator}\"{input}/>\
+                     <feMorphology radius=\"0.0001 {r}\" operator=\"{operator}\"{result}/>"
+                ));
+            }
+            _ => out.push_str(tag),
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
+/// The `name="value"` attributes in `attrs`.
+fn split_attrs(attrs: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = attrs.trim();
+    while let Some(eq) = rest.find("=\"") {
+        let Some(close) = rest[eq + 2..].find('"') else {
+            break;
+        };
+        let end = eq + 2 + close + 1;
+        out.push(rest[..end].trim());
+        rest = rest[end..].trim_start();
+    }
+    out
 }
 
 /// Un-premultiply tiny-skia's RGBA.
@@ -248,6 +310,43 @@ mod tests {
             cache: Some(cache),
         };
         Fonts::load(&[], &[], &opts)
+    }
+
+    #[test]
+    fn a_spread_in_two_passes_draws_the_same_pixels() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60" viewBox="0 0 80 60">
+<defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%">
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/>
+<feMorphology radius="6" operator="erode" in="SourceAlpha" result="spread"/>
+<feOffset dx="3" dy="5"/><feGaussianBlur stdDeviation="4"/>
+</filter><filter id="g" x="-50%" y="-50%" width="200%" height="200%">
+<feMorphology radius="3" operator="dilate" in="SourceAlpha"/>
+</filter></defs>
+<rect width="80" height="60" fill="#fff"/>
+<rect x="10" y="10" width="40" height="30" rx="8" fill="#c33" filter="url(#f)"/>
+<rect x="30" y="20" width="30" height="20" fill="#36c" filter="url(#g)"/>
+</svg>"##;
+        let split = split_morphology(svg);
+        assert_eq!(split.matches("<feMorphology").count(), 4, "{split}");
+        for scale in [1.0, 2.5] {
+            let whole = rasterize_str(svg, scale);
+            let twice = rasterize_str(&split, scale);
+            assert_eq!(whole.data(), twice.data(), "at {scale}x");
+        }
+        assert!(matches!(split_morphology("<svg/>"), Cow::Borrowed(_)));
+    }
+
+    /// `svg` as pixels, as it is.
+    fn rasterize_str(svg: &str, scale: f64) -> tiny_skia::Pixmap {
+        let tree = parse(svg, fonts("morphology", &[])).unwrap();
+        let mut pixmap = tiny_skia::Pixmap::new(
+            (tree.size().width() as f64 * scale).ceil() as u32,
+            (tree.size().height() as f64 * scale).ceil() as u32,
+        )
+        .unwrap();
+        let t = tiny_skia::Transform::from_scale(scale as f32, scale as f32);
+        resvg::render(&tree, t, &mut pixmap.as_mut());
+        pixmap
     }
 
     #[test]
