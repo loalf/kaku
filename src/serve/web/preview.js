@@ -573,11 +573,13 @@
       closeNoteCard();
       return;
     }
-    if (state.flows) {
-      drawFlows();
-    }
+    // The headers first: the arcs' labels keep clear of them.
+    const flowArcs = state.flows ? L.arcs(map) : [];
     if (state.notes || state.flows) {
-      drawHeaders();
+      drawHeaders(flowArcs);
+    }
+    if (state.flows) {
+      drawFlows(flowArcs);
     }
     if (state.notes) {
       if (map.pageNotes && map.pageNotes.length) {
@@ -652,9 +654,23 @@
     return l.kind === 'board' && !l.path.includes('/');
   }
 
-  /** Above each screen: its name, the flow that starts there and the pin of its own lines. */
-  function drawHeaders() {
+  /**
+   * Above each screen: its name, the flow that starts there, the pin of
+   * its own lines and, with Flows on, a tag for the links a component
+   * gives many screens to it (`from 9 screens`), drawn as arcs only while
+   * the tag or a screen they touch is pointed at.
+   */
+  function drawHeaders(flowArcs) {
     const own = new Set(L.pinned(map).map((l) => l.id));
+    const into = new Map();
+    for (const a of flowArcs) {
+      if (a.shared) {
+        if (!into.has(a.to.id)) {
+          into.set(a.to.id, new Set());
+        }
+        into.get(a.to.id).add(a.from);
+      }
+    }
     for (const s of L.screensOf(map)) {
       const b = boxOf(s);
       const head = document.createElement('div');
@@ -667,6 +683,20 @@
       name.textContent = L.layerName(s.path);
       name.title = s.path;
       head.append(name);
+      const from = into.get(s.id);
+      if (from) {
+        const tag = document.createElement('span');
+        tag.className = 'screen-from';
+        tag.dataset.screen = s.id;
+        tag.innerHTML = '<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M7,1 L2,4 L7,7 M2,4 H11"/></svg>';
+        const words = document.createElement('span');
+        // Over a narrow screen, the count alone, so that its name shows too.
+        words.textContent = b.w >= 190 ? `from ${from.size} screens` : String(from.size);
+        tag.append(words);
+        const names = [...from].map((l) => L.layerName(l.path));
+        tag.title = `Linked to from ${names.join(', ')}, by a component they share. Point here to see the links.`;
+        head.append(tag);
+      }
       notesLayer.append(head);
       // The pin at the header's right end, on its own so that it grows
       // from there, over the gap after the screen.
@@ -756,10 +786,13 @@
 
   /**
    * One arc for each way from a screen to a board: onward above the row,
-   * back below it. The screen under the pointer brings its arcs forward,
-   * with the layers they start from outlined, and the rest step back.
+   * back below it, to another row along the gaps and the margin. The
+   * screen under the pointer brings its arcs forward, with the layers they
+   * start from outlined, and the rest step back. The links a component
+   * gives many screens (`shared`) are drawn only then: their board's
+   * header has a tag for them instead.
    */
-  function drawFlows() {
+  function drawFlows(all) {
     const { w, h } = size();
     const k = view.factor;
     const svg = document.createElementNS(SVG, 'svg');
@@ -772,15 +805,40 @@
       '<marker id="flow-go" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>' +
       '<marker id="flow-open" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="open-head" d="M1,1 L7,4 L1,7"/></marker>';
     svg.append(defs);
-    notesLayer.append(svg);
+    // Under the headers, chips and pins.
+    notesLayer.prepend(svg);
     const boxes = new Map(L.screensOf(map).map((s) => [s.id, boxOf(s)]));
-    const all = L.arcs(map);
-    const drawn = all.filter((a) => a.to && a.to.id !== a.from.id && boxes.has(a.to.id) && boxes.has(a.from.id));
-    const routes = L.routeArcs(
-      drawn.map((a) => ({ from: a.from.id, to: a.to.id, tall: a.label.length > 3 })),
-      boxes,
-    );
+    const reached = all.filter((a) => a.to && a.to.id !== a.from.id && boxes.has(a.to.id) && boxes.has(a.from.id));
+    // The shared links are routed on their own, so that the lanes and
+    // ports of the others don't make room for arcs mostly hidden.
+    const drawn = [...reached.filter((a) => !a.shared), ...reached.filter((a) => a.shared)];
+    const route = (list, lane) =>
+      L.routeArcs(
+        list.map((a) => ({ from: a.from.id, to: a.to.id, tall: a.label.length > 3 })),
+        boxes,
+        lane,
+      );
+    // The shared ones in a bundle for each board they lead to, shown one
+    // board's at a time by its tag.
+    const routes = route(drawn.filter((a) => !a.shared));
+    const bundles = new Map();
+    drawn.forEach((a, i) => {
+      if (a.shared) {
+        bundles.set(a.to.id, [...(bundles.get(a.to.id) || []), i]);
+      }
+    });
+    for (const ids of bundles.values()) {
+      route(ids.map((i) => drawn[i]), 3).forEach((r, k) => (routes[ids[k]] = r));
+    }
+    // What labels keep clear of: the screens' names, tags, chips and pins,
+    // and the labels placed already.
     const labels = [];
+    for (const el of notesLayer.querySelectorAll('.screen-name, .screen-from, .flow-start, .pin-spot')) {
+      const head = el.parentElement && el.parentElement.classList.contains('screen-head') ? el.parentElement : undefined;
+      const x = el.offsetLeft + (head ? head.offsetLeft : 0);
+      const y = el.offsetTop + (head ? head.offsetTop : 0);
+      labels.push({ x: x - 2, y: y - 2, w: el.offsetWidth + 4, h: el.offsetHeight + 4 });
+    }
     // Labels over every arc (in the page, so their text can be measured).
     const labelLayer = document.createElementNS(SVG, 'g');
     labelLayer.setAttribute('class', 'flow-labels');
@@ -788,7 +846,7 @@
     drawn.forEach((arc, i) => {
       const route = routes[i];
       const g = document.createElementNS(SVG, 'g');
-      g.setAttribute('class', `flow-arc ${arc.kind}`);
+      g.setAttribute('class', `flow-arc ${arc.kind}${arc.shared ? ' shared' : ''}`);
       g.dataset.from = arc.from.id;
       g.dataset.to = arc.to.id;
       // The layers it starts from, outlined when their screen is pointed at.
@@ -827,7 +885,7 @@
       svg.insertBefore(g, labelLayer);
       if (arc.label) {
         const label = document.createElementNS(SVG, 'g');
-        label.setAttribute('class', 'flow-label');
+        label.setAttribute('class', `flow-label${arc.shared ? ' shared' : ''}`);
         label.dataset.from = arc.from.id;
         label.dataset.to = arc.to.id;
         const whole = document.createElementNS(SVG, 'title');
@@ -839,14 +897,22 @@
         label.append(pill, text);
         labelLayer.append(label);
         const tw = text.getComputedTextLength();
-        // Clear of the labels placed already: further out from the arc's side.
-        const box = { x: route.mid.x - tw / 2 - 6, y: route.mid.y - 8, w: tw + 12, h: 16 };
+        // Clear of the headers and the labels placed already: out from the
+        // arc's side first, then the other way.
+        const at = { x: route.mid.x - tw / 2 - 6, y: route.mid.y - 8 };
+        const box = { ...at, w: tw + 12, h: 16 };
         const away = route.mid.y < route.start.y ? -18 : 18;
         const hit = () => labels.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
-        for (let n = 0; n < 8 && hit(); n++) {
-          box.y += away;
+        for (let n = 1; n <= 12 && hit(); n++) {
+          box.y = at.y + away * Math.ceil(n / 2) * (n % 2 ? 1 : -1);
         }
-        labels.push(box);
+        if (hit()) {
+          box.y = at.y;
+        }
+        // The shared links' labels show with their arcs: they don't move the others.
+        if (!arc.shared) {
+          labels.push(box);
+        }
         text.setAttribute('x', String(box.x + box.w / 2));
         text.setAttribute('y', String(box.y + 8));
         pill.setAttribute('x', String(box.x));
@@ -866,22 +932,27 @@
       const words = arc.label ? `${arc.label} → ${arc.target}` : `→ ${arc.target}`;
       noteTag('flow-tag away', words, b.x + b.w + 6, b.y + 18 + n * 24, arc.notes.map((x) => x.source).join('\n'));
     }
-    const focus = flowFocus;
+    const [focus, shared] = (flowFocus || '').split('|');
     flowFocus = undefined;
-    focusFlows(focus);
+    focusFlows(focus || undefined, !!shared);
   }
 
-  /** Bring the arcs of screen `id` forward (none: all as they are). */
-  function focusFlows(id) {
-    if (id === flowFocus) {
+  /**
+   * Bring the arcs of screen `id` forward (none: all as they are); with
+   * `shared`, only the shared links into it, for its header's tag.
+   */
+  function focusFlows(id, shared) {
+    const key = id && shared ? `${id}|shared` : id;
+    if (key === flowFocus) {
       return;
     }
-    flowFocus = id;
+    flowFocus = key;
     const svg = notesLayer.querySelector('svg.flows');
     if (!svg) {
       return;
     }
-    const touched = id ? [...svg.querySelectorAll('.flow-arc')].filter((g) => g.dataset.from === id || g.dataset.to === id) : [];
+    const near = (g) => (shared ? g.dataset.to === id && g.classList.contains('shared') : g.dataset.from === id || g.dataset.to === id);
+    const touched = id ? [...svg.querySelectorAll('.flow-arc')].filter(near) : [];
     svg.classList.toggle('focusing', touched.length > 0);
     const labelLayer = svg.querySelector('.flow-labels');
     for (const g of svg.querySelectorAll('.flow-arc')) {
@@ -893,7 +964,9 @@
       }
     }
     for (const label of svg.querySelectorAll('.flow-label')) {
-      label.classList.toggle('dim', touched.length > 0 && label.dataset.from !== id && label.dataset.to !== id);
+      const lit = !!id && near(label);
+      label.classList.toggle('dim', touched.length > 0 && !lit);
+      label.classList.toggle('lit', lit);
     }
   }
 
@@ -1929,9 +2002,13 @@
     // The layer a menu is open for stays outlined.
     if (menus.length === 0) {
       // A pin or a flow chip is not the layer under it.
-      const onNote = /** @type {Element} */ (e.target).closest('.pin-spot, .flow-start');
+      const onNote = /** @type {Element} */ (e.target).closest('.pin-spot, .flow-start, .screen-from');
       if (onNote) {
         showHover(undefined);
+        // The tag of the shared links draws them.
+        if (onNote instanceof HTMLElement && onNote.classList.contains('screen-from')) {
+          focusFlows(onNote.dataset.screen, true);
+        }
         return;
       }
       const l = spaceDown || drag ? undefined : layerUnder(e);

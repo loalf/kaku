@@ -257,7 +257,7 @@ board "Added to cart" 8000,1400 w=480 h=hug {color.bg.surface} r={radius.xl} sha
     on "Actions/View" click go "Desktop/Cart"
 
 # Row 3: the cart and checking out.
-board Cart 0,2800 1440x1024 {color.bg.page} layout=column start="Check out (desktop)"
+board Cart 0,3000 1440x1024 {color.bg.page} layout=column start="Check out (desktop)"
   note "The cart is kept for 30 days on this device, and in the account when signed in. Prices are checked again at checkout."
   when "the cart is empty" go "Desktop/Cart · empty"
   when "a piece sold out since it was added" "Its line says so, and it is left out of the total"
@@ -285,7 +285,7 @@ board Cart 0,2800 1440x1024 {color.bg.page} layout=column start="Check out (desk
         note "One code per order. Its discount shows as a line of its own in the summary."
       use SecureNote w=fill name=Secure
 
-board "Cart · empty" 1600,2800 1440x1024 {color.bg.page} layout=column
+board "Cart · empty" 1600,3000 1440x1024 {color.bg.page} layout=column
   note "When the cart has nothing in it, also right after its last piece is removed."
   use SiteHeader w=fill name=Header hide=Actions/Cart/Badge
   board Main w=fill h=fill none layout=column gap=24 align-items=center justify-content=center padding=0,120,120,120
@@ -295,7 +295,7 @@ board "Cart · empty" 1600,2800 1440x1024 {color.bg.page} layout=column
     use Button w=240 name=Shop Label="Start shopping"
       on click go "Desktop/Home"
 
-board "Checkout · delivery" 3200,2800 w=1440 h=hug {color.bg.page} layout=column
+board "Checkout · delivery" 3200,3000 w=1440 h=hug {color.bg.page} layout=column
   note "Guests check out with an email; signed in, the saved address is filled in. Nothing is charged until Pay."
   when "the postcode is outside the UK" "Says under the postcode that the shop delivers in the UK only"
   use CheckoutHeader w=fill name=Header
@@ -309,7 +309,7 @@ board "Checkout · delivery" 3200,2800 w=1440 h=hug {color.bg.page} layout=colum
         on click go "Desktop/Checkout · payment" "Checks the address first; a problem shows under its field"
     use OrderSummary w=380 List=Show name=Summary
 
-board "Checkout · payment" 4800,2800 w=1440 h=hug {color.bg.page} layout=column
+board "Checkout · payment" 4800,3000 w=1440 h=hug {color.bg.page} layout=column
   note "The last step. The total is checked against the catalogue again before the card is charged."
   when "the card is declined" "The bank's reason shows above Pay; the fields keep what was typed"
   use CheckoutHeader w=fill name=Header
@@ -327,7 +327,7 @@ board "Checkout · payment" 4800,2800 w=1440 h=hug {color.bg.page} layout=column
       use DeliveryRecap w=fill name=Recap
         on Change click back
 
-board "Order placed" 6400,2800 w=1440 h=hug {color.bg.page} layout=column
+board "Order placed" 6400,3000 w=1440 h=hug {color.bg.page} layout=column
   note "Placed and paid; the cart is empty now. The same details go by email."
   use CheckoutHeader w=fill name=Header hide=Back
   board Main w=fill h=hug none layout=column gap=24 align-items=center padding=48,120,64,120

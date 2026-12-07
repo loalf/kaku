@@ -20,7 +20,13 @@ version number.
   following the lines as you click, onto other pages too. With several
   flows on the page, it asks which one to play. A pin grows from where
   it is: pointed at, into a row with its first line; clicked, into a card
-  with all of them and a close button.
+  with all of them and a close button. On a page whose screens are in
+  rows, an arc to another row goes along the gap under its row and the
+  left margin, in a lane of its own, and crosses no screen. A link a
+  component gives three screens or more, such as a header's link to the
+  cart, is a tag on the cart's name, "from 9 screens", instead of an arc
+  from each; pointing at the tag draws them. Labels keep clear of the
+  screens' names and flow chips.
 - VS Code shows the screen a `go` or `open` leads to, what leads to a
   screen and from it, and a component's lines on its `use` lines, when
   you hover them.

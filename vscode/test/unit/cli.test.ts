@@ -336,6 +336,118 @@ test('routeArcs: onward over the screens between, back under them, and nested on
   assert.match(sheet.d, /^M\S+,160 L\S+,300 C/);
 });
 
+/** The corners of a path routeArcs made, as a polyline (a Q's control point is its corner). */
+function corners(d: string): { x: number; y: number }[] {
+  return [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+}
+
+test('routeArcs: to another row along the gaps and the margin, never across a screen', () => {
+  // Two rows: a b c over d e, 40 apart across, 140 between the rows.
+  const boxes = new Map([
+    ['a', { x: 0, y: 0, w: 100, h: 100 }],
+    ['b', { x: 140, y: 0, w: 100, h: 100 }],
+    ['c', { x: 280, y: 0, w: 100, h: 100 }],
+    ['d', { x: 0, y: 240, w: 100, h: 100 }],
+    ['e', { x: 140, y: 240, w: 100, h: 60 }],
+  ]);
+  const list = [
+    { from: 'c', to: 'd' },
+    { from: 'c', to: 'e' },
+    { from: 'e', to: 'a' },
+    { from: 'd', to: 'b' },
+    { from: 'a', to: 'b' },
+  ];
+  const routes = routeArcs(list, boxes);
+  routes.forEach((route: { d: string }, i: number) => {
+    const pts = corners(route.d);
+    for (let k = 1; k < pts.length; k++) {
+      const [p, q] = [pts[k - 1], pts[k]];
+      for (const [id, b] of boxes) {
+        const inside =
+          Math.max(p.x, q.x) > b.x + 0.5 &&
+          Math.min(p.x, q.x) < b.x + b.w - 0.5 &&
+          Math.max(p.y, q.y) > b.y + 0.5 &&
+          Math.min(p.y, q.y) < b.y + b.h - 0.5;
+        assert.ok(!inside, `${list[i].from}→${list[i].to} crosses ${id}: ${route.d}`);
+      }
+    }
+  });
+  const [cd, ce, ea, db, ab] = routes;
+  // Down: out of the bottom, into the left side.
+  assert.equal(cd.start.y, 100);
+  assert.equal(cd.end.x, 0);
+  assert.equal(ce.end.x, 140);
+  // To the first screen of a row by the margin, left of every screen.
+  assert.ok(corners(cd.d).some((p) => p.x < 0));
+  assert.ok(corners(ea.d).some((p) => p.x < 0));
+  // To another screen of the row below by the gap left of it, not the margin.
+  assert.ok(corners(ce.d).every((p) => p.x >= 100));
+  // Up: out of the left side.
+  assert.equal(ea.start.x, 140);
+  assert.equal(db.start.x, 0);
+  assert.equal(db.end.x, 140);
+  // Two arcs along one gap are in lanes of their own.
+  const lane = (d: string) => corners(d).find((p) => p.y > 100 && p.y < 240)!.y;
+  assert.notEqual(lane(cd.d), lane(ce.d));
+  // In a row, as before.
+  assert.equal(ab.start.x, 100);
+  assert.equal(ab.end.x, 140);
+});
+
+test('arcs: a component\'s link from three screens or more to one board is shared', () => {
+  const screen = (id: string, x: number) => ({ id, path: id.toUpperCase(), kind: 'board', line: 1, x, y: 0, width: 100, height: 100 });
+  const cart = { kind: 'on', source: 'on click go Cart', line: 40, trigger: 'click', action: 'go Cart', target: 'Cart', targetId: 'cart' };
+  const link = (id: string, on: string, inherited: boolean) => ({
+    id,
+    path: `${on.toUpperCase()}/Header/Cart`,
+    kind: 'rect',
+    line: 2,
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 10,
+    screenId: on,
+    notes: [{ ...cart, inherited }],
+  });
+  const layers = [
+    screen('a', 0),
+    screen('b', 200),
+    screen('c', 400),
+    screen('cart', 600),
+    link('ha', 'a', true),
+    link('hb', 'b', true),
+    link('hc', 'c', true),
+  ];
+  const found = arcs({ ...flowMap, layers });
+  assert.deepEqual(
+    found.map((a: { from: { id: string }; shared: boolean }) => [a.from.id, a.shared]),
+    [
+      ['a', true],
+      ['b', true],
+      ['c', true],
+    ],
+  );
+  // From two screens, or a screen's own line: arcs as before.
+  const two = arcs({ ...flowMap, layers: layers.filter((l) => l.id !== 'hc') });
+  assert.ok(two.every((a: { shared: boolean }) => !a.shared));
+  const own = arcs({ ...flowMap, layers: [...layers.slice(0, 6), link('hc', 'c', false)] });
+  assert.deepEqual(
+    own.map((a: { shared: boolean }) => a.shared),
+    [false, false, false],
+  );
+  // A screen's own link beside the shared one is an arc of its own.
+  const both = arcs({ ...flowMap, layers: [...layers, { ...link('oc', 'c', false), path: 'C/Checkout', line: 50 }] });
+  assert.deepEqual(
+    both.map((a: { from: { id: string }; shared: boolean; layers: unknown[] }) => [a.from.id, a.shared, a.layers.length]),
+    [
+      ['a', true, 1],
+      ['b', true, 1],
+      ['c', true, 1],
+      ['c', false, 1],
+    ],
+  );
+});
+
 test('Play finds screens, the screen a layer is on, and its hotspots topmost first', () => {
   assert.deepEqual(screensOf(flowMap).map((l: { id: string }) => l.id), ['a', 'b']);
   assert.deepEqual(flowsOf(flowMap), []);
