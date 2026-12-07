@@ -896,9 +896,9 @@ class Site:
                      "pot_img": f"examples/img/{light}", "gallery": cards, "repo": REPO,
                      "copy": ICON_COPY}.items():
             t = t.replace("{{" + k + "}}", v)
-        doc = self.document("kaku · draw with text",
-                            "A text format for drawings, and the command-line tool that renders them: "
-                            "one line per shape, checked by lint, rendered offline or opened in Penpot and Figma.",
+        doc = self.document("kaku · see it before you build it",
+                            "Claude Code draws the screens of your web or mobile app as pictures in the chat; "
+                            "once they are right, the .kaku drawing is the spec it builds from.",
                             root, "", t, "home-page")
         (self.out / "index.html").write_text(doc)
 
@@ -921,6 +921,8 @@ class Site:
             shutil.copy(SITE / "src" / f, assets / f)
         for size in (32, 64, 180, 512):
             shutil.copy(ROOT / f"docs/logo/kaku-icon-{size}.png", assets / f"kaku-icon-{size}.png")
+        for f in sorted((SITE / "design" / "assets").glob("tabooki-*.png")):
+            shutil.copy(f, assets / f.name)
         (self.out / ".nojekyll").write_text("")
         print("rendering the gallery" + ("" if self.render else " (committed images, --no-render)"))
         imgs = self.images()

@@ -5,19 +5,24 @@
 #   kaku check site/design/home.kaku --theme Dark -e home-dark.png --strict
 #   kaku site/design/home.kaku -n Mobile -e home-mobile.png -s 2
 #
-# Every section is a component with Device=Desktop and Device=Mobile; the
-# Mobile board picks Device=Mobile on each copy. The page, top to bottom:
+# The page sells one idea: with kaku, Claude Code shows you the screens of
+# your app as pictures before it builds them. Each turn of the design is a
+# drawing (seconds), not a rebuild (minutes), and the agreed drawing is an
+# exact spec the agent builds to. Top to bottom:
 #
-# 1. Hero: one message ("Draw with text", ending in the logo's brush
-#    cursor), the install line, and an editor window with the source of a
-#    drawing beside its render.
-# 2. Loop: write, lint, measure, each with what the terminal shows.
-# 3. Features: six cards, each ending in the line of .kaku or the command
-#    it is about.
-# 4. Models: the Claude Code plugin, with a chat that draws a diagram.
-# 5. Tools: VS Code, kaku serve, kaku-viewer, Claude Code.
-# 6. Gallery: three drawings, and a link to the rest.
-# 7. Install: Homebrew, a release, or cargo, on a dark panel.
+# 1. Hero: "See it before you build it", and a Claude Code chat that
+#    draws three iPhone screens and is asked for one change.
+# 2. Loop: the code-first loop beside the picture-first one.
+# 3. Spec: why an agent builds better from a drawing than from a prompt.
+# 4. Case: Tabooki, an iPhone app designed in kaku and then built.
+# 5. Format: what a .kaku file is: the cooking pot, then six features.
+# 6. Tools: VS Code, kaku serve, kaku-viewer, Claude Code.
+# 7. Gallery: three drawings, and a link to the rest.
+# 8. Install: Homebrew, a release, or cargo, on a dark panel.
+#
+# Every section is a component with Device=Desktop and Device=Mobile; the
+# Mobile board picks Device=Mobile on each copy. Backgrounds alternate
+# canvas and subtle, from the hero down.
 import "system.kaku"
 
 page Home bg={color.bg.canvas}
@@ -25,8 +30,9 @@ board Desktop 0,0 w=1440 h=hug {color.bg.canvas} layout=column
   use Nav w=fill
   use Hero w=fill
   use Loop w=fill
+  use Spec w=fill
+  use Case w=fill
   use Features w=fill
-  use Models w=fill
   use Tools w=fill
   use Gallery w=fill
   use Get w=fill
@@ -37,8 +43,9 @@ board Mobile 1540,0 w=390 h=hug {color.bg.canvas} layout=column
   use Nav w=fill Device=Mobile
   use Hero w=fill Device=Mobile
   use Loop w=fill Device=Mobile
+  use Spec w=fill Device=Mobile
+  use Case w=fill Device=Mobile
   use Features w=fill Device=Mobile
-  use Models w=fill Device=Mobile
   use Tools w=fill Device=Mobile
   use Gallery w=fill Device=Mobile
   use Get w=fill Device=Mobile
@@ -48,25 +55,25 @@ page Sections bg={color.bg.canvas}
 
 # ---- 1. Hero ------------------------------------------------------------
 
-# Desktop: the copy centred over a 1200 window. Mobile: copy on the left,
-# the actions stacked, the window narrow.
+# Desktop: the copy centred over a 1200 chat. Mobile: copy on the left,
+# the actions stacked, the chat narrow.
 component Hero 0,0 w=1440 h=hug {color.bg.canvas} layout=column align-items=center gap=64 padding=88,{space.margin},{space.section},{space.margin}
   variant Device=Desktop
-  variant Device=Mobile w=390 align-items=start gap={space.xxxl} padding=40,{space.marginM},{space.sectionM},{space.marginM} Copy.align-items=start Headline.style=displayM Lead.style=leadM Lead.w=fill Lead.align=left Actions.layout=column Actions.align-items=start Buttons.w=fill Start.w=fill More.w=fill Window.Size=Narrow Caret.Size=Small CaretBox.padding=0,0,7,0
+  variant Device=Mobile w=390 align-items=start gap={space.xxxl} padding=40,{space.marginM},{space.sectionM},{space.marginM} Copy.align-items=start Headline.style=displayM Headline="See it before\nyou build it" Lead.style=leadM Lead.w=fill Lead.align=left Actions.layout=column Actions.align-items=start Buttons.w=fill Buttons.layout=column Start.w=fill More.w=fill Window.Size=Narrow Caret.Size=Small CaretBox.padding=0,0,7,0
   board Copy w=fill h=hug none layout=column align-items=center gap={space.xl}
     use News
     board Title w=hug h=hug none layout=row align-items=end gap=10
-      text Headline "Draw with text" style=display
+      text Headline "See it before you build it" style=display
       # The cursor sits on the baseline: 16 above the bottom of the line box.
       board CaretBox w=hug h=hug none layout=column padding=0,0,16,0
         use CursorMark name=Caret
-    text Lead w=660 "A text format for drawings, and the command-line tool that renders them. One line per shape, written by you or a language model, checked by lint, and rendered offline or opened in Penpot and Figma." style=lead align=center
+    text Lead w=720 "kaku lets Claude Code draw the screens of your web or mobile app as pictures in the chat, in seconds. Change them with a sentence, pick between options by looking; once they are right, the drawing is the spec Claude builds from." style=lead align=center
     board Actions w=hug h=hug none layout=row align-items=center gap={space.lg}
       use Install
       board Buttons w=hug h=hug none layout=row gap={space.md}
-        use Button name=Start Label="Read the guide"
-        use Button name=More Kind=Secondary Label="See examples"
-  use PotWindow name=Window w=fill
+        use Button name=Start Label="Design with Claude Code"
+        use Button name=More Kind=Secondary Label="Read the guide"
+  use DesignChat name=Window w=fill
 
 # What is new, above the headline.
 component News 2100,0 w=hug h=hug {color.accent.soft} r={radius.pill} layout=row align-items=center gap={space.sm} padding=5,14,5,6
@@ -82,12 +89,138 @@ component CursorMark 2100,100 w=56 h=22 none
   path Big "M6.5,8.5 C22.5,6.5 38.5,6.5 48.5,7.5 C51.5,7.5 53.5,5 54.5,1.5 C56,10.5 52.5,18.5 46.5,19 C33.5,18.5 20.5,18.5 7.5,20.5 C0.5,21.5 0,9 6.5,8.5 Z" {color.accent.base}
   path Little "M3.9,5.1 C13.5,3.9 23.1,3.9 29.1,4.5 C30.9,4.5 32.1,3 32.7,0.9 C33.6,6.3 31.5,11.1 27.9,11.4 C20.1,11.1 12.3,11.1 4.5,12.3 C0.3,12.9 0,5.4 3.9,5.1 Z" {color.accent.base} hidden
 
+# Claude Code in a terminal: the request, the kaku_draw call, the three
+# screens it drew (renders of the Tabooki design, section 4), its answer,
+# and the next request: one change, then build. Narrow: smaller phones.
+component DesignChat 2100,300 w=1200 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column shadow=0,24,48,-12,#17171C@0.22
+  variant Size=Wide
+  variant Size=Narrow w=350 Log.padding={space.lg} Log.gap={space.md} Picture.gap=8 Picture.padding=16,8 S1.Size=Small S2.Size=Small S3.Size=Small Ask.style=cS Next.style=cS
+  use TitleBar name=Bar w=fill File="claude"
+  board Log w=fill h=hug none layout=column gap={space.lg} padding={space.xl},{space.xxl},{space.xxl},{space.xxl}
+    text Ask w=fill "> Design Today, Menu and Recipe for the iPhone app, before we write any code" style=c
+    # Claude Code's tool-call dot: JetBrains Mono lacks it, so it comes
+    # from Noto Sans Symbols 2 (describe says so).
+    text Tool w=fill "⏺ kaku_draw (tabooki.kaku · Today, Menu, Recipe)" style=kwS
+    board Picture w=fill h=hug {color.brand.paper} r={radius.md} layout=row justify-content=center gap={space.xxl} padding=32,16
+      use Phone name=S1
+      use Phone name=S2 Art="assets/tabooki-menu.png"
+      use Phone name=S3 Art="assets/tabooki-receta.png"
+    text Answer w=fill "Three 390×844 screens from one set of tokens. Tell me what to change, or I'll build them from this file." style=cS
+    text Next w=fill "> Make Cook the only primary button on Recipe, then build it" style=c
+
+# An iPhone screen: a render in a rounded frame. Large 220 wide, Medium
+# for two in a row on mobile, Small for three in the narrow chat.
+component Phone 2100,1300 w=220 h=476 #FFFFFF r=28 stroke=#CFC3AD/1 layout=column
+  variant Size=Large
+  variant Size=Medium w=165 h=357 r=22 Art.r=22
+  variant Size=Small w=98 h=212 r=14 Art.r=14
+  image Art w=fill h=fill "assets/tabooki-hoy.png" r=28
+
+# ---- 2. Loop ------------------------------------------------------------
+
+# The same request two ways, side by side: code first (each turn a
+# rebuild) and picture first (each turn a redraw, one build at the end).
+component Loop 0,1600 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Lanes.cols=1 Lanes.gap={space.lg} Code.padding={space.xl} Kaku.padding={space.xl}
+  use SectionHead name=Head Eyebrow="The loop" Title="Change a picture,\nnot a pull request" Lead="A screen takes a few turns to get right. Without a picture, each turn is code to write, build and look at. With kaku, each turn is a drawing, and the code is written once."
+  board Lanes w=fill h=hug none layout=grid cols=2 gap={space.xl}
+    board Code w=fill h=fill style=card layout=column gap={space.xl} padding={space.xxl}
+      board Top w=fill h=hug none layout=column gap={space.sm}
+        text Eyebrow "Code first" style=eyebrowMuted
+        text Title w=fill "Every turn is a rebuild" style=h3
+      board Steps w=fill h=hug none layout=column gap={space.md}
+        use LoopStep w=fill Text="You describe the screen" hide=Time
+        use LoopStep w=fill Num="2" Text="Claude writes the components" Time="minutes"
+        use LoopStep w=fill Num="3" Text="Build, run, open the simulator" Time="minutes"
+        use LoopStep w=fill Kind=Back Text="Not quite: back to 2" Time="again"
+      text Foot w=fill "You only see the screen once it is code, and every change is a diff to write, build and undo." style=small
+    board Kaku w=fill h=fill style=card stroke={color.accent.base}/1.5 layout=column gap={space.xl} padding={space.xxl}
+      board Top w=fill h=hug none layout=column gap={space.sm}
+        text Eyebrow "Picture first, with kaku" style=eyebrow
+        text Title w=fill "Every turn is a redraw" style=h3
+      board Steps w=fill h=hug none layout=column gap={space.md}
+        use LoopStep w=fill Text="You describe the screen" hide=Time
+        use LoopStep w=fill Num="2" Text="Claude draws it, lints it, shows it" Time="seconds"
+        use LoopStep w=fill Kind=Back Text="Not quite: a line changes, it redraws" Time="seconds"
+        use LoopStep w=fill Kind=Done Text="Right: Claude builds it, once" Time="minutes, once"
+      text Foot w=fill "Two layouts in mind? Both are drawn above the choices, and you pick by looking." style=small
+
+# One step of a loop: its number in a circle, what happens, how long.
+# Back: the step that sends you round again. Done: the build.
+component LoopStep 2100,1900 w=520 h=hug none layout=row align-items=center gap={space.md}
+  variant Kind=Step
+  variant Kind=Back Dot={color.accent.soft} Num="←" Num.color={color.accent.text} Text.style=bodyInk
+  variant Kind=Done Dot={color.accent.base} Num="✓" Num.color={color.accent.on} Text.style=strong
+  board Dot w=28 h=28 {color.bg.subtle} r={radius.pill} layout=row align-items=center justify-content=center
+    text Num "1" typo={type.codeS} {color.fg.default}
+  text Text w=fill "You describe the screen" style=body
+  text Time "seconds" typo={type.codeS} {color.fg.muted}
+
+# ---- 3. Spec ------------------------------------------------------------
+
+component Spec 0,3000 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Grid.cols=1 Grid.gap={space.lg}
+  use SectionHead name=Head Eyebrow="Why agents build it better" Title="A picture for you, a spec for the agent" Lead="A mockup from an image model is only pixels, and the agent guesses the sizes back. A kaku drawing is the picture you approve and a text file the agent reads: every size, word, colour and state, exact."
+  board Grid w=fill h=hug none layout=grid cols=2 gap={space.xl}
+    use Feature w=fill h=fill Title="Exact, not described" Body="Sizes, gaps, type and copy are in the file as plain text. The agent reads numbers and names, not a mood board." Code="board Today 390x844 layout=column gap=16"
+    use Feature w=fill h=fill Title="Every state, before the code" Body="Empty, loading, error, scrolled, the sheet half open: each is its own board, agreed before it is built, so none is improvised." Code="board \"Recipes · empty\" 390x844"
+    use Feature w=fill h=fill Title="The same tokens in the code" Body="Colours, type and spacing are named tokens with Light and Dark themes, so the app's CSS or theme uses the names the drawing does." Code="color color.accent base=#C8322A"
+    use Feature w=fill h=fill Title="It checks its own work" Body="lint and describe tell the agent in words what is clipped, low in contrast or a pixel off, so it fixes those before you look." Code="kaku check d.kaku --strict"
+
+# ---- 4. Case ------------------------------------------------------------
+
+# Five Tabooki screens in a row, and what the file holds. Mobile: four
+# screens, two to a row.
+component Case 0,4600 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Strip.layout=grid Strip.cols=2 Strip.gap={space.md} P1.Size=Medium P2.Size=Medium P3.Size=Medium P4.Size=Medium hide=P5 Stats.cols=1 Stats.gap={space.lg}
+  use SectionHead name=Head Eyebrow="In practice" Title="Tabooki: an iPhone app drawn first, then built" Lead="A meal planner's redesign: every screen, sheet and empty state drawn in one .kaku file and agreed as pictures, then built in Expo by Claude Code from the file."
+  board Strip w=fill h=hug none layout=row justify-content=space-between
+    use Phone name=P1
+    use Phone name=P2 Art="assets/tabooki-menu.png"
+    use Phone name=P3 Art="assets/tabooki-receta.png"
+    use Phone name=P4 Art="assets/tabooki-recetas.png"
+    use Phone name=P5 Art="assets/tabooki-sheet.png"
+  board Stats w=fill h=hug none layout=grid cols=3 gap={space.xl}
+    use Stat w=fill
+    use Stat w=fill Value="245" Label="components, and 92% of its colours from tokens"
+    use Stat w=fill Value="< 3 s" Label="for lint to check every screen, on a laptop"
+
+# A number and what it counts, over a rule.
+component Stat 2100,2100 w=384 h=hug none layout=column gap={space.md}
+  rect Rule w=fill h=1 {color.border.strong}
+  text Value "76" style=h2
+  text Label w=fill "iPhone screens in one file, sheets and empty states included, and 15 for its back office" style=body
+
+# ---- 5. Format ----------------------------------------------------------
+
+component Features 0,6300 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Window.Size=Narrow Grid.cols=1 Grid.gap={space.lg}
+  use SectionHead name=Head Eyebrow="The format" Title="Small enough to write by hand, complete enough for real design" Lead="One line per shape, indentation for nesting. Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant."
+  use PotWindow name=Window w=fill
+  board Grid w=fill h=hug none layout=grid cols=3 gap={space.xl}
+    use Feature w=fill
+    use Feature w=fill Title="Flex and grid layouts" Body="Boards place their shapes like CSS flexbox and grid, so gaps are equal by construction and longer text pushes the rest down." Code="layout=grid cols=4 gap=24"
+    use Feature w=fill Title="Tokens and themes" Body="Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme." Code="kaku home.kaku --theme Dark"
+    use Feature w=fill Title="A linter for pictures" Body="Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme." Code="low contrast 3.9:1 against 'Card'"
+    use Feature w=fill Title="Text a model can read" Body="describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image." Code="kaku describe d.kaku -n Card"
+    use Feature w=fill Title="Into Penpot and Figma" Body="build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma." Code="kaku build d.kaku -o d.penpot"
+
+component Feature 2100,2400 w=384 h=hug style=card layout=column gap={space.md} padding={space.xxl},{space.xl},{space.xl},{space.xl}
+  text Title w=fill "Components and variants" style=h3
+  text Body w=fill "Anything that appears twice is a component; its versions are variant lines. Copies override texts and colours by name." style=body
+  board Snippet w=hug h=hug {color.bg.subtle} r={radius.sm} layout=row padding=6,10
+    text Code "variant View=List layout=column" style=codeIn
+
 # The source of docs/examples/cooking-pot.kaku beside its render.
 # The code is one text with [part]{.k} spans (k keywords, s strings, m
 # comments); the numbers are a text beside it with the same line height.
 # Narrow: 12px code, no numbers, only the lines that fit 44 characters, and
 # the render under the code.
-component PotWindow 2100,300 w=1200 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column shadow=0,24,48,-12,#17171C@0.22
+component PotWindow 2100,2800 w=1200 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column
   variant Size=Wide
   variant Size=Narrow w=350 Body.layout=column Code.padding=16,16,20,16 Preview.w=fill Preview.h=hug Preview.padding={space.xl} Art.w=220 Art.h=220 C.style=cS Status="no issues · 400x400" C="[# A flat cooking pot with steam.]{.m}\n[board]{.k} [\"Cooking pot\"]{.s} 400x400 cream\n  [ellipse]{.k} Shadow 92,318 216x22 black@0.1\n  [group]{.k} Pot\n    [rect]{.k} Band 90,258 220x14 dark@0.35\n    [rect]{.k} Rim 76,158 248x24 dark r=12\n  [group]{.k} Lid" hide=N
   use TitleBar name=Bar w=fill File="cooking-pot.kaku"
@@ -99,104 +232,9 @@ component PotWindow 2100,300 w=1200 h=hug {color.code.bg} r={radius.lg} stroke={
       image Art w=300 h=300 "../../docs/examples/cooking-pot.png" r={radius.md}
       text Status "no issues · wrote cooking-pot.png (400x400)" typo={type.codeS} {color.fg.muted}
 
-# ---- 2. Loop ------------------------------------------------------------
+# ---- 6. Tools -----------------------------------------------------------
 
-component Loop 0,1300 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
-  variant Device=Desktop
-  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Steps.cols=1 Steps.gap={space.xxl}
-  use SectionHead name=Head Eyebrow="How it works" Title="Write it, lint it, measure it" Lead="A drawing is a text file, so it goes through the loop code does: edit, check, look again. kaku tells you what is wrong in words before you look at a single pixel."
-  board Steps w=fill h=hug none layout=grid cols=3 gap={space.xl}
-    use Step w=fill Res.color={color.code.fg} Sum.color={color.code.fg}
-    use Step w=fill Num="02 · Lint" Title="Lint it" Body="Low contrast in either theme, clipped or overlapping text, uneven gaps, shapes a pixel off: each finding names the layer and its line." Bar/File="zsh" Cmd="$ kaku lint card.kaku" Res="card.kaku:10: warning: Card/Title: its letters run into 'Meta'" Res.color={color.code.kw} Sum="0 errors, 1 warning, 0 hints"
-    use Step w=fill Num="03 · Measure" Title="Measure it" Body="describe prints every layer's box, how its text wrapped with the real fonts, its padding and its gaps: exact answers to “how did it come out”." Bar/File="zsh" Cmd="$ kaku describe card.kaku -n Card/Title" Res="Title text 24,24 312x58 \"Weeknight ramen\" 2 lines, Newsreader 24/500, contrast 16.7:1" Res.color={color.code.fg} Sum="in Card l24 t24 r24 b31 · 16 below Photo"
-
-component Step 2100,1000 w=384 h=hug none layout=column gap={space.md}
-  text Num "01 · Write" style=eyebrow
-  text Title w=fill "Write it" style=h3
-  text Body w=fill "One line per shape, indentation for nesting, palette names for colours. Components, layouts, variants and tokens when the work is real." style=body
-  board Panel w=fill h=hug {color.code.bg} r={radius.md} layout=column
-    use TitleBar name=Bar w=fill File="card.kaku"
-    # A fixed height that holds four 20px lines, so the three panels match.
-    board Out w=fill h=124 none layout=column gap={space.xs} padding={space.lg},{space.lg},{space.xl},{space.lg}
-      text Cmd w=fill "component Card w=360 h=hug layout=column" style=cS
-      text Res w=fill "  text Title w=fill \"Weeknight ramen\"" style=strS
-      text Sum w=fill "  use Button Label=\"Cook it\"" style=comS
-
-# ---- 3. Features --------------------------------------------------------
-
-component Features 0,2900 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
-  variant Device=Desktop
-  variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Grid.cols=1 Grid.gap={space.lg}
-  use SectionHead name=Head Eyebrow="The format" Title="Small enough to write by hand, complete enough for real design" Lead="Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant."
-  board Grid w=fill h=hug none layout=grid cols=3 gap={space.xl}
-    use Feature w=fill
-    use Feature w=fill Title="Flex and grid layouts" Body="Boards place their shapes like CSS flexbox and grid, so gaps are equal by construction and longer text pushes the rest down." Code="layout=grid cols=4 gap=24"
-    use Feature w=fill Title="Tokens and themes" Body="Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme." Code="kaku home.kaku --theme Dark"
-    use Feature w=fill Title="A linter for pictures" Body="Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme." Code="low contrast 3.9:1 against 'Card'"
-    use Feature w=fill Title="Text a model can read" Body="describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image." Code="kaku describe d.kaku -n Card"
-    use Feature w=fill Title="Into Penpot and Figma" Body="build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma." Code="kaku build d.kaku -o d.penpot"
-
-component Feature 2100,1400 w=384 h=hug style=card layout=column gap={space.md} padding={space.xxl},{space.xl},{space.xl},{space.xl}
-  text Title w=fill "Components and variants" style=h3
-  text Body w=fill "Anything that appears twice is a component; its versions are variant lines. Copies override texts and colours by name." style=body
-  board Snippet w=hug h=hug {color.bg.subtle} r={radius.sm} layout=row padding=6,10
-    text Code "variant View=List layout=column" style=codeIn
-
-# ---- 4. Models ----------------------------------------------------------
-
-# Desktop: copy on the left (fills 1200 - 600 - 64 = 536), a Claude Code
-# chat on the right. Mobile: the chat under the copy.
-component Models 0,5000 w=1440 h=hug {color.bg.canvas} layout=row align-items=center gap=64 padding={space.section},{space.margin}
-  variant Device=Desktop
-  variant Device=Mobile w=390 layout=column align-items=start gap={space.xxl} padding={space.sectionM},{space.marginM} Title.style=h2m Chat.w=fill Chat.Size=Narrow
-  board Copy w=fill h=hug none layout=column gap={space.xl}
-    text Eyebrow "For language models" style=eyebrow
-    text Title w=fill "Drawings a model can write, check and fix" style=h2
-    text Body w=fill "The kaku plugin for Claude Code teaches Claude to design with kaku, and shows its drawings as pictures in the chat: diagrams instead of ASCII art, options to choose between, a pane that redraws as the file changes." style=body
-    board Points w=fill h=hug none layout=column gap={space.md}
-      use Point w=fill
-      use Point w=fill Text="Proposals drawn above the choices, so you pick by looking"
-      use Point w=fill Text="Brand sheets, token systems, screens and icons, checked in every theme"
-    use Button name=Plugin Kind=Secondary Label="Install the plugin"
-  use Chat w=600
-
-component Point 2100,1700 w=480 h=hug none layout=row gap={space.md}
-  text Mark ">" typo={type.code} {color.accent.text}
-  text Text w=fill "kaku_draw: diagrams, sketches and wireframes as pictures" style=bodyInk
-
-# A terminal with Claude Code: the request, the tool call, the picture it
-# drew, the answer. The picture is a small flow: three boxes and arrows.
-component Chat 2100,1800 w=600 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column
-  variant Size=Wide
-  variant Size=Narrow w=350 Log.padding={space.lg} Flow.gap=6
-  use TitleBar name=Bar w=fill File="claude"
-  board Log w=fill h=hug none layout=column gap={space.lg} padding={space.xl}
-    text Ask w=fill "> Sketch the sign-up flow as a diagram" style=c
-    # Claude Code's tool-call dot: JetBrains Mono lacks it, so it comes
-    # from Noto Sans Symbols 2 (describe says so).
-    text Tool w=fill "⏺ kaku_draw (sign-up flow)" style=kwS
-    board Picture w=fill h=hug {color.brand.paper} r={radius.md} layout=row justify-content=center padding=28,16
-      board Flow w=hug h=hug none layout=row align-items=center gap=10
-        use FlowBox name=Box
-        use FlowArrow name=Arrow
-        use FlowBox name=Box Label="Verify"
-        use FlowArrow name=Arrow
-        use FlowBox name=Box Kind=End Label="Done"
-    text Answer w=fill "Three steps, left to right. Verify waits for the email link; Done is the only screen with a primary button." style=cS
-
-# The picture is paper in both themes, so its colours are fixed.
-component FlowBox 2100,2300 w=hug h=hug #FFFFFF r={radius.sm} stroke=#CFC3AD/1 layout=row padding=10,16
-  variant Kind=Step
-  variant Kind=End {color.accent.base} stroke={color.accent.base}/1 Label.color={color.accent.on}
-  text Label "Sign up" typo={type.uiSm} {color.brand.night}
-
-# An arrow 28 wide: a shaft and a head.
-component FlowArrow 2500,2300 w=28 h=12 none
-  path Shaft "M1,6 L26,6" stroke=#5E584E/1.5 end=arrow
-
-# ---- 5. Tools -----------------------------------------------------------
-
-component Tools 0,6250 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Tools 0,9050 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Head/Title="A preview\nwherever you write" Grid.cols=1 Grid.gap={space.lg}
   use SectionHead name=Head Eyebrow="Tools" Title="A preview wherever you write" Lead="Each one redraws the drawing when its file is saved, shows lint's findings, and points from a layer to its line."
@@ -206,9 +244,9 @@ component Tools 0,6250 w=1440 h=hug {color.bg.subtle} layout=column gap={space.x
     use Feature w=fill Title="kaku-viewer" Body="A Mac app with a window for each drawing or .penpot file. No kaku command needed." Code="brew install --cask kaku-viewer"
     use Feature w=fill Title="Claude Code" Body="The kaku skill and plugin: Claude designs with kaku and shows you the pictures." Code="/plugin install kaku@kaku"
 
-# ---- 6. Gallery ---------------------------------------------------------
+# ---- 7. Gallery ---------------------------------------------------------
 
-component Gallery 0,7650 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Gallery 0,10450 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Top.layout=column Top.align-items=start Top.gap={space.lg} Title.style=h2m Grid.cols=1 Grid.gap={space.lg}
   board Top w=fill h=hug none layout=row justify-content=space-between align-items=end
@@ -221,11 +259,11 @@ component Gallery 0,7650 w=1440 h=hug {color.bg.canvas} layout=column gap={space
     use ExampleCard w=fill h=fill Art="assets/brand-sheet.png" Tag="Brand" Name="Brand sheet" Caption="Logo components, palette, type and applications, on one page."
     use ExampleCard w=fill h=fill Art="assets/landing-page.png" Tag="Screens" Name="Landing page" Caption="A 12-column desktop page in sections, from one set of tokens."
 
-# ---- 7. Install ---------------------------------------------------------
+# ---- 8. Install ---------------------------------------------------------
 
 # A dark panel inside the margins. Desktop: the pitch on the left, the
 # three ways to install on the right. Mobile: one column.
-component Get 0,9200 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{space.margin},{space.section},{space.margin}
+component Get 0,12100 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{space.margin},{space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 padding=0,{space.marginM},{space.sectionM},{space.marginM} Panel.layout=column Panel.align-items=start Panel.gap={space.xxl} Panel.padding={space.xxl},{space.xl} Pitch.w=fill Head.style=onCodeM Ways.w=fill Line.w=fill
   board Panel w=fill h=hug {color.code.bg} r={radius.xl} stroke={color.border.default}/1 layout=row align-items=center gap={space.huge} padding={space.huge}
@@ -247,7 +285,7 @@ component Get 0,9200 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{spa
 
 # A section's heading. Desktop: eyebrow and title on the left, the lead on
 # the right, bottoms aligned. Mobile: one column.
-component SectionHead 0,9850 w=1200 h=hug none layout=row justify-content=space-between align-items=end gap={space.huge}
+component SectionHead 0,12750 w=1200 h=hug none layout=row justify-content=space-between align-items=end gap={space.huge}
   variant Device=Desktop
   variant Device=Mobile w=350 layout=column align-items=start gap={space.lg} Left.w=fill Title.style=h2m Lead.w=fill Lead.style=leadM
   board Left w=620 h=hug none layout=column gap={space.md}

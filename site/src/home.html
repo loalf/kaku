@@ -6,57 +6,26 @@
 <div class="wrap hero-in">
 <div class="hero-copy">
 {{news}}
-<h1 class="hero-title"><span class="display">Draw with text</span><svg class="caret" viewBox="0 0 56 22" aria-hidden="true"><path d="M6.5,8.5 C22.5,6.5 38.5,6.5 48.5,7.5 C51.5,7.5 53.5,5 54.5,1.5 C56,10.5 52.5,18.5 46.5,19 C33.5,18.5 20.5,18.5 7.5,20.5 C0.5,21.5 0,9 6.5,8.5 Z"/></svg></h1>
-<p class="hero-lead">A text format for drawings, and the command-line tool that renders them. One line per shape, written by you or a language model, checked by lint, and rendered offline or opened in Penpot and Figma.</p>
+<h1 class="hero-title"><span class="display">See it before you build it</span><svg class="caret" viewBox="0 0 56 22" aria-hidden="true"><path d="M6.5,8.5 C22.5,6.5 38.5,6.5 48.5,7.5 C51.5,7.5 53.5,5 54.5,1.5 C56,10.5 52.5,18.5 46.5,19 C33.5,18.5 20.5,18.5 7.5,20.5 C0.5,21.5 0,9 6.5,8.5 Z"/></svg></h1>
+<p class="hero-lead">kaku lets Claude Code draw the screens of your web or mobile app as pictures in the chat, in seconds. Change them with a sentence, pick between options by looking; once they are right, the drawing is the spec Claude builds from.</p>
 <div class="actions">
 <div class="install"><span class="tm">$</span><code>brew install loalf/tap/kaku</code><button class="copy-icon" type="button" data-copy="brew install loalf/tap/kaku" aria-label="Copy the install command">{{copy}}</button></div>
-<div class="buttons"><a class="btn" href="docs/introduction/">Read the guide</a><a class="btn btn-secondary" href="examples/">See examples</a></div>
+<div class="buttons"><a class="btn" href="docs/claude-code/">Design with Claude Code</a><a class="btn btn-secondary" href="docs/introduction/">Read the guide</a></div>
 </div>
 </div>
 
-<div class="window pot">
-<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">cooking-pot.kaku</span></div>
-<div class="pot-body">
-<pre class="numbered"><code>{{pot_code}}</code></pre>
-<div class="pot-preview"><img src="{{pot_img}}" width="300" height="300" alt="What kaku draws from it: a flat orange cooking pot with a lid and three wisps of steam"><p>no issues · wrote cooking-pot.png (400x400)</p></div>
+<div class="window chat">
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">claude</span></div>
+<div class="chat-log">
+<p class="ask">&gt; Design Today, Menu and Recipe for the iPhone app, before we write any code</p>
+<p class="tool">⏺ kaku_draw (tabooki.kaku · Today, Menu, Recipe)</p>
+<div class="picture">
+<img class="phone" src="assets/tabooki-hoy.png" width="390" height="844" alt="Today: the day’s meals in a meal-planner app">
+<img class="phone" src="assets/tabooki-menu.png" width="390" height="844" alt="Menu: the week’s meals, day by day">
+<img class="phone" src="assets/tabooki-receta.png" width="390" height="844" alt="Recipe: lentil stew with chorizo, its ingredients and a Cook button">
 </div>
-</div>
-</div>
-</section>
-
-<section class="section">
-<div class="wrap">
-<div class="section-head">
-<div><p class="eyebrow">How it works</p><h2 class="h2">Write it, lint it, measure it</h2></div>
-<p class="section-lead">A drawing is a text file, so it goes through the loop code does: edit, check, look again. kaku tells you what is wrong in words before you look at a single pixel.</p>
-</div>
-<div class="steps">
-<div class="step">
-<p class="eyebrow">01 · Write</p>
-<h3 class="t-h3">Write it</h3>
-<p>One line per shape, indentation for nesting, palette names for colours. Components, layouts, variants and tokens when the work is real.</p>
-<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">card.kaku</span></div>
-<pre><code>component Card w=360 h=hug layout=column
-  text Title w=fill "Weeknight ramen"
-  use Button Label="Cook it"</code></pre></div>
-</div>
-<div class="step">
-<p class="eyebrow">02 · Lint</p>
-<h3 class="t-h3">Lint it</h3>
-<p>Low contrast in either theme, clipped or overlapping text, uneven gaps, shapes a pixel off: each finding names the layer and its line.</p>
-<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">zsh</span></div>
-<pre><code>$ kaku lint card.kaku
-<span class="tk">card.kaku:10: warning: Card/Title: its letters run into 'Meta'</span>
-<span class="tm">0 errors, 1 warning, 0 hints</span></code></pre></div>
-</div>
-<div class="step">
-<p class="eyebrow">03 · Measure</p>
-<h3 class="t-h3">Measure it</h3>
-<p>describe prints every layer's box, how its text wrapped with the real fonts, its padding and its gaps: exact answers to “how did it come out”.</p>
-<div class="panel"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">zsh</span></div>
-<pre><code>$ kaku describe card.kaku -n Card/Title
-Title text 24,24 312x58 "Weeknight ramen" 2 lines, Newsreader 24/500, contrast 16.7:1
-<span class="tm">in Card l24 t24 r24 b31 · 16 below Photo</span></code></pre></div>
+<p class="answer">Three 390×844 screens from one set of tokens. Tell me what to change, or I’ll build them from this file.</p>
+<p class="ask">&gt; Make Cook the only primary button on Recipe, then build it</p>
 </div>
 </div>
 </div>
@@ -65,43 +34,90 @@ Title text 24,24 312x58 "Weeknight ramen" 2 lines, Newsreader 24/500, contrast 1
 <section class="section section-subtle">
 <div class="wrap">
 <div class="section-head">
-<div><p class="eyebrow">The format</p><h2 class="h2">Small enough to write by hand, complete enough for real design</h2></div>
-<p class="section-lead">Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant.</p>
+<div><p class="eyebrow">The loop</p><h2 class="h2">Change a picture,<br>not a pull request</h2></div>
+<p class="section-lead">A screen takes a few turns to get right. Without a picture, each turn is code to write, build and look at. With kaku, each turn is a drawing, and the code is written once.</p>
 </div>
-<div class="features">
-<a class="card feature" href="docs/components/"><h3 class="t-h3">Components and variants</h3><p>Anything that appears twice is a component; its versions are variant lines. Copies override texts and colours by name.</p><code>variant View=List layout=column</code></a>
-<a class="card feature" href="docs/layouts/"><h3 class="t-h3">Flex and grid layouts</h3><p>Boards place their shapes like CSS flexbox and grid, so gaps are equal by construction and longer text pushes the rest down.</p><code>layout=grid cols=4 gap=24</code></a>
-<a class="card feature" href="docs/design-tokens/"><h3 class="t-h3">Tokens and themes</h3><p>Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme.</p><code>kaku home.kaku --theme Dark</code></a>
-<a class="card feature" href="docs/lint/"><h3 class="t-h3">A linter for pictures</h3><p>Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme.</p><code>low contrast 3.9:1 against 'Card'</code></a>
-<a class="card feature" href="docs/describe/"><h3 class="t-h3">Text a model can read</h3><p>describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image.</p><code>kaku describe d.kaku -n Card</code></a>
-<a class="card feature" href="docs/penpot-and-figma/"><h3 class="t-h3">Into Penpot and Figma</h3><p>build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma.</p><code>kaku build d.kaku -o d.penpot</code></a>
+<div class="lanes">
+<div class="card lane">
+<div><p class="eyebrow eyebrow-muted">Code first</p><h3 class="t-h3">Every turn is a rebuild</h3></div>
+<ol class="loop">
+<li><span class="dot">1</span><span class="text">You describe the screen</span></li>
+<li><span class="dot">2</span><span class="text">Claude writes the components</span><span class="time">minutes</span></li>
+<li><span class="dot">3</span><span class="text">Build, run, open the simulator</span><span class="time">minutes</span></li>
+<li class="back"><span class="dot">←</span><span class="text">Not quite: back to 2</span><span class="time">again</span></li>
+</ol>
+<p class="foot">You only see the screen once it is code, and every change is a diff to write, build and undo.</p>
+</div>
+<div class="card lane lane-kaku">
+<div><p class="eyebrow">Picture first, with kaku</p><h3 class="t-h3">Every turn is a redraw</h3></div>
+<ol class="loop">
+<li><span class="dot">1</span><span class="text">You describe the screen</span></li>
+<li><span class="dot">2</span><span class="text">Claude draws it, lints it, shows it</span><span class="time">seconds</span></li>
+<li class="back"><span class="dot">←</span><span class="text">Not quite: a line changes, it redraws</span><span class="time">seconds</span></li>
+<li class="done"><span class="dot">✓</span><span class="text">Right: Claude builds it, once</span><span class="time">minutes, once</span></li>
+</ol>
+<p class="foot">Two layouts in mind? Both are drawn above the choices, and you pick by looking.</p>
+</div>
 </div>
 </div>
 </section>
 
 <section class="section">
-<div class="wrap models">
-<div class="models-copy">
-<p class="eyebrow">For language models</p>
-<h2 class="h2">Drawings a model can write, check and fix</h2>
-<p>The kaku plugin for Claude Code teaches Claude to design with kaku, and shows its drawings as pictures in the chat: diagrams instead of ASCII art, options to choose between, a pane that redraws as the file changes.</p>
-<ul class="points">
-<li>kaku_draw: diagrams, sketches and wireframes as pictures</li>
-<li>Proposals drawn above the choices, so you pick by looking</li>
-<li>Brand sheets, token systems, screens and icons, checked in every theme</li>
-</ul>
-<a class="btn btn-secondary" href="docs/claude-code/">Install the plugin</a>
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">Why agents build it better</p><h2 class="h2">A picture for you, a spec for the agent</h2></div>
+<p class="section-lead">A mockup from an image model is only pixels, and the agent guesses the sizes back. A kaku drawing is the picture you approve and a text file the agent reads: every size, word, colour and state, exact.</p>
 </div>
-<div class="window chat">
-<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">claude</span></div>
-<div class="chat-log">
-<p class="ask">&gt; Sketch the sign-up flow as a diagram</p>
-<p class="tool">⏺ kaku_draw (sign-up flow)</p>
-<div class="picture" role="img" aria-label="A diagram: Sign up, then Verify, then Done">
-<span class="flow-box">Sign up</span><svg class="flow-arrow" width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><path d="M1 6H25M20 2l5 4-5 4" fill="none" stroke="#5E584E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flow-box">Verify</span><svg class="flow-arrow" width="28" height="12" viewBox="0 0 28 12" aria-hidden="true"><path d="M1 6H25M20 2l5 4-5 4" fill="none" stroke="#5E584E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flow-box flow-end">Done</span>
+<div class="features features-2">
+<a class="card feature" href="docs/lines-and-shapes/"><h3 class="t-h3">Exact, not described</h3><p>Sizes, gaps, type and copy are in the file as plain text. The agent reads numbers and names, not a mood board.</p><code>board Today 390x844 layout=column gap=16</code></a>
+<div class="card feature"><h3 class="t-h3">Every state, before the code</h3><p>Empty, loading, error, scrolled, the sheet half open: each is its own board, agreed before it is built, so none is improvised.</p><code>board "Recipes · empty" 390x844</code></div>
+<a class="card feature" href="docs/design-tokens/"><h3 class="t-h3">The same tokens in the code</h3><p>Colours, type and spacing are named tokens with Light and Dark themes, so the app’s CSS or theme uses the names the drawing does.</p><code>color color.accent base=#C8322A</code></a>
+<a class="card feature" href="docs/lint/"><h3 class="t-h3">It checks its own work</h3><p>lint and describe tell the agent in words what is clipped, low in contrast or a pixel off, so it fixes those before you look.</p><code>kaku check d.kaku --strict</code></a>
 </div>
-<p class="answer">Three steps, left to right. Verify waits for the email link; Done is the only screen with a primary button.</p>
 </div>
+</section>
+
+<section class="section section-subtle">
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">In practice</p><h2 class="h2">Tabooki: an iPhone app drawn first, then built</h2></div>
+<p class="section-lead">A meal planner’s redesign: every screen, sheet and empty state drawn in one .kaku file and agreed as pictures, then built in Expo by Claude Code from the file.</p>
+</div>
+<div class="strip">
+<img class="phone" src="assets/tabooki-hoy.png" width="390" height="844" alt="Today">
+<img class="phone" src="assets/tabooki-menu.png" width="390" height="844" alt="Menu">
+<img class="phone" src="assets/tabooki-receta.png" width="390" height="844" alt="Recipe">
+<img class="phone" src="assets/tabooki-recetas.png" width="390" height="844" alt="Recipes">
+<img class="phone" src="assets/tabooki-sheet.png" width="390" height="844" alt="Menu with a sheet open: two dishes">
+</div>
+<div class="stats">
+<div class="stat"><p class="h2">76</p><p>iPhone screens in one file, sheets and empty states included, and 15 for its back office</p></div>
+<div class="stat"><p class="h2">245</p><p>components, and 92% of its colours from tokens</p></div>
+<div class="stat"><p class="h2">&lt; 3 s</p><p>for lint to check every screen, on a laptop</p></div>
+</div>
+</div>
+</section>
+
+<section class="section">
+<div class="wrap">
+<div class="section-head">
+<div><p class="eyebrow">The format</p><h2 class="h2">Small enough to write by hand, complete enough for real design</h2></div>
+<p class="section-lead">One line per shape, indentation for nesting. Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant.</p>
+</div>
+<div class="window pot">
+<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="file">cooking-pot.kaku</span></div>
+<div class="pot-body">
+<pre class="numbered"><code>{{pot_code}}</code></pre>
+<div class="pot-preview"><img src="{{pot_img}}" width="300" height="300" alt="What kaku draws from it: a flat orange cooking pot with a lid and three wisps of steam"><p>no issues · wrote cooking-pot.png (400x400)</p></div>
+</div>
+</div>
+<div class="features">
+<a class="card feature" href="docs/components/"><h3 class="t-h3">Components and variants</h3><p>Anything that appears twice is a component; its versions are variant lines. Copies override texts and colours by name.</p><code>variant View=List layout=column</code></a>
+<a class="card feature" href="docs/layouts/"><h3 class="t-h3">Flex and grid layouts</h3><p>Boards place their shapes like CSS flexbox and grid, so gaps are equal by construction and longer text pushes the rest down.</p><code>layout=grid cols=4 gap=24</code></a>
+<a class="card feature" href="docs/design-tokens/"><h3 class="t-h3">Tokens and themes</h3><p>Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme.</p><code>kaku home.kaku --theme Dark</code></a>
+<a class="card feature" href="docs/lint/"><h3 class="t-h3">A linter for pictures</h3><p>Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme.</p><code>low contrast 3.9:1 against &#39;Card&#39;</code></a>
+<a class="card feature" href="docs/describe/"><h3 class="t-h3">Text a model can read</h3><p>describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image.</p><code>kaku describe d.kaku -n Card</code></a>
+<a class="card feature" href="docs/penpot-and-figma/"><h3 class="t-h3">Into Penpot and Figma</h3><p>build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma.</p><code>kaku build d.kaku -o d.penpot</code></a>
 </div>
 </div>
 </section>
