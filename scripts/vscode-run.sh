@@ -7,12 +7,13 @@
 #   scripts/vscode-run.sh site/design   another folder
 #
 # VS Code runs with a profile of its own in target/vscode-run, where
-# "kaku.path" is the release build: your VS Code, its settings and the kaku
+# "kaku.path" is kaku built with the `local` profile (optimised, but
+# rebuilt in seconds, unlike release with its link-time optimisation): your VS Code, its settings and the kaku
 # extension installed there are left alone. In a checkout with a long path
 # (a git worktree) the profile goes in the temporary folder instead: VS Code
 # keeps a socket in it, and a socket's path can't be longer than 103 bytes. Your other extensions load as
 # usual. After changing the extension, run this again (or Developer: Reload
-# Window); after changing kaku, `cargo build --release` is enough.
+# Window); after changing kaku, `cargo build --profile local` is enough.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,7 +24,9 @@ command -v code >/dev/null || {
   exit 1
 }
 
-cargo build --release --locked
+echo "Building kaku (profile local; the first build takes a minute)..."
+cargo build --profile local --locked
+echo "Compiling the extension..."
 (
   cd vscode
   [ -d node_modules ] || npm ci
@@ -41,7 +44,7 @@ fi
 # The profile's settings, with kaku.path set each time.
 settings=$profile/User/settings.json
 mkdir -p "$(dirname "$settings")"
-python3 - "$settings" "$root/target/release/kaku" <<'EOF'
+python3 - "$settings" "$root/target/local/kaku" <<'EOF'
 import json, re, sys
 path, kaku = sys.argv[1], sys.argv[2]
 entry = f'"kaku.path": {json.dumps(kaku)}'
@@ -62,4 +65,4 @@ code --new-window \
   --user-data-dir "$profile" \
   --extensionDevelopmentPath "$root/vscode" \
   "$@"
-echo "VS Code is open with the extension from vscode/ and $root/target/release/kaku."
+echo "VS Code is open with the extension from vscode/ and $root/target/local/kaku."

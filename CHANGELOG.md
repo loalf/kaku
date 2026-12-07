@@ -31,6 +31,9 @@ version number.
 - `scripts/vscode-run.sh` and the extension's integration tests work in a
   checkout with a long path, such as a git worktree: VS Code's profile
   goes in the temporary folder there.
+- `scripts/vscode-run.sh` builds kaku with a new `local` profile:
+  optimised like release, but without link-time optimisation, so it
+  rebuilds in seconds after a change instead of a minute and a half.
 
 ## 0.1.15 — 2026-12-07
 

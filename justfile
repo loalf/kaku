@@ -56,7 +56,7 @@ viewer-app:
 viewer-run *FILES:
     cargo run --manifest-path viewer/Cargo.toml -- {{FILES}}
 
-# Open VS Code with this extension and kaku (release) on docs/examples, or the paths given, to try them.
+# Open VS Code with this extension and kaku (optimised, profile local) on docs/examples, or the paths given, to try them.
 vscode-run *PATHS:
     scripts/vscode-run.sh {{PATHS}}
 
