@@ -220,6 +220,8 @@ pub struct Picture {
     /// The layer drawn; `None` for the whole page.
     pub root: Option<String>,
     pub origins: HashMap<String, kaku::Origin>,
+    /// What the drawing's `note`, `on` and `when` lines say.
+    pub annotations: kaku::notes::Annotations,
     /// The canvas area the image shows.
     pub area: Rect,
     /// Image pixels per canvas unit.
@@ -238,13 +240,14 @@ impl Picture {
     /// The rendered view and its visible layers, topmost last, with their
     /// boxes in canvas coordinates and the .kaku line each came from. A
     /// canvas point (cx, cy) is at image pixel ((cx - x) * scale,
-    /// (cy - y) * scale).
+    /// (cy - y) * scale). A layer with `note`, `on` or `when` lines has
+    /// them as `notes`, and the page's own notes are `pageNotes`.
     pub fn layer_map(&self) -> serde_json::Value {
         let layers: Vec<serde_json::Value> = view::paint_order(&self.page, self.root.as_deref())
             .iter()
             .map(|l| {
                 let b = l.shape.points_rect();
-                serde_json::json!({
+                let mut layer = serde_json::json!({
                     "id": l.shape.id,
                     "path": l.path,
                     "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
@@ -253,18 +256,85 @@ impl Picture {
                     "y": b.y,
                     "width": b.width,
                     "height": b.height,
-                })
+                });
+                let notes = self.annotations.of(&l.shape.id);
+                if !notes.is_empty() {
+                    layer["notes"] = notes.iter().map(note_json).collect();
+                    // The screen it is on: lines in a component's main lead
+                    // nowhere until a screen has a copy.
+                    let mut top = l.shape;
+                    while let Some(parent) = top.parent_id.as_deref().and_then(|p| self.page.get(p))
+                        && !parent.is_root()
+                    {
+                        top = parent;
+                    }
+                    if self.annotations.screen(&top.id).is_some() {
+                        layer["screenId"] = top.id.as_str().into();
+                    }
+                }
+                if let Some(flow) = self
+                    .annotations
+                    .screen(&l.shape.id)
+                    .and_then(|s| s.start.as_ref())
+                {
+                    layer["start"] = flow.as_str().into();
+                }
+                layer
             })
             .collect();
-        serde_json::json!({
+        let mut map = serde_json::json!({
             "x": self.area.x,
             "y": self.area.y,
             "width": self.area.width,
             "height": self.area.height,
             "scale": self.scale,
             "layers": layers,
-        })
+        });
+        if self.root.is_none()
+            && let Some(notes) = self.annotations.pages.get(&self.page.id)
+        {
+            map["pageNotes"] = notes.iter().map(note_json).collect();
+        }
+        map
     }
+}
+
+/// A `note`, `on` or `when` line as the layer map gives it: what it is,
+/// the line as written, and for `go` and `open` the board it leads to.
+fn note_json(a: &kaku::notes::Annotation) -> serde_json::Value {
+    use kaku::notes::What;
+    let mut v = serde_json::json!({
+        "kind": match a.what {
+            What::Note(_) => "note",
+            What::On { .. } => "on",
+            What::When { .. } => "when",
+        },
+        "source": a.source(),
+        "line": a.line,
+    });
+    if let Some((file, line)) = &a.imported {
+        v["file"] = file.as_str().into();
+        v["fileLine"] = (*line).into();
+    }
+    if a.inherited {
+        v["inherited"] = true.into();
+    }
+    if let Some(t) = a.text() {
+        v["text"] = t.into();
+    }
+    match &a.what {
+        What::On { trigger, .. } => v["trigger"] = trigger.word().into(),
+        What::When { condition, .. } => v["condition"] = condition.as_str().into(),
+        What::Note(_) => {}
+    }
+    if let Some(action) = a.action() {
+        v["action"] = action.source().into();
+        if let Some(t) = action.target() {
+            v["target"] = t.name.as_str().into();
+            v["targetId"] = t.id.as_str().into();
+        }
+    }
+    v
 }
 
 /// Render what `opts` selects from the opened file. Its fonts are reused
@@ -284,7 +354,7 @@ pub fn draw(
         doc,
         fonts: loaded,
         origins,
-        ..
+        annotations,
     } = opened;
     let doc = &doc;
 
@@ -357,6 +427,7 @@ pub fn draw(
         page,
         root,
         origins,
+        annotations,
         area: Rect {
             x: rendered.x,
             y: rendered.y,

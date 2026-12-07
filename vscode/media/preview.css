@@ -458,6 +458,143 @@ body.panning * {
   transform: translateX(-50%);
 }
 
+/* Notes and flows: pins on the layers with note, on and when lines, and
+   arrows from the lines that lead to boards. */
+#notes-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.note-pin {
+  position: absolute;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--vscode-editor-background, #fff);
+  border-radius: 10px;
+  color: #fff;
+  background: #6d4bd8;
+  font: 700 11px/17px var(--vscode-font-family, sans-serif);
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 1px 3px var(--shadow);
+  z-index: 1;
+}
+
+.note-pin:hover,
+.note-pin.open {
+  background: #5233b8;
+  outline: 2px solid color-mix(in srgb, #6d4bd8 40%, transparent);
+}
+
+.flows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+
+.flow-line {
+  fill: none;
+  stroke: #6d4bd8;
+  stroke-width: 1.5;
+}
+
+.flow-line.when {
+  stroke-dasharray: 5 4;
+}
+
+.flow-line.open {
+  stroke-dasharray: 1.5 3;
+  stroke-linecap: round;
+}
+
+.flows marker path {
+  fill: #6d4bd8;
+}
+
+.flow-tag {
+  height: 18px;
+  padding: 0 5px;
+  color: #6d4bd8;
+  background: var(--vscode-editor-background, #fff);
+  border: 1px solid color-mix(in srgb, #6d4bd8 45%, transparent);
+  font-weight: 600;
+}
+
+.flow-tag.start {
+  color: #fff;
+  background: #6d4bd8;
+  border-color: #6d4bd8;
+}
+
+.note-card {
+  position: absolute;
+  max-width: min(360px, calc(100% - 16px));
+  padding: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  z-index: 3;
+}
+
+.note-card-head {
+  padding: 2px 6px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 6px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+button.note-row {
+  cursor: pointer;
+}
+
+button.note-row:hover {
+  background: var(--hover-bg);
+}
+
+.note-row.inherited {
+  opacity: 0.7;
+}
+
+.note-kind {
+  color: #6d4bd8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.note-text {
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.note-line {
+  color: var(--muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+}
+
 /* Floating controls on the canvas, 16 from its edges. */
 .overlay {
   position: absolute;

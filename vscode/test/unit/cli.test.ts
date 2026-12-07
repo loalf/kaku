@@ -15,7 +15,18 @@ import {
   parseThemes,
   renderArgs,
 } from '../../src/cli';
-const { layerAt, layerName, layersOnLine, reference, shortId, shortPath } = require('../../../media/layers.js');
+const {
+  arrow,
+  layerAt,
+  layerName,
+  layersOnLine,
+  links,
+  noteSummary,
+  pinned,
+  reference,
+  shortId,
+  shortPath,
+} = require('../../../media/layers.js');
 
 test('render reads stdin and writes a capped PNG to stdout', () => {
   const args = renderArgs({
@@ -204,4 +215,61 @@ test('a reference names the layer by path, kind, place and id', () => {
 test('layerAt can count layers without a line, for a .penpot file', () => {
   assert.equal(layerAt(map, 320, 120)?.id, 'b');
   assert.equal(layerAt(map, 320, 120, 0, true)?.id, 'x');
+});
+
+const go = { kind: 'on', source: 'on click go B', line: 4, trigger: 'click', action: 'go B', target: 'B', targetId: 'b' };
+const flowMap = {
+  x: 0,
+  y: 0,
+  width: 500,
+  height: 100,
+  scale: 1,
+  layers: [
+    { id: 'a', path: 'A', kind: 'board', line: 1, x: 0, y: 0, width: 100, height: 100 },
+    { id: 'btn', path: 'A/Btn', kind: 'rect', line: 2, x: 10, y: 10, width: 20, height: 20, screenId: 'a', notes: [go] },
+    {
+      id: 'copy',
+      path: 'A/Copy',
+      kind: 'board',
+      line: 3,
+      x: 40,
+      y: 10,
+      width: 20,
+      height: 20,
+      screenId: 'a',
+      notes: [{ kind: 'note', source: 'note "x"', line: 9, text: 'x', inherited: true }],
+    },
+    { id: 'b', path: 'B', kind: 'board', line: 5, x: 200, y: 0, width: 100, height: 100 },
+    { id: 'main', path: 'C/Btn', kind: 'rect', line: 7, x: 400, y: 0, width: 20, height: 20, notes: [go] },
+  ],
+};
+
+test('pinned leaves out what copies have from their component', () => {
+  assert.deepEqual(pinned(flowMap).map((l: { id: string }) => l.id), ['btn', 'main']);
+});
+
+test('links lead from screens only, to the boards in the map', () => {
+  const found = links(flowMap);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].from.id, 'btn');
+  assert.equal(found[0].to.id, 'b');
+  const away = links({ ...flowMap, layers: flowMap.layers.filter((l) => l.id !== 'b') });
+  assert.equal(away[0].to, undefined);
+});
+
+test('arrow leaves the side that faces its target', () => {
+  const right = arrow({ x: 0, y: 0, w: 100, h: 100 }, { x: 200, y: 0, w: 100, h: 100 });
+  assert.match(right.d, /^M100,50 /);
+  assert.deepEqual(right.end, { x: 200, y: 50 });
+  const left = arrow({ x: 200, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 });
+  assert.match(left.d, /^M200,50 /);
+  const below = arrow({ x: 0, y: 0, w: 100, h: 40 }, { x: 0, y: 200, w: 100, h: 100 });
+  assert.match(below.d, /^M50,40 /);
+});
+
+test('noteSummary says what a line does', () => {
+  assert.equal(noteSummary(go), 'click · go → B');
+  assert.equal(noteSummary({ ...go, text: 'Saves' }), 'click · go → B: Saves');
+  assert.equal(noteSummary({ kind: 'when', condition: 'offline', action: 'back' }), 'when offline · back');
+  assert.equal(noteSummary({ kind: 'note', text: 'Hi' }), 'Hi');
 });

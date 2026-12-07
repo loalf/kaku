@@ -9,6 +9,7 @@
     { "include": "#shape-statement" },
     { "include": "#use-statement" },
     { "include": "#variant-statement" },
+    { "include": "#note-statement" },
     { "include": "#document-statement" },
     { "include": "#palette-statement" },
     { "include": "#values" }
@@ -56,6 +57,18 @@
       },
       "end": "$",
       "patterns": [{ "include": "#values" }]
+    },
+    "note-statement": {
+      "comment": "`note`, `on` and `when` lines: what a shape does, for whoever builds it.",
+      "begin": "^\\s*(note|on|when)(?=\\s|$)",
+      "beginCaptures": { "1": { "name": "keyword.control.note.kaku" } },
+      "end": "$",
+      "patterns": [
+        { "include": "#comment-end" },
+        { "match": "(?<=\\s)(click|hover|press)(?=\\s|$)", "name": "constant.language.trigger.kaku" },
+        { "match": "(?<=\\s)(go|open|close|back|url|set|none)(?=\\s|$)", "name": "keyword.control.action.kaku" },
+        { "include": "#values" }
+      ]
     },
     "document-statement": {
       "begin": "^(file|page|style|theme|import)(?=\\s|$)\\s*(\"(?:[^\"\\\\]|\\\\.)*\"|[^\\s=\"]+)?",

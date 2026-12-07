@@ -378,6 +378,10 @@ impl Compiler<'_> {
         if parent.is_none() {
             flow::refresh(&mut it, self);
         }
+        // The head has its component's lines; the copy's own come next.
+        for a in &mut it.notes {
+            a.inherited = true;
+        }
         self.annotate(&mut it, n);
         let mut items = vec![it];
         if let Some(r) = repeat {

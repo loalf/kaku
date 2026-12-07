@@ -163,6 +163,33 @@ export interface Layer {
   y: number;
   width: number;
   height: number;
+  /** Its `note`, `on` and `when` lines, when it has some. */
+  notes?: Note[];
+  /** The top-level board (a screen) it is on, when it has notes. */
+  screenId?: string;
+  /** On a screen: the flow that starts there. */
+  start?: string;
+}
+
+/** A `note`, `on` or `when` line, as `kaku --layers` gives it. */
+export interface Note {
+  kind: 'note' | 'on' | 'when';
+  /** The line as written, without its path. */
+  source: string;
+  line: number;
+  /** For a line of an imported file: that file and the line in it. */
+  file?: string;
+  fileLine?: number;
+  /** On a copy's head: one of its component's own lines. */
+  inherited?: boolean;
+  text?: string;
+  trigger?: string;
+  condition?: string;
+  /** The action as written: `go Home`, `set State=Hover`. */
+  action?: string;
+  /** For go and open: the board's name and id. */
+  target?: string;
+  targetId?: string;
 }
 
 /**
@@ -177,6 +204,8 @@ export interface LayerMap {
   height: number;
   scale: number;
   layers: Layer[];
+  /** The notes about the page (a whole page's render only). */
+  pageNotes?: Note[];
 }
 
 export function parseLayers(text: string): LayerMap | undefined {

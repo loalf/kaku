@@ -140,6 +140,9 @@ pub struct Annotation {
     pub line: usize,
     /// For a line of an imported file: that file and the line in it.
     pub imported: Option<(String, usize)>,
+    /// On the head of a component's copy: the line is one of the
+    /// component's own (written for its main's head), not for this copy.
+    pub inherited: bool,
     /// The shape it is about, below the shape it is written under (`A/B`,
     /// as overrides name shapes in a copy). `None` once it is attached.
     pub path: Option<String>,
@@ -250,6 +253,7 @@ pub fn parse(keyword: &str, toks: &[Tok], line: usize) -> Result<Annotation, Dia
     Ok(Annotation {
         line,
         imported: None,
+        inherited: false,
         path: what.0,
         what: what.1,
     })
@@ -268,6 +272,7 @@ fn parse_note(toks: &[Tok], line: usize) -> Result<Annotation, Diag> {
     Ok(Annotation {
         line,
         imported: None,
+        inherited: false,
         path,
         what: What::Note(text.clone()),
     })

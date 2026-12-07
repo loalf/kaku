@@ -60,7 +60,96 @@
     return hex.length > 8 ? `${hex.slice(0, 4)}…${hex.slice(-4)}` : id;
   }
 
+  /**
+   * The layers that get a pin: those with a `note`, `on` or `when` line of
+   * their own. A copy's lines that its component has (`inherited`) are
+   * shown with the component, not on every copy.
+   */
+  function pinned(map) {
+    return map.layers.filter((l) => (l.notes || []).some((n) => !n.inherited));
+  }
+
+  /**
+   * The lines that lead from a layer on a screen to another board:
+   * `{from, note, to}`, with `to` the board's layer when it is in the map
+   * (on this page or board), else undefined. One per layer, line and
+   * board. Lines in a component's main lead nowhere until a screen has a
+   * copy, so they have none.
+   */
+  function links(map) {
+    const byId = new Map(map.layers.map((l) => [l.id, l]));
+    const seen = new Set();
+    const out = [];
+    for (const l of map.layers) {
+      for (const n of l.notes || []) {
+        if (!n.targetId || !l.screenId || n.targetId === l.screenId) {
+          continue;
+        }
+        const key = `${l.id}|${n.line}|${n.targetId}`;
+        if (seen.has(key)) {
+          continue;
+        }
+        seen.add(key);
+        out.push({ from: l, note: n, to: byId.get(n.targetId) });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * An arrow from box `s` to box `t` (`{x, y, w, h}`): out of the side of
+   * `s` that faces `t` and into the facing side of `t`, as an SVG cubic.
+   * Returns the path, its middle (for a label) and its end point.
+   */
+  function arrow(s, t) {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    let a;
+    let b;
+    let horizontal = true;
+    if (t.x >= s.x + s.w) {
+      const y = s.y + s.h / 2;
+      a = { x: s.x + s.w, y };
+      b = { x: t.x, y: clamp(y, t.y + Math.min(16, t.h / 2), t.y + t.h - Math.min(16, t.h / 2)) };
+    } else if (t.x + t.w <= s.x) {
+      const y = s.y + s.h / 2;
+      a = { x: s.x, y };
+      b = { x: t.x + t.w, y: clamp(y, t.y + Math.min(16, t.h / 2), t.y + t.h - Math.min(16, t.h / 2)) };
+    } else {
+      horizontal = false;
+      const down = t.y >= s.y + s.h / 2;
+      a = { x: s.x + s.w / 2, y: down ? s.y + s.h : s.y };
+      b = { x: clamp(a.x, t.x + 8, t.x + t.w - 8), y: down ? t.y : t.y + t.h };
+    }
+    const reach = horizontal ? Math.max(24, Math.abs(b.x - a.x) / 2) : Math.max(24, Math.abs(b.y - a.y) / 2);
+    const dir = horizontal ? Math.sign(b.x - a.x) || 1 : Math.sign(b.y - a.y) || 1;
+    const c1 = horizontal ? { x: a.x + dir * reach, y: a.y } : { x: a.x, y: a.y + dir * reach };
+    const c2 = horizontal ? { x: b.x - dir * reach, y: b.y } : { x: b.x, y: b.y - dir * reach };
+    const at = (k) => (1 - k) ** 3 * a.x + 3 * (1 - k) ** 2 * k * c1.x + 3 * (1 - k) * k ** 2 * c2.x + k ** 3 * b.x;
+    const atY = (k) => (1 - k) ** 3 * a.y + 3 * (1 - k) ** 2 * k * c1.y + 3 * (1 - k) * k ** 2 * c2.y + k ** 3 * b.y;
+    const r = (v) => Math.round(v * 10) / 10;
+    return {
+      d: `M${r(a.x)},${r(a.y)} C${r(c1.x)},${r(c1.y)} ${r(c2.x)},${r(c2.y)} ${r(b.x)},${r(b.y)}`,
+      mid: { x: at(0.5), y: atY(0.5) },
+      end: b,
+    };
+  }
+
+  /** What a line says, in a few words: `click → Home`, `when offline`. */
+  function noteSummary(n) {
+    const head = n.kind === 'on' ? n.trigger : n.kind === 'when' ? `when ${n.condition}` : '';
+    if (n.kind === 'note') {
+      return n.text || '';
+    }
+    const action = n.target ? `${n.action.split(' ')[0]} → ${n.target}` : n.action || '';
+    const parts = [head, action].filter(Boolean).join(' · ');
+    return n.text ? `${parts}: ${n.text}` : parts;
+  }
+
   exports.layerAt = layerAt;
+  exports.pinned = pinned;
+  exports.links = links;
+  exports.arrow = arrow;
+  exports.noteSummary = noteSummary;
   exports.layerName = layerName;
   exports.reference = reference;
   exports.shortId = shortId;

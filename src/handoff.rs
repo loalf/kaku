@@ -225,23 +225,15 @@ fn entries(
         let own = annotations.of(&l.shape.id);
         let layer = l.path.strip_prefix(&prefix).unwrap_or("");
         // A copy's head has its component's lines: those are the
-        // component's, listed with it, unless the copy is the root.
-        let inherited: Vec<&Annotation> = match shapes.main_of(l.shape) {
-            Some(main) if l.shape.id != root.id => {
-                let theirs = annotations.of(&main.id);
-                if !theirs.is_empty() {
-                    let name = shapes.component_name(main);
-                    if !used.contains(&name) {
-                        used.push(name);
-                    }
-                }
-                theirs.iter().collect()
-            }
-            _ => Vec::new(),
-        };
+        // component's, listed with it.
         for a in own {
-            if !inherited.contains(&a) {
+            if !a.inherited {
                 out.push(Entry::new(layer, a));
+            } else if let Some(main) = shapes.main_of(l.shape) {
+                let name = shapes.component_name(main);
+                if !used.contains(&name) {
+                    used.push(name);
+                }
             }
         }
     }

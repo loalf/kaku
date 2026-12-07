@@ -2,7 +2,7 @@
 // zooms, and the controls around it (design/preview-redesign.kaku).
 (function () {
   const vscode = acquireVsCodeApi();
-  /** @type {{uri?: string, target?: string, theme?: string, zoom?: 'fit' | number, pan?: {x: number, y: number}, checker?: boolean}} */
+  /** @type {{uri?: string, target?: string, theme?: string, zoom?: 'fit' | number, pan?: {x: number, y: number}, checker?: boolean, notes?: boolean, flows?: boolean}} */
   let state = vscode.getState() || {};
   const V = kakuViewport;
   const L = kakuLayers;
@@ -37,6 +37,8 @@
   let map;
   /** The editor's cursor line, whose layers are outlined. */
   let cursorLine;
+  /** The pin whose card is open, by its layer's id; `page` for the page's notes. */
+  let openPin;
   /** The page and board lists, and the drawing's themes. */
   let targets = [];
   let themes = [];
@@ -70,6 +72,8 @@
       '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8"/><circle cx="8" cy="10.9" r=".8" fill="currentColor" stroke="none"/>',
     spinner: '<circle cx="8" cy="8" r="5.5" opacity=".25"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/>',
     caret: '<path d="M6 4.5 10.5 8 6 11.5z" fill="currentColor" stroke="none"/>',
+    note: '<path d="M2.5 3.5h11v7.5H7.2L4.5 13.5V11h-2z"/><path d="M5 6h6M5 8.5h4"/>',
+    flow: '<rect x="1.5" y="3" width="4" height="4" rx="1"/><rect x="10.5" y="9" width="4" height="4" rx="1"/><path d="M5.5 5c3 0 2.5 6 5 6"/><path d="m9 9.6 1.6 1.4L9 12.4"/>',
   };
 
   /** An icon as SVG, drawn with the text colour. */
@@ -160,6 +164,9 @@
     }
     if (hovered) {
       showHover(hovered);
+    }
+    if (openPin) {
+      placeNoteCard();
     }
     drawMinimap();
     if (scaled) {
@@ -433,6 +440,7 @@
 
   /** Outline the layers of the editor's cursor line, with their sizes. */
   function drawMarks() {
+    drawNotes();
     marks.replaceChildren();
     if (!map || !image.naturalWidth || cursorLine === undefined) {
       return;
@@ -499,6 +507,208 @@
     hoverTag.title = l.path;
     frame.classList.add('pointing');
     hint.textContent = `Click: line ${l.line} · right-click: actions`;
+  }
+
+  // ---- Notes and flows ----------------------------------------------------
+
+  const notesLayer = $('notes-layer');
+  const noteCard = $('note-card');
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  /** Whether the drawing has notes, and lines that lead to boards. */
+  function noteKinds() {
+    const layers = (map && map.layers) || [];
+    const notes = (map && map.pageNotes && map.pageNotes.length > 0) || layers.some((l) => l.notes);
+    const flows = layers.some((l) => l.start || (l.notes || []).some((n) => n.targetId));
+    return { notes, flows };
+  }
+
+  /** The Notes and Flows buttons: shown when the drawing has some. */
+  function drawNoteButtons() {
+    const has = noteKinds();
+    $('notes').hidden = !has.notes;
+    $('flows').hidden = !has.flows;
+    $('notes-divider').hidden = !has.notes && !has.flows;
+    $('notes').setAttribute('aria-pressed', String(!!state.notes));
+    $('flows').setAttribute('aria-pressed', String(!!state.flows));
+  }
+
+  /** A small label on the canvas, at frame point (x, y). */
+  function noteTag(cls, text, x, y, title) {
+    const tag = document.createElement('div');
+    tag.className = `tag ${cls}`;
+    tag.textContent = text;
+    tag.style.left = `${x}px`;
+    tag.style.top = `${y}px`;
+    if (title) {
+      tag.title = title;
+    }
+    notesLayer.append(tag);
+    return tag;
+  }
+
+  /** Pins on the layers with notes, and arrows for the lines that lead to boards. */
+  function drawNotes() {
+    notesLayer.replaceChildren();
+    drawNoteButtons();
+    if (!map || !image.naturalWidth) {
+      closeNoteCard();
+      return;
+    }
+    if (state.flows) {
+      drawFlows();
+    }
+    if (state.notes) {
+      const pins = L.pinned(map);
+      if (map.pageNotes && map.pageNotes.length) {
+        addPin('page', '¶', { x: 0, y: 0, w: 0, h: 0 }, 'The page');
+      }
+      pins.forEach((l, i) => addPin(l.id, String(i + 1), boxOf(l), l.path));
+    }
+    if (openPin && !notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`)) {
+      closeNoteCard();
+    } else if (openPin) {
+      placeNoteCard();
+    }
+  }
+
+  function addPin(id, label, b, title) {
+    const pin = document.createElement('button');
+    pin.className = 'note-pin';
+    pin.dataset.pin = id;
+    pin.textContent = label;
+    pin.title = title;
+    pin.style.left = `${Math.max(0, b.x + b.w - 10)}px`;
+    pin.style.top = `${Math.max(0, b.y - 10)}px`;
+    pin.classList.toggle('open', openPin === id);
+    pin.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (openPin === id) {
+        closeNoteCard();
+      } else {
+        openNoteCard(id);
+      }
+    });
+    notesLayer.append(pin);
+  }
+
+  function drawFlows() {
+    const { w, h } = size();
+    const k = view.factor;
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('class', 'flows');
+    svg.setAttribute('width', String(Math.ceil(w * k)));
+    svg.setAttribute('height', String(Math.ceil(h * k)));
+    const defs = document.createElementNS(SVG, 'defs');
+    defs.innerHTML =
+      '<marker id="flow-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>';
+    svg.append(defs);
+    notesLayer.append(svg);
+    for (const link of L.links(map)) {
+      const s = boxOf(link.from);
+      const label = link.note.trigger || 'when';
+      if (!link.to) {
+        noteTag(
+          'flow-tag away',
+          `${label} → ${link.note.target}`,
+          s.x + s.w + 4,
+          s.y + s.h / 2 - 10,
+          link.note.source,
+        );
+        continue;
+      }
+      if (link.to === link.from) {
+        continue;
+      }
+      const a = L.arrow(s, boxOf(link.to));
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', a.d);
+      path.setAttribute('class', `flow-line ${link.note.kind}${link.note.action.startsWith('open') ? ' open' : ''}`);
+      path.setAttribute('marker-end', 'url(#flow-head)');
+      svg.append(path);
+      const tag = noteTag('flow-tag', label, a.mid.x, a.mid.y - 10, link.note.source);
+      tag.style.transform = 'translateX(-50%)';
+    }
+    for (const l of map.layers) {
+      if (l.start) {
+        const b = boxOf(l);
+        noteTag('flow-tag start', `▶ ${l.start}`, b.x, b.y - 24, `The flow "${l.start}" starts here`);
+      }
+    }
+  }
+
+  /** The lines a pin stands for. */
+  function pinNotes(id) {
+    if (id === 'page') {
+      return { title: 'The page', notes: map.pageNotes || [] };
+    }
+    const l = map.layers.find((x) => x.id === id);
+    return l ? { title: l.path, notes: l.notes || [] } : undefined;
+  }
+
+  function openNoteCard(id) {
+    const what = pinNotes(id);
+    if (!what) {
+      return;
+    }
+    openPin = id;
+    noteCard.replaceChildren();
+    const head = document.createElement('div');
+    head.className = 'note-card-head';
+    head.textContent = L.shortPath(what.title);
+    head.title = what.title;
+    noteCard.append(head);
+    for (const n of what.notes) {
+      const row = document.createElement(caps.goToLine && !n.file ? 'button' : 'div');
+      row.className = `note-row ${n.kind}${n.inherited ? ' inherited' : ''}`;
+      const kind = document.createElement('span');
+      kind.className = 'note-kind';
+      kind.textContent = n.kind === 'on' ? n.trigger : n.kind === 'when' ? 'when' : 'note';
+      const text = document.createElement('span');
+      text.className = 'note-text';
+      text.textContent = n.kind === 'on' ? L.noteSummary(n).replace(`${n.trigger} · `, '') : n.kind === 'when' ? L.noteSummary(n).replace(/^when /, '') : L.noteSummary(n);
+      const where = document.createElement('span');
+      where.className = 'note-line';
+      where.textContent = n.file ? `${n.file}:${n.fileLine}` : String(n.line);
+      row.append(kind, text, where);
+      row.title = n.inherited ? `${n.source}\n(from the component)` : n.source;
+      if (row.tagName === 'BUTTON') {
+        row.addEventListener('click', () => vscode.postMessage({ type: 'reveal', line: n.line, focus: true }));
+      }
+      noteCard.append(row);
+    }
+    noteCard.hidden = false;
+    for (const p of notesLayer.querySelectorAll('.note-pin')) {
+      p.classList.toggle('open', p.dataset.pin === id);
+    }
+    placeNoteCard();
+  }
+
+  /** Beside its pin, kept on the stage. */
+  function placeNoteCard() {
+    const pin = notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`);
+    if (!pin || noteCard.hidden) {
+      return;
+    }
+    const r = pin.getBoundingClientRect();
+    const st = stage.getBoundingClientRect();
+    const cw = noteCard.offsetWidth;
+    const ch = noteCard.offsetHeight;
+    let x = r.right - st.left + 6;
+    if (x + cw > st.width - 8) {
+      x = Math.max(8, r.left - st.left - cw - 6);
+    }
+    const y = Math.max(8, Math.min(r.top - st.top, st.height - ch - 8));
+    noteCard.style.left = `${x}px`;
+    noteCard.style.top = `${y}px`;
+  }
+
+  function closeNoteCard() {
+    openPin = undefined;
+    noteCard.hidden = true;
+    for (const p of notesLayer.querySelectorAll('.note-pin.open')) {
+      p.classList.remove('open');
+    }
   }
 
   // ---- Minimap -----------------------------------------------------------
@@ -824,6 +1034,17 @@
   $('zoom-fit').addEventListener('click', fitToStage);
   $('zoom-1').addEventListener('click', () => zoomTo(1));
   $('source').addEventListener('click', () => vscode.postMessage({ type: 'openSource' }));
+  $('notes').addEventListener('click', () => {
+    save({ notes: !state.notes });
+    if (!state.notes) {
+      closeNoteCard();
+    }
+    drawNotes();
+  });
+  $('flows').addEventListener('click', () => {
+    save({ flows: !state.flows });
+    drawNotes();
+  });
   function drawChecker() {
     body.classList.toggle('checker', !!state.checker);
     $('background').setAttribute('aria-pressed', String(!!state.checker));
@@ -852,6 +1073,7 @@
   // it is open, without opening it (Go to line does); a right-click opens
   // its menu.
   frame.addEventListener('click', (e) => {
+    closeNoteCard();
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
       cursorLine = l.line ?? undefined;
@@ -1338,6 +1560,13 @@
   $('toast').addEventListener('mouseleave', () => {
     if (!$('toast').hidden && !$('toast-icon').classList.contains('spinning')) {
       toastTimer = setTimeout(() => ($('toast').hidden = true), 2000);
+    }
+  });
+
+  // Escape closes a note's card (an open menu takes it first).
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openPin && menus.length === 0) {
+      closeNoteCard();
     }
   });
 

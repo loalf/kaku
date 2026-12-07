@@ -19,6 +19,9 @@
   </div>
   <div class="bar-group">
     <button id="problems" class="badge" hidden><span id="problems-icon" class="ico"></span><span id="problems-text"></span></button>
+    <span id="notes-divider" class="divider" hidden></span>
+    <button id="notes" class="icon-button" title="Notes: a pin on each layer with note, on or when lines" aria-pressed="false" hidden><span class="ico" data-icon="note"></span></button>
+    <button id="flows" class="icon-button" title="Flows: arrows from each line that leads to a board" aria-pressed="false" hidden><span class="ico" data-icon="flow"></span></button>
     <span class="divider"></span>
     <button id="background" class="icon-button" title="Checkerboard behind transparent areas" aria-pressed="false"><span class="ico" data-icon="checker"></span></button>
     <button id="source" class="icon-button" title="Show the source"><span class="ico" data-icon="code"></span></button>
@@ -36,10 +39,12 @@
   <div id="frame" class="frame" hidden>
     <img id="image" alt="">
     <div id="marks"></div>
+    <div id="notes-layer"></div>
     <div id="hover" class="outline hover" hidden></div>
     <div id="hover-tag" class="tag hover-tag" hidden><span id="tag-path"></span><span id="tag-line" class="tag-line"></span></div>
   </div>
   <div id="empty" class="empty">Rendering…</div>
+  <div id="note-card" class="note-card overlay" role="dialog" hidden></div>
   <div id="stale" class="pill overlay" hidden><span class="ico" data-icon="error"></span><span id="stale-text"></span></div>
   <div id="minimap" class="minimap overlay" title="Click or drag to move the view" hidden>
     <canvas id="mini-canvas"></canvas>
