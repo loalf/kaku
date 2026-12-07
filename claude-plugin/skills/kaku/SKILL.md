@@ -12,7 +12,10 @@ in an image (low contrast, clipped text, shapes lost in one theme, uneven
 spacing, near-miss alignment); its `describe` prints the drawing as text,
 measured with the real fonts, so measuring needs no image. Judging how it
 looks does. The `.kaku` file is the source of truth and the design spec:
-keep the grid, spacing and decisions in its comments.
+keep the grid, spacing and decisions in its comments, and what the screens
+do (where each button leads, what a part shows, the empty and error
+states) in `note`, `on` and `when` lines, which `kaku handoff` gathers for
+whoever builds them.
 
 Work in a loop: write the drawing, lint it, read its description, render
 it, look at it, and fix it until it is right. Read the docs sparingly, but

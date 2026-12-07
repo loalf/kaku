@@ -150,6 +150,8 @@ bare word, the **keyword**:
 | `component` | shape (component definition) | MUST be 0 |
 | `board`, `group`, `rect`, `ellipse`, `circle`, `path`, `line`, `poly`, `text`, `image`, `use` | shapes (section 7) | any |
 | `variant` | a variant of the component it is in (section 10.4) | MUST be greater than 0 |
+| `note` | a note about the shape it is under, or about the page (section 7.8) | any |
+| `on`, `when` | an interaction of the shape it is under (section 7.8) | MUST be greater than 0 |
 
 Any other keyword is an error. The lines inside a `tokens` block are the
 exception: there the keyword is a token type (section 11.2).
@@ -181,6 +183,13 @@ A `variant` line is not a shape. It first closes the open shapes as in
 step 1; the open shape left on top of the stack MUST then be a `component`,
 and the line belongs to that component. Nothing may be indented under a
 `variant` line.
+
+`note`, `on` and `when` lines are not shapes either, and any shape may
+have them, containers or not. Such a line closes the open shapes as in
+step 1, and belongs to the open shape left on top of the stack. A `note`
+with indentation 0 (no shape left open) belongs to the current page; an
+indented line with no shape open, and an `on` or `when` line with
+indentation 0, are errors.
 
 Children are painted in order: later siblings paint on top of earlier ones.
 
@@ -675,6 +684,90 @@ to more lines, and shrinks when `hide=` hides a shape.
 The compiled file records the layout too (section 13), so Penpot keeps
 laying out the board when the design is edited there.
 
+### 7.8 Notes and interactions
+
+A drawing can say what its screens do, not only how they look: what a part
+is for, what happens when it is clicked, which screen shows in which
+state. These lines are for the people and agents who build the design.
+They never change what is drawn, and they are part of the document, unlike
+comments.
+
+```
+board "Pack" 390x844 start="Recipe packs"
+  note "One pack, before adding it."
+  use "Pack screen" 0,0
+    on Add click go "Pack · added" "Adds its 23 recipes to the library"
+    on "Action bar/More" click open "Pack · more options"
+    on Back click back
+    note "Recipe list" "In the order Tabooki set; no sorting."
+  when "the household has this pack already" go "Pack · added"
+
+component Button w=hug h=40 layout=row padding=0,16
+  variant State=Default
+  variant State=Hover {color.action.hover}
+  text Label "Go"
+  on hover set State=Hover
+```
+
+**Lines.** Each belongs to the shape it is indented under (section 4.1):
+
+```
+note [PATH] "text"
+on   [PATH] TRIGGER [ACTION] ["what happens"]
+when "condition" [ACTION] ["what happens"]
+```
+
+- `note` is free text about the shape. At indentation 0 it is about the
+  page.
+- `on` says what happens when the user does something to the shape. The
+  **trigger** is `click` (a tap on a touch screen), `hover`, `press` (held
+  down), `after=TIME` (the time after the screen shows: `2s`, `1.5s`,
+  `500ms`) or `key=KEY` (a key pressed on the screen: `key=Escape`).
+- `when` says what the app does in a state no user action leads to: no
+  recipes yet, offline, loading. Its condition is free text, in quotes.
+- The **action**, optional, is one of:
+
+  | Action | Meaning |
+  |---|---|
+  | `go BOARD` | the board replaces the screen |
+  | `open BOARD` | the board shows over the screen: a sheet, a dialog, a menu |
+  | `close` | what `open` showed goes away |
+  | `back` | the screen before this one |
+  | `url "ADDRESS"` | opens a web address |
+  | `set PROPERTY=VALUE ...` | the copy turns into that variant of its component (section 10.4) |
+  | `none` | (`on` only, in a copy) the copy doesn't do what its component does on this trigger |
+
+- The text in quotes at the end says what happens in words. An `on` or
+  `when` line MUST have an action or a text, or both; `none` takes no text.
+
+**Targets.** `go` and `open` MUST name a top-level board of the document
+(a board at indentation 0, not a component), on any page: by its name, or
+as `Page/Board` when boards on several pages have that name (an error
+otherwise).
+
+**Paths.** With a PATH, the line is about a shape below the one it is
+under, named as override targets name shapes in a copy (section 10.3):
+`Add`, `"Action bar"/More`. This is how a copy's parts get lines: a copy
+has no indented shapes of its own. A path that names no shape is an error.
+
+**Copies.** A copy has the lines of its component, on the same shapes. Its
+own lines are added to them; an `on` line replaces one with the same
+trigger on that shape, and `on ... none` removes it. So a screen drawn as
+a copy of a screen component keeps the component's interactions, and a
+copy shown behind a sheet keeps them too.
+
+**`set`.** The shape MUST be a component with variants, a copy of one, or
+a path naming a copy of one, and each `PROPERTY=VALUE` MUST be a property
+and a value of its variants.
+
+**Flows.** `start="NAME"` on a top-level board says a flow of that name
+starts there (any other board, error). Two boards MUST NOT start flows with
+the same name.
+
+`kaku describe` lists a shape's lines under it, and `kaku handoff` gathers
+them screen by screen: which lines lead to each screen, what its parts do,
+and the components' own lines. Penpot and Figma exports leave them out.
+
 ## 8. Options
 
 ### 8.1 Which shapes take which options
@@ -1092,6 +1185,7 @@ and media).
 | styles with font options | library typographies |
 | `tokens`, `theme` | `tokens.json` (sets, `$themes`, `$metadata`) |
 | `import` | the imported definitions become the file's own: its library colours, typographies, tokens and components; the mains of the imported components used are on a page per imported file (section 6.6) |
+| `note`, `on`, `when`, `start=` | left out |
 
 The children of a board with a layout are listed from the top layer down,
 which is the order Penpot lays them out in. The compiler stores the position
@@ -1118,7 +1212,8 @@ of section 3. Positional arguments of shapes are matched by form
 
 ```
 document    = { statement } ;
-statement   = file | page | palette | style | tokens | theme | import | shape ;
+statement   = file | page | palette | style | tokens | theme | import | shape
+            | note ;                          (* a note at indentation 0: the page's *)
 variant     = "variant" { WORD | OPTION } ;  (* only directly in a component *)
 
 file        = "file" name ;
@@ -1133,7 +1228,16 @@ typopart    = "font" | "size" | "weight" | "lh" | "ls" | "case" | "decoration" ;
 theme       = "theme" name "sets=" setlist [ "active" ] ;
 
 shape       = kind name { POINT | SIZE | NUMBER | STRING | WORD | OPTION }
-              { NEWLINE INDENT ( shape | variant ) } ;  (* children: containers only *)
+              { NEWLINE INDENT ( shape | variant | note | on | when ) } ;
+                                              (* shapes and variants: containers only *)
+note        = "note" [ path ] STRING ;
+on          = "on" [ path ] trigger [ action ] [ STRING ] ;
+when        = "when" STRING [ action ] [ STRING ] ;
+trigger     = "click" | "hover" | "press" | "after=" duration | "key=" WORD ;
+action      = ( "go" | "open" ) name | "close" | "back" | "url" name
+            | "set" OPTION { OPTION } | "none" ;   (* none: on lines only *)
+path        = name { "/" name } ;            (* as one WORD or STRING *)
+duration    = NUMBER ( "s" | "ms" ) ;
 kind        = "board" | "component" | "group" | "rect" | "ellipse" | "circle"
             | "poly" | "line" | "path" | "text" | "image" | "use" ;
 name        = STRING | WORD ;                (* WORD: not a number, point or size *)

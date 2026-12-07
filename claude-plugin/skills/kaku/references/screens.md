@@ -126,10 +126,48 @@ with the same frame size, named so they sort (`01 Sign in`, `02 Verify`,
 that is disabled) are variants of its component, not separate drawings
 (`examples/design-system.kaku`).
 
+Then connect them, so whoever builds the screens knows how they fit
+(`kaku help notes`):
+
+```
+board "01 Sign in" 390x844 start="Sign in"
+  note "Email only; the code arrives by email."
+  use "Sign in screen" 0,0
+    on Continue click go "02 Verify" "Sends the code; disabled until the email is valid"
+    on Help click url "https://example.com/help"
+  when "the user is signed in already" go "Home"
+board "02 Verify" 390x844
+  use "Verify screen" 0,0
+    on Back click back
+    note Code "Six digits; typing the last one submits"
+```
+
+- An `on` or `when` line for every way out of a screen: each button and
+  link, the back gesture where it matters, timeouts (`after=3s`), keys on
+  the desktop (`key=Escape close`). `go` replaces the screen, `open` shows
+  a sheet or dialog over it (draw that as its own board), `close` and
+  `back` return.
+- A `when` line joins a screen to the boards of its other states (empty,
+  error, loading, signed out), which no click leads to.
+- A `note` for what the picture can't say: where the data comes from, what
+  is remembered, limits and validation, what happens on failure. Not what
+  it already shows (colours, sizes, the text on a button).
+- What a component always does goes in the component, once
+  (`on hover set State=Hover`, `note "Shows at most two lines"`); where a
+  copy leads goes on the copy, with a path to the part
+  (`on "Action bar/Save" click ...`).
+- `kaku lint` catches a `go` to a board that doesn't exist; `kaku handoff`
+  lists, among the flows, the screens nothing leads to: link them or say
+  why they are on their own.
+
 ## From mockup to code
 
 kaku produces the design; when the user also wants it built, use the
-mockup as the spec: the boards with `layout=` map to flexbox and CSS grid
+mockup as the spec. Start with `kaku handoff F.kaku` (`-n Board` for one
+screen): what each screen is for, where its parts lead, its states and
+flows, and the components' own behaviour; build every `on` and `when`
+line it lists, and read a screen's `describe` for its geometry. The boards
+with `layout=` map to flexbox and CSS grid
 (`gap`, `padding`, `justify-content` and `align-items` mean the same), the
 grid and spacing comments become layout code, the
 tokens become CSS variables or theme files (`references/tokens.md`), the

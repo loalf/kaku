@@ -106,6 +106,27 @@ board Bar 400x80 #F8FAFC
   name), `hide=`, `show=` (for `hidden` shapes). No new shapes. A copy
   without properties is the first variant.
 
+## Notes and interactions
+
+```
+board "Sign in" 390x844 start="Sign in"      # a flow starts here
+  note "Email only; the code arrives by email."
+  use Button 24,780 Label="Continue"
+    on click go Verify "Sends the code"      # go | open | close | back | url | set
+  when "signed in already" go Home
+component Button w=hug h=40 layout=row padding=0,16
+  variant State=Default
+  variant State=Hover #1D4ED8
+  text Label "Go"
+  on hover set State=Hover                   # every copy has it
+```
+
+- Under the shape they are about, or with a path to a part of a copy:
+  `on "Bar/Save" click go Saved`, `note Title "From the account"`.
+- Triggers `click hover press after=2s key=Escape`; a copy's `on X click
+  none` drops its component's. `kaku handoff F.kaku` lists them screen by
+  screen. `kaku help notes`.
+
 ## Layouts
 
 ```
@@ -132,6 +153,7 @@ kaku describe F.kaku -n Board/Part    # the part as text, measured
 kaku check F.kaku -e F.png --strict   # lint, then a preview
 kaku F.kaku -n Board -s 2 -e B.png    # render (-n: a name or id)
 kaku stats F.kaku                     # tokens, components, pages
+kaku handoff F.kaku                   # notes and interactions, per screen
 kaku build F.kaku -o F.penpot         # or: kaku figma F.kaku
 ```
 
@@ -150,6 +172,7 @@ lists the topics with their sizes. `kaku help COMMAND` (`lint`,
 | Tokens and themes | `kaku help tokens`, `kaku help themes` |
 | Sharing them between files | `kaku help imports` |
 | Gradients; text; images | `kaku help gradients`, `text`, `images` |
+| Notes, interactions, flows | `kaku help notes` |
 | Options per shape | `kaku help options` |
 | Lint findings; `--diff`, `--crop` | `kaku help checks` |
 | Export; limits | `kaku help export`, `kaku help limitations` |

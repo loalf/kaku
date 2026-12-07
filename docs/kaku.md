@@ -12,6 +12,7 @@ as text, and exports it to Penpot and Figma when it has to be edited there.
 ```sh
 kaku lint drawing.kaku           # find mistakes (fast, text only)
 kaku describe drawing.kaku       # the drawing as text: boxes, gaps, contrast
+kaku handoff drawing.kaku        # its notes and interactions, screen by screen
 kaku check drawing.kaku -e d.png # lint; if no errors, an 800px preview
 kaku drawing.kaku -e drawing.png # render it at full size
 kaku build drawing.kaku -o drawing.penpot  # for Penpot
@@ -49,6 +50,9 @@ board "Cooking pot" 400x400 cream
 - **Indentation** (spaces) nests shapes under a `board` or `group`. Later
   lines paint on top of earlier ones.
 - **Comments**: a line starting with `#`, or ` # ...` / `// ...` at the end.
+  They are for whoever edits the file. What the design says to whoever
+  builds it (what a part does, where a button leads) goes in `note` and
+  `on` lines (see Notes and interactions).
 - **Coordinates** are pixels relative to the enclosing board's top-left
   corner (groups don't change the origin). `X,Y` is a point, `WxH` a size.
 
@@ -403,6 +407,69 @@ board "Sign in" 1200x800 {color.bg.canvas} layout=column align-items=center
 - Findings in an imported file name it: `design-system.kaku:164: warning:
   ...`. Fix them there, and every drawing that imports it gets the fix.
 
+## Notes and interactions
+
+A drawing can say what its screens do, not only how they look. `note`,
+`on` and `when` lines go under the shape they are about, and never change
+what is drawn:
+
+```
+board "Pack" 390x844 start="Recipe packs"
+  note "One pack, before adding it."
+  use "Pack screen" 0,0
+    on Add click go "Pack · added" "Adds its 23 recipes to the library"
+    on "Action bar/More" click open "Pack · more options"
+    on Back click back
+    note "Recipe list" "In the order Tabooki set; no sorting."
+  when "the household has this pack already" go "Pack · added"
+
+component Button w=hug h=40 layout=row padding=0,16
+  variant State=Default
+  variant State=Hover {color.action.hover}
+  text Label "Go"
+  on hover set State=Hover
+```
+
+- `note [PATH] "text"`: what a part is for, what it shows, a rule it
+  follows. A `note` at the top level (not indented) is about the page.
+- `on [PATH] TRIGGER [ACTION] ["what happens"]`: what the user does, and
+  what follows. Triggers: `click` (also a tap), `hover`, `press`,
+  `after=2s` (after the screen shows), `key=Escape`.
+- `when "condition" [ACTION] ["what happens"]`: what the app does in a
+  state no click leads to (no recipes yet, offline, loading): connect a
+  screen to the boards that draw its other states.
+- Actions: `go BOARD` (the board replaces the screen), `open BOARD` (it
+  shows over the screen: a sheet, a dialog), `close`, `back`,
+  `url "https://..."`, `set State=Hover` (the copy turns into that variant)
+  and, in a copy, `none` (drop what its component does on that trigger).
+  An `on` or `when` line needs an action, a description in quotes, or both.
+- `go` and `open` lead to a top-level board, by name (`"Page/Board"` when
+  two pages have one with that name). Lint reports a board that doesn't
+  exist.
+- `start="Flow name"` on a top-level board: a flow starts there.
+- **Paths**: a copy has no shapes of its own to indent lines under, so
+  name the part as overrides do (`on Add click ...`, `note "Action
+  bar/More" "..."`). A path works under any shape.
+- **Copies** have their component's lines; their own lines add to them,
+  an `on` replaces the component's with the same trigger, and `on Part
+  click none` removes it. Write what a part always does once, in the
+  component (a button's hover), and where a copy leads, on the copy.
+
+Write the lines for the developer or agent who will build the screens:
+what isn't in the picture. Where each button leads, what a part shows and
+where its data comes from, empty, loading and error states, what is
+remembered, what needs confirming. Leave out what the drawing already says
+(colours, sizes, the text on a button). Keep `#` comments for notes to
+whoever edits the file (why a shape is drawn the way it is, a lint finding
+kept on purpose).
+
+`kaku describe` shows each layer's lines under it. `kaku handoff` gathers
+them screen by screen, for whoever builds the design: what each screen is
+for, which lines lead to it, what its parts do and where they lead, the
+flows, and the lines of the components it uses (`-n Board` or `-n Page`
+for one part, `--format json` for a program). Penpot and Figma exports
+leave them out.
+
 ## What lint checks
 
 `kaku lint` prints one line per finding,
@@ -411,6 +478,10 @@ warnings with `--strict`). Hints can be hidden with `--no-hints`. Shapes
 that come from one line (a component's copies, `repeat=` copies) are
 reported once, on that line.
 
+- notes and interactions: a `go` or `open` to a board that doesn't exist
+  (or that two pages have), a path that names no shape, `set` with a
+  property or value the component's variants don't have, a flow started
+  twice
 - syntax and option errors (with the expected arguments, e.g. `w=312` for
   a text's wrap width), unknown colours (with the palette's names), options
   a copy can't change (`Bar.w=`, `padding=` on a copy: with what it can, and

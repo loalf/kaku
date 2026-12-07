@@ -3,7 +3,7 @@ guide's section (docs/kaku.md), or with --spec the specification's
 (docs/spec.md):
 
   example       0.7 KB  a whole drawing, to start from
-  lines         3.7 KB  the shapes and their arguments; names, nesting, comments
+  lines         3.9 KB  the shapes and their arguments; names, nesting, comments
   options       2.1 KB  stroke=, r=, shadow=, opacity=, rotate=, repeat=, mirror=; text options
   colours       0.8 KB  hex, palette names, @opacity, gradients, fills
   gradients     1.4 KB  linear() and radial(): stops, angles, how they stretch with the box
@@ -11,6 +11,7 @@ guide's section (docs/kaku.md), or with --spec the specification's
   images        0.7 KB  image: files, fit=cover|contain|stretch
   path          0.4 KB  path: SVG path data
   styles        0.6 KB  style=: saved options and how they merge; also page and file
+  notes         3.2 KB  note, on and when lines: what parts do and where they lead; flows; kaku handoff
   components    1.7 KB  component and use: copies, overrides, nested copies
   overrides     2.1 KB  what a copy can change: texts, colours, images, hide=; A/B targets
   names         1.1 KB  names, and paths such as Card/Title that reach a shape inside
@@ -20,9 +21,9 @@ guide's section (docs/kaku.md), or with --spec the specification's
   tokens        3.4 KB  design tokens: sets, types, {references}, maths, themes
   themes        0.8 KB  theme: which token sets apply; --theme
   imports       1.4 KB  import: share tokens, themes, styles and components between files
-  checks        4.4 KB  what kaku lint checks; kaku check, --diff, --crop, --around
-  export        2.4 KB  what kaku build (Penpot) and kaku figma make of a drawing
-  grammar       1.9 KB  the format's grammar, in EBNF
+  checks        4.6 KB  what kaku lint checks; kaku check, --diff, --crop, --around
+  export        2.5 KB  what kaku build (Penpot) and kaku figma make of a drawing
+  grammar       2.5 KB  the format's grammar, in EBNF
   limitations   1.8 KB  what the format can't do yet
 
 Also: the words of any heading (kaku help board options), a section of
