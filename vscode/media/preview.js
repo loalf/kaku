@@ -516,7 +516,6 @@
   // ---- Notes and flows ----------------------------------------------------
 
   const notesLayer = $('notes-layer');
-  const noteCard = $('note-card');
   const SVG = 'http://www.w3.org/2000/svg';
 
   /** Whether the drawing has notes, and lines that lead to boards. */
@@ -597,10 +596,11 @@
         notesLayer.append(pinButton(l.id, l.notes, l.path, { x, y }));
       }
     }
-    if (openPin && !notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`)) {
+    // The pins were drawn again: the open one opens again.
+    if (openPin && spotOf(openPin)) {
+      openNoteCard(openPin);
+    } else {
       closeNoteCard();
-    } else if (openPin) {
-      placeNoteCard();
     }
   }
 
@@ -623,10 +623,13 @@
       name.textContent = L.layerName(s.path);
       name.title = s.path;
       head.append(name);
-      if (state.notes && own.has(s.id)) {
-        head.append(pinButton(s.id, s.notes, s.path));
-      }
       notesLayer.append(head);
+      // The pin at the header's right end, on its own so that it grows
+      // from there, over the gap after the screen.
+      if (state.notes && own.has(s.id)) {
+        head.classList.add('has-pin');
+        notesLayer.append(pinButton(s.id, s.notes, s.path, { x: b.x + b.w - 18, y: b.y - 4 }));
+      }
       if (s.start) {
         const chip = document.createElement('div');
         chip.className = 'flow-start';
@@ -645,16 +648,23 @@
 
   const PIN_ICON =
     '<svg class="pin-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 6.2h8M5 9.2h8M5 12.2h5"/></svg>';
+  const CLOSE_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5.5 5.5l7 7M12.5 5.5l-7 7"/></svg>';
 
   /**
-   * A pin that opens the card of `id`'s lines: a comment marker whose
-   * pointed corner is at frame point `at` (in a header when there is none).
-   * Pointed at, it shows the first line's words.
+   * A pin for `id`'s lines: a comment marker whose pointed corner is at
+   * frame point `at`. Pointed at, it grows into one row with the first
+   * line's words; clicked, into a card with every line (openNoteCard). Both
+   * grow from the pin, whose icon stays where it is: to the right, or to
+   * the left where the stage has no room.
    */
   function pinButton(id, notes, title, at) {
+    const spot = document.createElement('div');
+    spot.className = 'pin-spot';
+    spot.dataset.pin = id;
+    spot.style.left = `${at.x}px`;
+    spot.style.top = `${at.y - 18}px`;
     const pin = document.createElement('button');
-    pin.className = at ? 'note-pin' : 'note-pin in-head';
-    pin.dataset.pin = id;
+    pin.className = 'note-pin';
     pin.innerHTML = PIN_ICON;
     const first = (notes || []).find((n) => !n.inherited) || (notes || [])[0];
     const words = document.createElement('span');
@@ -662,11 +672,14 @@
     words.textContent = first ? L.noteSummary(first) : '';
     pin.append(words);
     pin.setAttribute('aria-label', `${title}: ${words.textContent}`);
-    if (at) {
-      pin.style.left = `${at.x}px`;
-      pin.style.top = `${at.y - 18}px`;
-    }
-    pin.classList.toggle('open', openPin === id);
+    pin.setAttribute('aria-expanded', 'false');
+    const peek = () => {
+      if (openPin !== id) {
+        growAway(spot, pin.offsetWidth);
+      }
+    };
+    pin.addEventListener('mouseenter', peek);
+    pin.addEventListener('focus', peek);
     pin.addEventListener('click', (e) => {
       e.stopPropagation();
       if (openPin === id) {
@@ -675,7 +688,20 @@
         openNoteCard(id);
       }
     });
-    return pin;
+    spot.append(pin);
+    return spot;
+  }
+
+  function spotOf(id) {
+    return notesLayer.querySelector(`.pin-spot[data-pin="${CSS.escape(id)}"]`);
+  }
+
+  /** Grow `spot`'s pin to the left when `width` from it would leave the stage. */
+  function growAway(spot, width) {
+    const st = stage.getBoundingClientRect();
+    const r = spot.getBoundingClientRect();
+    const left = r.left + width > st.right - 8 && r.right - width >= st.left + 8;
+    spot.classList.toggle('flip', left);
   }
 
   /** The most of a label an arc shows: its title has the whole line. */
@@ -836,18 +862,42 @@
     return l ? { title: l.path, notes: l.notes || [] } : undefined;
   }
 
+  /**
+   * The pin grown into a card: a header with its icon where the pin was,
+   * the layer's name and a close button, and a row for each line (a click
+   * on one shows it in the code). Clicking the pin again, the close
+   * button, Escape or a click elsewhere closes it.
+   */
   function openNoteCard(id) {
     const what = pinNotes(id);
-    if (!what) {
+    const spot = spotOf(id);
+    if (!what || !spot) {
       return;
     }
+    closeNoteCard();
     openPin = id;
-    noteCard.replaceChildren();
+    const card = document.createElement('div');
+    card.className = 'pin-card overlay';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-label', what.title);
     const head = document.createElement('div');
-    head.className = 'note-card-head';
-    head.textContent = L.shortPath(what.title);
-    head.title = what.title;
-    noteCard.append(head);
+    head.className = 'pin-card-head';
+    const title = document.createElement('span');
+    title.className = 'pin-card-title';
+    title.textContent = L.shortPath(what.title);
+    title.title = what.title;
+    const close = document.createElement('button');
+    close.className = 'pin-close';
+    close.innerHTML = CLOSE_ICON;
+    close.title = 'Close (Esc)';
+    close.setAttribute('aria-label', 'Close');
+    close.addEventListener('click', () => {
+      closeNoteCard();
+      spot.querySelector('.note-pin')?.focus({ preventScroll: true });
+    });
+    head.append(title, close);
+    const rows = document.createElement('div');
+    rows.className = 'pin-card-rows';
     for (const n of what.notes) {
       const row = document.createElement(caps.goToLine && !n.file ? 'button' : 'div');
       row.className = `note-row ${n.kind}${n.inherited ? ' inherited' : ''}`;
@@ -870,39 +920,32 @@
       if (row.tagName === 'BUTTON') {
         row.addEventListener('click', () => vscode.postMessage({ type: 'reveal', line: n.line, focus: true }));
       }
-      noteCard.append(row);
+      rows.append(row);
     }
-    noteCard.hidden = false;
-    for (const p of notesLayer.querySelectorAll('.note-pin')) {
-      p.classList.toggle('open', p.dataset.pin === id);
-    }
+    card.append(head, rows);
+    // A click in the card is not a click on the layer under it.
+    card.addEventListener('click', (e) => e.stopPropagation());
+    spot.classList.add('open');
+    spot.querySelector('.note-pin')?.setAttribute('aria-expanded', 'true');
+    spot.append(card);
     placeNoteCard();
   }
 
-  /** Beside its pin, kept on the stage. */
+  /** The card grows to the left of its pin when there is no room on the right. */
   function placeNoteCard() {
-    const pin = notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`);
-    if (!pin || noteCard.hidden) {
-      return;
+    const spot = openPin && spotOf(openPin);
+    const card = spot && spot.querySelector('.pin-card');
+    if (card) {
+      growAway(spot, card.offsetWidth - 6);
     }
-    const r = pin.getBoundingClientRect();
-    const st = stage.getBoundingClientRect();
-    const cw = noteCard.offsetWidth;
-    const ch = noteCard.offsetHeight;
-    let x = r.right - st.left + 6;
-    if (x + cw > st.width - 8) {
-      x = Math.max(8, r.left - st.left - cw - 6);
-    }
-    const y = Math.max(8, Math.min(r.top - st.top, st.height - ch - 8));
-    noteCard.style.left = `${x}px`;
-    noteCard.style.top = `${y}px`;
   }
 
   function closeNoteCard() {
     openPin = undefined;
-    noteCard.hidden = true;
-    for (const p of notesLayer.querySelectorAll('.note-pin.open')) {
-      p.classList.remove('open');
+    for (const spot of notesLayer.querySelectorAll('.pin-spot.open')) {
+      spot.classList.remove('open');
+      spot.querySelector('.pin-card')?.remove();
+      spot.querySelector('.note-pin')?.setAttribute('aria-expanded', 'false');
     }
   }
 
@@ -1832,7 +1875,7 @@
     // The layer a menu is open for stays outlined.
     if (menus.length === 0) {
       // A pin or a flow chip is not the layer under it.
-      const onNote = /** @type {Element} */ (e.target).closest('.note-pin, .flow-start');
+      const onNote = /** @type {Element} */ (e.target).closest('.pin-spot, .flow-start');
       if (onNote) {
         showHover(undefined);
         return;
@@ -2351,6 +2394,14 @@
   $('toast').addEventListener('mouseleave', () => {
     if (!$('toast').hidden && !$('toast-icon').classList.contains('spinning')) {
       toastTimer = setTimeout(() => ($('toast').hidden = true), 2000);
+    }
+  });
+
+  // A click elsewhere on the stage closes a note's card (one on the
+  // drawing does too, in the frame's own handler); panning doesn't.
+  stage.addEventListener('click', (e) => {
+    if (openPin && !justPanned && !(/** @type {Element} */ (e.target).closest('.pin-spot'))) {
+      closeNoteCard();
     }
   });
 

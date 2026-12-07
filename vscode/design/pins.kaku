@@ -1,65 +1,128 @@
-# The preview's Flows and Notes, redesigned: the pin.
-# A mockup of the preview showing habits.kaku with Notes and Flows on.
+# The preview's note pins: at rest, pointed at, and clicked open.
+# A pin grows out of itself, from where its icon is: pointed at, to the
+# right, one row with the first line's words; clicked, right and down into
+# a card with every line, its icon still in place and a close button.
+# (Where there is no room on the right, it grows to the left instead, the
+# icon at its top right.)
 #
 #   kaku pins.kaku -e pins.png -s 2
+#
+# Sizes are the preview's, in CSS pixels: the pin 18, the peek up to 240
+# wide, the card 280 (260 for a short line), its header 28 high so the
+# icon sits 5 from its corner, exactly where the pin was.
 file "Pins"
 
-palette canvas=#1E1E1E fg=#E6E6E6 muted=#9A9A9A faint=#6E6E6E
-palette board=#F4F3EF ink=#2B2A27 grey=#C9C5BB field=#FFFFFF errorbox=#FBE3E0
-palette green=#2F6B4F soft=#DCEBE2 red=#B3261E
-palette flow=#A48BFF flowDim=#4E4470 pill=#6D4BD8 pillDim=#3A3352 white=#FFFFFF
-palette card=#2B2B2E line=#3E3E44
+palette canvas=#1E1E1E fg=#E6E6E6 muted=#9A9A9A
+palette board=#F4F3EF ink=#2B2A27 grey=#C9C5BB field=#FFFFFF fieldLine=#E2DED4
+palette pill=#6D4BD8 pillStrong=#5233B8 kind=#B9A6FF white=#FFFFFF
+palette card=#252526 cardLine=#3E3E44 rowHover=#34343A cardText=#E0E0E0
 
 style h1 font=Inter size=20 weight=700 lh=1.3 fg
-style h2 font=Inter size=13 weight=400 lh=1.45 muted
-style tag font=Inter size=10 weight=600 lh=1.2 white
-style tag2 font=Inter size=17 weight=600 lh=1.2 white
-style tagDim font=Inter size=10 weight=600 lh=1.2 #B9B2D6
+style caption font=Inter size=12 weight=500 lh=1.4 fg
+style captionMuted font=Inter size=12 weight=400 lh=1.45 muted
 style name font=Inter size=10 weight=500 lh=1.2 muted
-style legend font=Inter size=12 weight=500 lh=1.35 fg
-style legendMuted font=Inter size=12 weight=400 lh=1.45 muted
-style cardTitle font=Inter size=11 weight=600 lh=1.3 fg
-style cardText font=Inter size=11 weight=400 lh=1.4 #C8C8C8
-style cardSource font="JetBrains Mono" size=10 weight=400 lh=1.4 muted
+style screenTitle font=Inter size=16 weight=700 lh=1.2 ink
+style peek font=Inter size=11 weight=600 lh=1.2 white
+style cardTitle font=Inter size=11 weight=600 lh=1.3 white
+style kindWord font=Inter size=10 weight=700 lh=1.6 kind
+style rowText font=Inter size=11 weight=400 lh=1.45 cardText
 
-board "Pins" 1150x400 canvas
-  text Title 32,28 "The pin, close up (2×)" style=h1
-  text "Caption 0" 32,76 "At rest" style=legendMuted
-  board "Screen 0" 32,112 236x150 board r=6
-    rect Label 16,24 60x8 grey r=2
-    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
-    rect Value 28,53 90x6 ink r=2
-    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
-  text "Caption 1" 380,76 "Pointed at: the note's first words" style=legendMuted
-  board "Screen 1" 380,112 236x150 board r=6
-    rect Label 16,24 60x8 grey r=2
-    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
-    rect Value 28,53 90x6 ink r=2
-    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
-  text "Caption 2" 860,76 "Clicked: its card, as now" style=legendMuted
-  board "Screen 2" 860,112 236x150 board r=6
-    rect Label 16,24 60x8 grey r=2
-    rect Field 16,40 176x32 field r=8 stroke=#E2DED4/1
-    rect Value 28,53 90x6 ink r=2
-    rect Field2 16,90 176x32 field r=8 stroke=#E2DED4/1
-  group "Pin 0"
-    rect Bubble 218,122 36x36 pill r=18,18,18,4 stroke=white/3.0/outer shadow=0,4,12,0,#000@0.45
-    rect L1 227.0,132.4 18x3.2 white r=1.6
-    rect L2 227.0,138.4 18x3.2 white r=1.6
-    rect L3 227.0,144.4 11.0x3.2 white r=1.6
-  group "Pin 1"
-    rect Bubble 566,122 290x36 pill r=18,18,18,4 stroke=white/3/outer shadow=0,4,12,0,#000@0.45
-    rect L0 575,132.4 18x3.2 white r=1.6
-    rect L1 575,138.4 18x3.2 white r=1.6
-    rect L2 575,144.4 11x3.2 white r=1.6
-    text Words 604,129 "Filled in with the email…" style=tag2
-  group "Pin 2"
-    rect Bubble 1046,122 36x36 pill r=18,18,18,4 stroke=white/3.0/outer shadow=0,4,12,0,#000@0.45
-    rect L1 1055.0,132.4 18x3.2 white r=1.6
-    rect L2 1055.0,138.4 18x3.2 white r=1.6
-    rect L3 1055.0,144.4 11.0x3.2 white r=1.6
-  board Card 896,166 236x100 card r=10 stroke=line/1 shadow=0,8,24,0,#000@0.5
-    text Title 14,12 "Sign in / Email" style=cardTitle
-    text Note 14,32 w=208 "Filled in with the email last used on this device." style=cardText
-    text Source 14,74 "note · line 50" style=cardSource
-  text Foot 32,320 w=1000 "One marker for every kind of line, the card lists them all. 18 px at 1×, with a white rim and a shadow to stand out on any screen; its pointed corner touches the top right corner of the layer it is about. Screens' own notes sit in their header, beside the name." style=legendMuted
+page Pins
+board Pins 1290x560 canvas
+  text Title 32,28 "Note pins: point at one to peek, click it to open" style=h1
+
+  text "Col rest" 32,80 "At rest" style=caption
+  text "Col peek" 416,80 "Pointed at: the first line, in one row" style=caption
+  text "Col open" 800,80 "Clicked: every line. × or Escape closes it" style=caption
+
+  # Row 1: a pin on a layer (Sign in / Email), its tail on the field's
+  # top right corner.
+  text "Row layer" 32,110 "On a layer" style=captionMuted
+  board "Layer rest" 32,134 180x120 board r=6
+    rect Label 14,18 50x6 grey r=2
+    rect Field 14,30 152x26 field r=6 stroke=fieldLine/1
+    rect Value 24,40 80x5 ink r=2
+    rect Label2 14,68 50x6 grey r=2
+    rect Field2 14,80 152x26 field r=6 stroke=fieldLine/1
+  use PinIcon 194,151 name="Pin rest"
+
+  board "Layer peek" 416,134 180x120 board r=6
+    rect Label 14,18 50x6 grey r=2
+    rect Field 14,30 152x26 field r=6 stroke=fieldLine/1
+    rect Value 24,40 80x5 ink r=2
+    rect Label2 14,68 50x6 grey r=2
+    rect Field2 14,80 152x26 field r=6 stroke=fieldLine/1
+  board "Pin peek" 578,151 w=hug h=18 pill r=9,9,9,2 stroke=white/1.5/outer shadow=0,2,6,0,#000@0.45 layout=row gap=2 padding=0,8,0,0 align-items=center
+    use PinLines name=Icon
+    text Words "Filled in with the email last used…" style=peek
+
+  board "Layer open" 800,134 180x120 board r=6
+    rect Label 14,18 50x6 grey r=2
+    rect Field 14,30 152x26 field r=6 stroke=fieldLine/1
+    rect Value 24,40 80x5 ink r=2
+    rect Label2 14,68 50x6 grey r=2
+    rect Field2 14,80 152x26 field r=6 stroke=fieldLine/1
+  use NoteCard 957,146 w=260 Head/Title="Sign in / Email" Row1/Text="Filled in with the email last used on this device." name="Card layer" hide=Row2
+
+  # Row 2: a screen's own lines, its pin at the right end of its header.
+  # It grows from the pin, over the gap after the screen, not from the
+  # screen's left edge.
+  text "Row screen" 32,300 "A screen's own lines, in its header" style=captionMuted
+  text "Name rest" 32,326 "Today" style=name
+  use PinIcon 194,324 name="Head pin rest"
+  board "Screen rest" 32,346 180x110 board r=6
+    rect Date 12,14 50x5 grey r=2
+    text Heading 12,24 "Today" style=screenTitle
+    rect Habit1 12,52 156x20 field r=5 stroke=fieldLine/1
+    rect Habit2 12,78 156x20 field r=5 stroke=fieldLine/1
+
+  text "Name peek" 416,326 "Today" style=name
+  board "Head pin peek" 578,324 w=hug h=18 pill r=9,9,9,2 stroke=white/1.5/outer shadow=0,2,6,0,#000@0.45 layout=row gap=2 padding=0,8,0,0 align-items=center
+    use PinLines name=Icon
+    text Words "The habits due today, in the order…" style=peek
+  board "Screen peek" 416,346 180x110 board r=6
+    rect Date 12,14 50x5 grey r=2
+    text Heading 12,24 "Today" style=screenTitle
+    rect Habit1 12,52 156x20 field r=5 stroke=fieldLine/1
+    rect Habit2 12,78 156x20 field r=5 stroke=fieldLine/1
+
+  text "Name open" 800,326 "Today" style=name
+  board "Screen open" 800,346 180x110 board r=6
+    rect Date 12,14 50x5 grey r=2
+    text Heading 12,24 "Today" style=screenTitle
+    rect Habit1 12,52 156x20 field r=5 stroke=fieldLine/1
+    rect Habit2 12,78 156x20 field r=5 stroke=fieldLine/1
+  use NoteCard 957,319 Head/Title="Today" name="Card screen"
+
+  text Foot 32,500 w=1200 "The peek and the card are the pin itself, grown: the icon never moves, so the eye stays where it was. In the card each line is a row: what kind it is, then what it says; a click on a row shows it in the code (VS Code). Clicking the pin again, ×, Escape or a click elsewhere closes it." style=captionMuted
+
+page Components
+
+component PinIcon 18x18 none clip=no
+  rect Bubble 0,0 18x18 pill r=9,9,9,2 stroke=white/1.5/outer shadow=0,2,6,0,#000@0.45
+  rect L1 4.5,5.2 9x1.6 white r=0.8
+  rect L2 4.5,8.2 9x1.6 white r=0.8
+  rect L3 4.5,11.2 5.5x1.6 white r=0.8
+
+# The pin's three lines alone: in the peek and the card's header, which are
+# the pin grown.
+component PinLines 18x18 none
+  rect L1 4.5,5.2 9x1.6 white r=0.8
+  rect L2 4.5,8.2 9x1.6 white r=0.8
+  rect L3 4.5,11.2 5.5x1.6 white r=0.8
+
+component Close 18x18 none r=4
+  path X "M5,5 l8,8 M13,5 l-8,8" stroke=white/1.5 cap=round
+
+component NoteRow w=268 h=hug card r=5 layout=row gap=10 padding=5,6
+  text Kind "note" style=kindWord w=30
+  text Text "What the line says." style=rowText w=fill
+
+component NoteCard w=280 h=hug card r=8 stroke=cardLine/1 shadow=0,8,24,0,#000@0.5 layout=column
+  board Head w=fill h=28 pill layout=row gap=5 padding=0,5,0,5 align-items=center
+    use PinLines name=Icon
+    text Title "Today" style=cardTitle w=fill
+    use Close name=Close
+  board Rows w=fill h=hug none layout=column gap=2 padding=6,6,8,6
+    use NoteRow w=fill name=Row1 Text="The habits due today, in the order the user set. The day turns at midnight, local time."
+    use NoteRow w=fill name=Row2 Kind="when" Text="no habits yet → go to Today · empty"

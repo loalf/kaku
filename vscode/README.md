@@ -50,7 +50,7 @@ drawings in VS Code. You get:
 - **Notes, flows and Play.** When the drawing has `note`, `on` and `when`
   lines, the toolbar's *Notes* button pins the layers that have them (point
   at a pin for its first line, click it for all of them, and a line to go
-  to it), *Flows* draws an arc for each way from a screen to another,
+  to it; ×, Escape or a click elsewhere closes them), *Flows* draws an arc for each way from a screen to another,
   onward above the screens and back below them (point at a screen to bring
   its arcs forward), and *Play* shows one screen at a time and follows the
   lines as you click, hover and press keys, onto other pages too. With

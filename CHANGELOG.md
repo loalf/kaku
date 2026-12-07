@@ -17,7 +17,9 @@ version number.
   screens, those of the screen under the pointer brought forward (*Flows*),
   names each screen above it, and plays them (*Play*): one screen at a time,
   following the lines as you click, onto other pages too. With several
-  flows on the page, it asks which one to play.
+  flows on the page, it asks which one to play. A pin grows from where
+  it is: pointed at, into a row with its first line; clicked, into a card
+  with all of them and a close button.
 - VS Code shows the screen a `go` or `open` leads to, what leads to a
   screen and from it, and a component's lines on its `use` lines, when
   you hover them.
