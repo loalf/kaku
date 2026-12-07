@@ -12,7 +12,8 @@ version number.
   say what leads on without one; `start=` marks where a flow begins.
   Copies have their component's lines. Lint checks where they lead.
 - `kaku handoff` gathers them screen by screen, in Markdown for a person
-  or an agent, or JSON.
+  or an agent, or JSON. A line many screens share, such as a header's
+  link to the cart, is listed once, with the screens it is on.
 - The preview pins the layers with lines (*Notes*), draws arcs between
   screens, those of the screen under the pointer brought forward (*Flows*),
   names each screen above it, and plays them (*Play*): one screen at a time,
@@ -26,6 +27,12 @@ version number.
 - A new example, `docs/examples/habits/habits.kaku`: a small habit
   tracker's sign-in and daily check-in, with its lines, to play in the
   preview.
+- A larger one, `docs/examples/oddclay/oddclay.kaku`: a shop's sign-up,
+  search, cart and checkout, on a desktop and on a phone, in Light and
+  Dark, with the same screens on two pages.
+- With Notes or Flows on, a fitted preview leaves room for what they draw
+  around the drawing: the screens' names and flow chips over the top row,
+  the arcs under the bottom one, the tags beside a board shown alone.
 - The preview shows line numbers only in a layer's right-click menu: not
   on the tag of the layer under the pointer, in the notes' cards, in the
   status bar or in the compile error, nor in VS Code's hovers (an arrow

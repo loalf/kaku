@@ -132,6 +132,14 @@
     return { w: image.naturalWidth / scale, h: image.naturalHeight / scale };
   }
 
+  /**
+   * How far what Notes and Flows draw around the drawing (the screens'
+   * headers, arcs, tags) reaches past it, in pixels: a fitted view leaves
+   * room for it.
+   */
+  let overhang = { top: 0, right: 0, bottom: 0, left: 0 };
+  let refitting = false;
+
   /** Lay the drawing out for the zoom: refit it when the zoom is 'fit'. */
   function layout() {
     if (!image.naturalWidth) {
@@ -139,7 +147,7 @@
     }
     const { w, h } = size();
     if (zoom === 'fit') {
-      view = V.fit(w, h, stage.clientWidth, stage.clientHeight, FIT_MARGIN);
+      view = V.fit(w, h, stage.clientWidth, stage.clientHeight, FIT_MARGIN, overhang);
     } else {
       view = { ...view, factor: zoom };
     }
@@ -602,6 +610,42 @@
     } else {
       closeNoteCard();
     }
+    refit();
+  }
+
+  /**
+   * Measure how far the notes layer reaches past the drawing, and fit a
+   * fitted view again when that changed: the flow chips over the top row,
+   * arcs below the bottom one and tags beside a board stay in sight.
+   */
+  function refit() {
+    const { w, h } = size();
+    const fw = w * view.factor;
+    const fh = h * view.factor;
+    const o = { top: 0, right: 0, bottom: 0, left: 0 };
+    const reach = (x0, y0, x1, y1) => {
+      o.left = Math.max(o.left, Math.ceil(-x0));
+      o.top = Math.max(o.top, Math.ceil(-y0));
+      o.right = Math.max(o.right, Math.ceil(x1 - fw));
+      o.bottom = Math.max(o.bottom, Math.ceil(y1 - fh));
+    };
+    for (const el of notesLayer.children) {
+      if (el instanceof SVGSVGElement) {
+        const b = el.getBBox();
+        if (b.width || b.height) {
+          reach(b.x, b.y, b.x + b.width, b.y + b.height);
+        }
+      } else if (el instanceof HTMLElement) {
+        reach(el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight);
+      }
+    }
+    const moved = Object.keys(o).some((k) => Math.abs(o[k] - overhang[k]) > 1);
+    overhang = o;
+    if (moved && zoom === 'fit' && !refitting) {
+      refitting = true;
+      layout();
+      refitting = false;
+    }
   }
 
   function isScreen(l) {
@@ -669,7 +713,7 @@
     const first = (notes || []).find((n) => !n.inherited) || (notes || [])[0];
     const words = document.createElement('span');
     words.className = 'pin-words';
-    words.textContent = first ? L.noteSummary(first) : '';
+    words.textContent = first ? summary(first) : '';
     pin.append(words);
     pin.setAttribute('aria-label', `${title}: ${words.textContent}`);
     pin.setAttribute('aria-expanded', 'false');
@@ -906,7 +950,7 @@
       kind.textContent = n.kind === 'on' ? n.trigger : n.kind === 'when' ? 'when' : 'note';
       const text = document.createElement('span');
       text.className = 'note-text';
-      text.textContent = n.kind === 'on' ? L.noteSummary(n).replace(`${n.trigger} · `, '') : n.kind === 'when' ? L.noteSummary(n).replace(/^when /, '') : L.noteSummary(n);
+      text.textContent = n.kind === 'on' ? summary(n).replace(`${n.trigger} · `, '') : n.kind === 'when' ? summary(n).replace(/^when /, '') : summary(n);
       row.append(kind, text);
       // A line from an imported file says which file (line numbers are in
       // the right-click menu only).
@@ -990,6 +1034,16 @@
 
   function layerById(id) {
     return map ? map.layers.find((l) => l.id === id) : undefined;
+  }
+
+  /**
+   * What a line says, in a few words, naming the board it leads to by its
+   * name when it is on the page shown: `click · go → Cart`, though the line
+   * says "Desktop/Cart" to tell it from another page's Cart.
+   */
+  function summary(n) {
+    const to = n.targetId && layerById(n.targetId);
+    return L.noteSummary(to ? { ...n, target: L.layerName(to.path) } : n);
   }
 
   /** The screen in the middle of a zoomed-in view, if there is one. */
@@ -1311,7 +1365,7 @@
     const verb = (n.action || '').split(' ')[0];
     const what = document.createElement('span');
     what.className = 'said-what';
-    what.textContent = `${L.layerName(l.path)} · ${L.noteSummary({ ...n, text: undefined })}`;
+    what.textContent = `${L.layerName(l.path)} · ${summary({ ...n, text: undefined })}`;
     const parts = [what];
     const more = [
       n.text,
@@ -1420,7 +1474,7 @@
     }
     const b = spotBox(top, hit.layer);
     addSpot(top, hit.layer, 'play-spot hovered');
-    playTip.textContent = L.noteSummary({ ...hit.line, text: undefined });
+    playTip.textContent = summary({ ...hit.line, text: undefined });
     playTip.style.left = `${b.x}px`;
     playTip.style.top = `${b.y >= 24 ? b.y - 22 : b.y + b.h + 2}px`;
     playTip.hidden = false;

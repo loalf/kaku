@@ -328,9 +328,10 @@ pub fn handoff(
     // from components (once per screen and line: a list of rows from one
     // component all lead to the same board).
     let mut links: Vec<(String, Link)> = Vec::new();
-    for (s, inherited) in screens.iter().zip(&leads) {
+    for ((s, inherited), id) in screens.iter().zip(&leads).zip(&ids) {
         for e in s.entries.iter().chain(inherited) {
-            let Some(to) = e.target_id.clone() else {
+            // A screen isn't reached from itself (its header's link to it).
+            let Some(to) = e.target_id.clone().filter(|to| to != id) else {
                 continue;
             };
             let seen = links.iter().any(|(t, l)| {
@@ -377,7 +378,9 @@ pub fn handoff(
     };
     let flows = screens
         .iter()
-        .filter_map(|s| {
+        .zip(&ids)
+        .filter(|(_, id)| chosen.contains(id))
+        .filter_map(|(s, _)| {
             Some(Flow {
                 name: s.start.clone()?,
                 start: s.name.clone(),
@@ -498,6 +501,15 @@ fn action_words(e: &Entry) -> Option<String> {
 }
 
 /// An entry as a line of the handoff.
+/// `a`, `a and b`, `a, b and c`.
+fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 fn entry_line(e: &Entry) -> String {
     let layer = if e.layer.is_empty() {
         String::new()
@@ -593,9 +605,19 @@ pub fn markdown(h: &Handoff) -> String {
             }
             if !s.reached_from.is_empty() {
                 let _ = writeln!(out, "Reached from:\n");
+                // A line several screens have (a header's, from its
+                // component) once, with the screens it is on.
+                let mut groups: Vec<(&Entry, Vec<String>)> = Vec::new();
                 for l in &s.reached_from {
-                    let line = entry_line(&l.entry);
-                    let _ = writeln!(out, "- **{}**, {}", l.screen, &line[2..]);
+                    let name = format!("**{}**", l.screen);
+                    match groups.iter_mut().find(|(e, _)| **e == l.entry) {
+                        Some((_, names)) => names.push(name),
+                        None => groups.push((&l.entry, vec![name])),
+                    }
+                }
+                for (e, names) in groups {
+                    let line = entry_line(e);
+                    let _ = writeln!(out, "- {}, {}", and_list(&names), &line[2..]);
                 }
                 out.push('\n');
             }
@@ -743,6 +765,52 @@ component Row 320x56
         assert_eq!(detail.reached_from[0].screen, "List");
         assert_eq!(detail.reached_from[0].entry.line, 8);
         assert!(h.unreached.is_empty(), "{:?}", h.unreached);
+    }
+
+    #[test]
+    fn a_header_s_link_is_listed_once_and_no_screen_is_reached_from_itself() {
+        let h = handoff_of(
+            "\
+board Home 320x200
+  use Header 0,0 name=Bar
+board Shop 320x200 start=Shopping
+  use Header 0,0 name=Bar
+board Cart 320x200
+  use Header 0,0 name=Bar
+component Header 320x40
+  rect Bag 280,8 24x24
+  on Bag click go Cart
+",
+            None,
+        );
+        let cart = &h.pages[0].screens[2];
+        // Home's and Shop's headers lead to the cart; the cart's own doesn't.
+        let from: Vec<&str> = cart
+            .reached_from
+            .iter()
+            .map(|l| l.screen.as_str())
+            .collect();
+        assert_eq!(from, ["Home", "Shop"]);
+        let md = markdown(&h);
+        assert!(
+            md.contains("- **Home** and **Shop**, **Bar/Bag** · click → go to **Cart**"),
+            "{md}"
+        );
+    }
+
+    #[test]
+    fn a_page_s_handoff_has_its_own_flows() {
+        let h = handoff_of(
+            "\
+page One
+board A 100x100 start=First
+page Two
+board B 100x100 start=Second
+",
+            Some("Two"),
+        );
+        let names: Vec<&str> = h.flows.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["Second"]);
     }
 
     #[test]

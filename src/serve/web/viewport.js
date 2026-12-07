@@ -15,10 +15,15 @@
   /**
    * The view that shows a drawing of `w`×`h` units whole and centred in a
    * stage of `sw`×`sh` pixels with `margin` around it, never enlarged.
+   * `extra` (`{top, right, bottom, left}`, in pixels) is room for what is
+   * drawn around the drawing at any zoom, such as the screens' headers.
    */
-  function fit(w, h, sw, sh, margin) {
-    const factor = clampZoom(Math.min(1, (sw - 2 * margin) / w, (sh - 2 * margin) / h));
-    return { factor, x: (sw - w * factor) / 2, y: (sh - h * factor) / 2 };
+  function fit(w, h, sw, sh, margin, extra) {
+    const e = { top: 0, right: 0, bottom: 0, left: 0, ...extra };
+    const aw = sw - 2 * margin - e.left - e.right;
+    const ah = sh - 2 * margin - e.top - e.bottom;
+    const factor = clampZoom(Math.min(1, aw / w, ah / h));
+    return { factor, x: margin + e.left + (aw - w * factor) / 2, y: margin + e.top + (ah - h * factor) / 2 };
   }
 
   /** `view` zoomed to `z`, keeping stage point (px, py) where it is. */

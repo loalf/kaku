@@ -9,6 +9,15 @@ test('fit centres the drawing and only ever shrinks it', () => {
   assert.deepEqual(V.fit(100, 50, 532, 532, 16), { factor: 1, x: 216, y: 241 });
 });
 
+test('fit leaves room for what is drawn around the drawing', () => {
+  // 40 above for the screens' headers and 100 on the right for tags: the
+  // drawing gets 400x460 of the 532x532 stage, below and left of them.
+  const v = V.fit(1000, 500, 532, 532, 16, { top: 40, right: 100 });
+  assert.equal(v.factor, 0.4);
+  assert.equal(v.x, 16);
+  assert.equal(v.y, 16 + 40 + (460 - 200) / 2);
+});
+
 test('zoomAt keeps the point under the pointer still', () => {
   const view = { factor: 1, x: 10, y: 20 };
   const z = V.zoomAt(view, 2, 110, 70);

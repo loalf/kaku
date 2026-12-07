@@ -1,0 +1,77 @@
+# The product photos of the Oddclay shop (oddclay.kaku), drawn: one 600x600
+# board per product, a pale tile of its glaze with the piece in the middle.
+# They are pictures in the shop, the same in the light and dark themes.
+# Export each board as the PNG the shop uses:
+#
+#   for b in tide-mug moss-mug ember-mug oat-mug shore-bowl dune-vase slate-plates harbour-jug; do
+#     kaku products.kaku -n "$b" -e "$b.png"
+#   done
+#
+# Each piece is raw clay (#E8D9C3) under its glaze, with a wavy line where
+# the glaze stops, a soft shadow below and a highlight on its left.
+file "Oddclay products"
+
+palette clay=#E8D9C3 shade=#00000014 shine=#FFFFFF33 speck=#00000022
+
+page Products
+board tide-mug 600x600 0,0 #DCE4EA
+  use Mug 0,0 Glaze=#4F6E8E Handle=#4F6E8E name=Mug
+board moss-mug 600x600 640,0 #E1E8DC
+  use Mug 0,0 Glaze=#7F9A78 Handle=#7F9A78 name=Mug
+board ember-mug 600x600 1280,0 #F1DFD3
+  use Mug 0,0 Glaze=#C0683F Handle=#C0683F name=Mug
+board oat-mug 600x600 1920,0 #EFE8DB
+  use Mug 0,0 Glaze=#CDB48C Handle=#CDB48C name=Mug
+
+# A wide bowl seen from a little above: the inside (darker) is an ellipse
+# whose lower half the outside covers.
+board shore-bowl 600x600 0,640 #E3ECEA
+  ellipse Shadow 120,430 360x34 shade
+  rect Foot 240,432 120x16 clay r=4
+  ellipse Inside 100,240 400x84 #8FA9A3
+  path Outside "M100,282 C100,392 186,450 300,450 C414,450 500,392 500,282 Z" #A9C2BC
+  path Line "M118,350 C160,362 190,344 228,358 C268,372 300,352 340,364 C380,376 420,356 482,350" stroke=#FFFFFF55/3 cap=round
+  ellipse Rim 100,240 400x84 none stroke=#FFFFFF66/3
+  path Shine "M140,306 C146,352 170,390 206,414" stroke=shine/12 cap=round
+
+board dune-vase 600x600 640,640 #F0E6DA
+  ellipse Shadow 180,468 240x26 shade
+  path Body "M262,132 H338 V170 C338,208 410,236 410,340 C410,430 362,478 300,478 C238,478 190,430 190,340 C190,236 262,208 262,170 Z" #C9A27A
+  ellipse Mouth 262,124 76x16 #A8825B
+  path Shine "M224,300 C214,350 222,400 250,440" stroke=shine/14 cap=round
+  circle Speck1 330,300 2.5 speck
+  circle Speck2 280,380 2 speck
+  circle Speck3 360,410 2.5 speck
+
+# Two plates from above, the back one up and to the right.
+board slate-plates 600x600 1280,640 #E3E5E7
+  circle BackShadow 364,268 146 shade
+  circle Back 358,260 144 #5C6670
+  circle BackWell 358,260 92 #535C66
+  circle FrontShadow 256,348 156 shade
+  circle Front 250,340 154 #6B7580
+  circle FrontWell 250,340 98 #616A75
+  circle FrontRim 250,340 142 none stroke=#FFFFFF2E/3
+  path Shine "M146,290 C154,256 174,230 202,212" stroke=shine/12 cap=round
+
+board harbour-jug 600x600 1920,640 #DDE3E8
+  ellipse Shadow 150,456 300x28 shade
+  path Handle "M418,214 C502,214 512,378 434,400 L428,370 C474,356 470,244 418,242 Z" #2F4A63
+  path Body "M226,146 H374 L380,188 C430,226 442,300 442,356 C442,430 392,470 300,470 C208,470 158,430 158,356 C158,300 170,226 220,188 Z" #2F4A63
+  path Spout "M228,146 C210,140 192,136 178,140 C194,156 208,172 222,188 Z" #2F4A63
+  path Glaze "M178,400 C206,412 226,394 254,406 C284,418 312,398 344,410 C372,420 396,406 422,410" stroke=#FFFFFF33/3 cap=round
+  path Shine "M206,262 C190,300 186,350 200,396" stroke=shine/14 cap=round
+
+page Components
+# A mug: the handle behind the body, the body a board that clips the glaze
+# to its round-bottomed shape.
+component Mug 600x600 none
+  ellipse Shadow 160,450 280x28 shade
+  path Handle "M392,236 C484,236 484,400 392,400 L392,370 C448,370 448,266 392,266 Z" #4F6E8E
+  board Body 180,180 220x280 clay r=18,18,46,46
+    path Glaze "M0,0 H220 V196 C196,212 176,190 150,204 C126,216 104,194 80,208 C56,222 30,200 0,214 Z" #4F6E8E
+    rect Rim 0,0 220x10 shine
+    rect Shine 28,34 14x128 shine r=7
+    circle Speck1 150,90 2.5 speck
+    circle Speck2 96,150 2 speck
+    circle Speck3 176,240 2.5 speck

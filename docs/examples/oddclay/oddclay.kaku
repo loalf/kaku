@@ -1,0 +1,1050 @@
+# Oddclay, a small shop of handmade tableware: signing up, finding a mug,
+# adding it to the cart and checking out, on a desktop browser (1440 wide)
+# and on a phone (390), in Light and Dark. Its note, on and when lines say
+# what the picture can't: where each part leads, what the shop does on its
+# own, and the rules behind each screen. In the preview, turn on Notes and
+# Flows, or press Play (▷) and pick a flow; `kaku handoff oddclay.kaku`
+# prints it all screen by screen.
+#
+#   kaku check oddclay.kaku --strict
+#   kaku check oddclay.kaku --theme Dark --strict
+#   kaku oddclay.kaku -n Desktop -e desktop.png
+#   kaku oddclay.kaku -n Mobile -e mobile.png --theme Dark
+#   kaku handoff oddclay.kaku -n Mobile
+#
+# The two pages have the same screens under the same names, so lines that
+# lead somewhere name the page too: go "Desktop/Cart", go "Mobile/Cart".
+# What a part does on both (a form's rules) is in its component; where it
+# leads is on the copy, on each page. The headers, one per platform, lead
+# from every screen to Home, Search and the cart.
+#
+# Desktop: content 1200 wide in 120 margins; screens 1440x1024, the
+# checkout pages as tall as their content. Mobile: content 350 wide in 20
+# margins; screens 390x844. Spacing 4 8 12 16 24 32 48 64.
+# Type: Fraunces for headings and the logo, Inter for the rest. Display
+# 56 (32 on a phone), titles 40 (28), sections 28 (24), body 16, small 14.
+# Line heights come out in whole pixels (14 x 1.5 = 21), so that texts of
+# different styles side by side line up exactly.
+# The product photos are drawn in images/products.kaku, and look the same
+# in both themes; the terracotta action colour is lighter in Dark.
+file "Oddclay"
+
+tokens Core
+  font-family font serif=Fraunces sans=Inter
+  spacing space xs=4 sm=8 md=12 lg=16 xl=24 xxl=32 xxxl=48 huge=64
+  radius radius sm=6 md=10 lg=16 xl=24 pill=999
+  typography type.display font={font.serif} size=56 weight=600 lh=1.125 ls=-1
+  typography type.displayM font={font.serif} size=32 weight=600 lh=1.125 ls=-0.5
+  typography type.h1 font={font.serif} size=40 weight=600 lh=1.2 ls=-0.5
+  typography type.h1m font={font.serif} size=28 weight=600 lh=1.25 ls=-0.3
+  typography type.h2 font={font.serif} size=28 weight=600 lh=1.25 ls=-0.3
+  typography type.h2m font={font.serif} size=24 weight=600 lh=1.25
+  typography type.h3 font={font.sans} size=18 weight=600 lh=1.5
+  typography type.logo font={font.serif} size=24 weight=700 lh=1.25 ls=-0.5
+  typography type.lead font={font.sans} size=18 weight=400 lh=1.5
+  typography type.body font={font.sans} size=16 weight=400 lh=1.5
+  typography type.small font={font.sans} size=14 weight=400 lh=1.5
+  typography type.label font={font.sans} size=14 weight=600 lh=1.5
+  typography type.ui font={font.sans} size=16 weight=600 lh=1.25
+  typography type.uiSm font={font.sans} size=14 weight=600 lh=1.5
+  typography type.caption font={font.sans} size=12 weight=600 lh=1.5 ls=0.8 case=uppercase
+  typography type.price font={font.sans} size=16 weight=600 lh=1.5
+  typography type.priceL font={font.sans} size=24 weight=600 lh=1.25
+  typography type.badge font={font.sans} size=12 weight=700 lh=1.5
+  typography type.digit font={font.sans} size=24 weight=600 lh=1.25
+tokens Light
+  color color.bg page=#FBF8F3 subtle=#F3EEE6 surface=#FFFFFF scrim=#1F1A1599
+  color color.fg default=#231F1B muted=#6B635A onAction=#FFFFFF
+  color color.line default=#E3DCD1 strong=#BDB3A5
+  color color.action bg=#A4452A soft=#F6E5DC
+  color color.accent text=#A4452A
+  color color.ok text=#2F7A4F soft=#E2F1E7
+  color color.danger text=#B3261E
+tokens Dark
+  color color.bg page=#161412 subtle=#221F1C surface=#262220 scrim=#000000B3
+  color color.fg default=#F3EEE7 muted=#A99F94 onAction=#1A1512
+  color color.line default=#3A342E strong=#5C534A
+  color color.action bg=#E08A65 soft=#3A2A22
+  color color.accent text=#EC9C7A
+  color color.ok text=#74C995 soft=#1F3328
+  color color.danger text=#F2867B
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+# The glazes, for the swatches: the same as in the photos.
+palette tide=#4F6E8E moss=#7F9A78 ember=#C0683F oat=#CDB48C star=#D9A441
+
+style display typo={type.display} {color.fg.default}
+style displayM typo={type.displayM} {color.fg.default}
+style h1 typo={type.h1} {color.fg.default}
+style h1m typo={type.h1m} {color.fg.default}
+style h2 typo={type.h2} {color.fg.default}
+style h2m typo={type.h2m} {color.fg.default}
+style h3 typo={type.h3} {color.fg.default}
+style lead typo={type.lead} {color.fg.muted}
+style body typo={type.body} {color.fg.default}
+style bodyMuted typo={type.body} {color.fg.muted}
+style small typo={type.small} {color.fg.muted}
+style smallInk typo={type.small} {color.fg.default}
+style label typo={type.label} {color.fg.default}
+style caption typo={type.caption} {color.fg.muted}
+style price typo={type.price} {color.fg.default}
+style priceL typo={type.priceL} {color.fg.default}
+style link typo={type.uiSm} {color.accent.text}
+style error typo={type.small} {color.danger.text}
+style strong typo={type.body} weight=600 {color.fg.default}
+style linkSpan typo={type.small} weight=600 {color.accent.text}
+
+# ---------------------------------------------------------------------------
+page Desktop
+note "Oddclay's shop in a desktop browser, 1440 wide: signing up, finding a mug and adding it to the cart, and checking out. The Mobile page has the same screens on a phone."
+
+# Row 1: signing up.
+board "Create account" 0,0 1440x1024 {color.bg.page} layout=column start="Sign up (desktop)"
+  note "Signing up asks for a name, an email and a password only; the address comes with the first order."
+  when "the email has an account already" go "Desktop/Create account · email taken"
+  use SiteHeader w=fill name=Header
+  board Main w=fill h=fill none layout=row gap=96 padding=56,120 align-items=start
+    use JoinPanel w=fill name=Panel
+    board Form w=420 h=hug none layout=column gap=32
+      board Head w=fill h=hug none layout=column gap=8
+        text Title "Create an account" style=h1
+        text Have "Already have one? [Sign in]{.linkSpan}" style=small
+          on click "Sign in, with the email filled in (not drawn here)"
+      use SignUpForm w=fill name=SignUp
+        on Create click go "Desktop/Verify email" "Sends a 6-digit code to the email"
+        on News click set Checked=Yes
+
+board "Create account · email taken" 1600,0 1440x1024 {color.bg.page} layout=column
+  note "The email is checked when Create account is pressed. What was typed stays, the password too."
+  use SiteHeader w=fill name=Header
+  board Main w=fill h=fill none layout=row gap=96 padding=56,120 align-items=start
+    use JoinPanel w=fill name=Panel
+    board Form w=420 h=hug none layout=column gap=32
+      board Head w=fill h=hug none layout=column gap=8
+        text Title "Create an account" style=h1
+        text Have "Already have one? [Sign in]{.linkSpan}" style=small
+      use SignUpForm w=fill name=SignUp Account=Taken
+        on Create click go "Desktop/Verify email" "Once the email is changed"
+        note "Email/Message" "Sign in opens the sign-in page with this email filled in (not drawn)."
+
+board "Verify email" 3200,0 1440x1024 {color.bg.page} layout=column
+  note "The code works for 10 minutes. After 5 wrong codes, the account waits 15 minutes."
+  when "the code is wrong" "The boxes clear, and the error says how many tries are left"
+  use SiteHeader w=fill name=Header
+  board Main w=fill h=fill none layout=column gap=32 align-items=center padding=96,120
+    use MailBadge name=Badge
+    board Head w=420 h=hug none layout=column gap=8 align-items=center
+      text Title "Check your email" style=h1
+      text Body "We sent a 6-digit code to [ana@example.com]{.strong}." style=bodyMuted w=fill align=center
+    use VerifyForm name=Verify
+      on Verify click go "Desktop/Home" "Signs the new account in; Home says welcome"
+    text Change "Wrong email? Change it" style=link
+      on click back
+
+# Row 2: finding a mug and adding it to the cart.
+board Home 0,1400 1440x1024 {color.bg.page} layout=column start="Find a mug (desktop)"
+  note "The front page: the newest pieces first. Everything on it comes from the catalogue; the hero changes with each new batch."
+  when "the cart has pieces from an earlier visit" "The cart in the header counts them"
+  use PromoBar w=fill name=Promo
+    on Join click go "Desktop/Create account"
+  use SiteHeader w=fill name=Header
+  use HomeBody w=fill name=Body
+    on "Hero/Copy/Buttons/Shop" click go "Desktop/Results" "Results for New in, newest first"
+    on "Hero/Copy/Buttons/Studio" click "The studio's page (not drawn)"
+    on "NewIn/Cards/Tide" click go "Desktop/Product"
+    on "NewIn/Head/All" click go "Desktop/Results"
+
+# Taller than the other screens: the page goes on under the suggestions.
+board Search 1600,1400 w=1440 h=hug {color.bg.page} layout=column
+  note "The field has the focus, and the suggestions open under the header, over the page. They come after two letters, 150 ms after the last key: up to three pieces and three searches."
+  on key=Escape back "Closes the suggestions"
+  on key=Enter go "Desktop/Results" "Searches for what was typed"
+  when "nothing starts with the letters typed" "Only the search for what was typed is suggested"
+  use PromoBar w=fill name=Promo
+  use SiteHeader w=fill name=Header Search=Focus Find/Query="mug"
+  board Panel w=fill h=hug {color.bg.surface} layout=row gap=64 padding=32,120,40,120
+    board Pieces w=fill h=hug none layout=column gap=8
+      text Title "Pieces" style=caption
+      board List w=fill h=hug none layout=grid cols=3 gap=16
+        use SuggestPiece w=fill name=Tide
+          on click go "Desktop/Product"
+        use SuggestPiece w=fill name=Moss Photo="images/moss-mug.png" Text/Name="Moss mug"
+          on click go "Desktop/Product" "The same page, in the Moss glaze"
+        use SuggestPiece w=fill name=Ember Photo="images/ember-mug.png" Text/Name="Ember mug"
+    board Searches w=380 h=hug none layout=column gap=8
+      text Title "Searches" style=caption
+      use SuggestSearch w=fill name=Q1
+        on click go "Desktop/Results"
+      use SuggestSearch w=fill name=Q2 Words="**mug** sets"
+      use SuggestSearch w=fill name=Q3 Words="espresso **mug**"
+  rect Rule w=fill h=1 {color.line.default}
+  board Page w=fill h=hug none layout=column
+    use HomeBody w=fill name=Body
+    rect Scrim 0,0 1440x892 {color.bg.scrim} absolute
+      note "The page under the suggestions, dimmed; a click on it closes them."
+
+board Results 3200,1400 1440x1024 {color.bg.page} layout=column
+  note "Search results, best match first. The filters narrow the list without loading the page again."
+  when "nothing matches" go "Desktop/Results · no matches"
+  use SiteHeader w=fill name=Header Search=Filled Find/Query="mug"
+  board Main w=fill h=fill none layout=row gap=48 padding=32,120 align-items=start
+    board Side w=252 h=hug none layout=column gap=24
+      board Head w=fill h=hug none layout=row justify-content=space-between align-items=center
+        text Title "Filter" style=h3
+        text Clear "Clear all" style=link
+          on click "Removes every filter"
+      use FilterGroups w=fill name=Filters
+        on "Kind/Mugs" click set Checked=Yes "Shows the 4 mugs only"
+    board List w=fill h=hug none layout=column gap=24
+      board Head w=fill h=hug none layout=row justify-content=space-between align-items=end
+        board Title w=hug h=hug none layout=column gap=4
+          text Query "Results for “mug”" style=h1
+          text Count "6 pieces" style=small
+        use Sort name=Sort
+      board Grid w=fill h=hug none layout=grid cols=3 gap=32,24
+        use ProductCard w=fill name=Tide
+          on click go "Desktop/Product"
+        use ProductCard w=fill name=Moss Photo="images/moss-mug.png" Info/Name="Moss mug"
+        use ProductCard w=fill name=Ember Photo="images/ember-mug.png" Info/Name="Ember mug"
+        use ProductCard w=fill name=Oat Photo="images/oat-mug.png" Info/Name="Oat mug"
+        use ProductCard w=fill name="Tide set" Info/Name="Tide mugs, set of two" Price="£44"
+        use ProductCard w=fill name="Moss set" Photo="images/moss-mug.png" Info/Name="Moss mugs, set of two" Price="£44"
+
+board "Results · no matches" 4800,1400 1440x1024 {color.bg.page} layout=column
+  note "What was typed stays in the field. Did you mean offers the closest word in the catalogue; without one, that line is left out."
+  use SiteHeader w=fill name=Header Search=Filled Find/Query="mugg"
+  board Main w=fill h=fill none layout=column gap=56 padding=72,120
+    board Message w=fill h=hug none layout=column gap=16 align-items=center
+      text Title "No results for “mugg”" style=h1
+      text Fix "Did you mean [mug]{.linkSpan}?" style=bodyMuted
+        on click go "Desktop/Results"
+      board Kinds w=hug h=hug none layout=row gap=8
+        use Chip name=Mugs
+          on click go "Desktop/Results"
+        use Chip name=Bowls Label="Bowls & plates"
+        use Chip name=Vases Label="Vases & jugs"
+        use Chip name=Gifts Label="Gift sets"
+    board Popular w=fill h=hug none layout=column gap=24
+      text Title "Popular right now" style=h2
+      use FourCards w=fill name=Cards
+        on Bowl click go "Desktop/Product" "The bowl's page (the mug's is drawn)"
+
+board Product 6400,1400 1440x1024 {color.bg.page} layout=column
+  note "One piece. Its glazes are the same piece in other colours: picking one changes the photo, the name and the stock, not the page."
+  when "the chosen glaze is sold out" "Add to cart becomes Tell me when it's back, which asks for an email"
+  use SiteHeader w=fill name=Header
+  board Crumbs w=fill h=hug none layout=row gap=8 padding=20,120
+    text Shop "Shop" style=small
+    text Sep1 "/" style=small
+    text Mugs "Mugs" style=small
+      on click go "Desktop/Results"
+    text Sep2 "/" style=small
+    text Here "Tide mug" style=smallInk
+  board Main w=fill h=hug none layout=row gap=64 padding=8,120,48,120 align-items=start
+    image Picture w=640 h=640 "images/tide-mug.png" r={radius.xl}
+      note "Four photos of the piece; arrows or a swipe change them. The first is the one in the lists."
+    use ProductDetails w=fill name=Details
+      on "Buy/Add" click open "Desktop/Added to cart" "Adds 2 in the Tide glaze"
+
+board "Added to cart" 8000,1400 w=480 h=hug {color.bg.surface} r={radius.xl} shadow=0,24,48,0,#00000040 layout=column padding=24
+  note "Over the product page. The cart in the header counts the new pieces already."
+  on key=Escape close
+  on after=8s close "Closes by itself after 8 seconds, unless the pointer is over it"
+  use AddedToCart w=fill name=Added
+    on "Head/Close" click close
+    on "Actions/Keep" click close
+    on "Actions/View" click go "Desktop/Cart"
+
+# Row 3: the cart and checking out.
+board Cart 0,2800 1440x1024 {color.bg.page} layout=column start="Check out (desktop)"
+  note "The cart is kept for 30 days on this device, and in the account when signed in. Prices are checked again at checkout."
+  when "the cart is empty" go "Desktop/Cart · empty"
+  when "a piece sold out since it was added" "Its line says so, and it is left out of the total"
+  use SiteHeader w=fill name=Header Actions/Cart/Badge/Count="3"
+  board Main w=fill h=hug none layout=row gap=48 padding=40,120 align-items=start
+    board Lines w=fill h=hug none layout=column
+      board Head w=fill h=hug none layout=row justify-content=space-between align-items=end padding=0,0,16,0
+        text Title "Your cart" style=h1
+        text Count "3 pieces" style=small
+      rect Rule1 w=fill h=1 {color.line.default}
+      use CartLine w=fill name=Tide
+        on Qty click "Changes the quantity; the totals follow at once"
+        on Info/Remove click "Removes it, with Undo for 5 seconds"
+      rect Rule2 w=fill h=1 {color.line.default}
+      use CartLine w=fill name=Shore Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Seafoam glaze · 18 cm" Qty/Count="1" Price="£32.00"
+      rect Rule3 w=fill h=1 {color.line.default}
+      board Foot w=fill h=hug none layout=row padding=20,0
+        text Continue "← Continue shopping" style=link
+          on click go "Desktop/Home"
+    board Aside w=380 h=hug none layout=column gap=16
+      use OrderSummary w=fill name=Summary
+      use Button w=fill name=Checkout Label="Check out"
+        on click go "Desktop/Checkout · delivery"
+      use Field w=fill name=Promo State=Empty Label="Promo code" Value="Add a code"
+        note "One code per order. Its discount shows as a line of its own in the summary."
+      use SecureNote w=fill name=Secure
+
+board "Cart · empty" 1600,2800 1440x1024 {color.bg.page} layout=column
+  note "When the cart has nothing in it, also right after its last piece is removed."
+  use SiteHeader w=fill name=Header hide=Actions/Cart/Badge
+  board Main w=fill h=fill none layout=column gap=24 align-items=center justify-content=center padding=0,120,120,120
+    image Picture w=240 h=240 "images/shore-bowl.png" r=120
+    text Title "Your cart is empty" style=h1
+    text Body "Pieces you add stay here for 30 days." style=bodyMuted
+    use Button w=240 name=Shop Label="Start shopping"
+      on click go "Desktop/Home"
+
+board "Checkout · delivery" 3200,2800 w=1440 h=hug {color.bg.page} layout=column
+  note "Guests check out with an email; signed in, the saved address is filled in. Nothing is charged until Pay."
+  when "the postcode is outside the UK" "Says under the postcode that the shop delivers in the UK only"
+  use CheckoutHeader w=fill name=Header
+  board Main w=fill h=hug none layout=row gap=64 padding=40,120,64,120 align-items=start
+    board Form w=fill h=hug none layout=column gap=32
+      use Steps name=Steps
+      text Title "Delivery" style=h1
+      use DeliveryForm w=fill name=Delivery
+        on Method/Express click set Selected=Yes "Picks it; the total adds £6.95"
+      use Button name=Continue Label="Continue to payment"
+        on click go "Desktop/Checkout · payment" "Checks the address first; a problem shows under its field"
+    use OrderSummary w=380 List=Show name=Summary
+
+board "Checkout · payment" 4800,2800 w=1440 h=hug {color.bg.page} layout=column
+  note "The last step. The total is checked against the catalogue again before the card is charged."
+  when "the card is declined" "The bank's reason shows above Pay; the fields keep what was typed"
+  use CheckoutHeader w=fill name=Header
+  board Main w=fill h=hug none layout=row gap=64 padding=40,120,64,120 align-items=start
+    board Form w=fill h=hug none layout=column gap=32
+      use Steps name=Steps At=Payment
+      text Title "Payment" style=h1
+      use PaymentForm w=fill name=Payment
+      board Pay w=fill h=hug none layout=column gap=12
+        use Button name=Pay Label="Pay £80.00"
+          on click go "Desktop/Order placed" "Charges the card; the bank may ask to confirm it first"
+        text Fine "Payments are handled by our card provider. We never see the card number." style=small
+    board Aside w=380 h=hug none layout=column gap=16
+      use OrderSummary w=fill List=Show name=Summary
+      use DeliveryRecap w=fill name=Recap
+        on Change click back
+
+board "Order placed" 6400,2800 w=1440 h=hug {color.bg.page} layout=column
+  note "Placed and paid; the cart is empty now. The same details go by email."
+  use CheckoutHeader w=fill name=Header hide=Back
+  board Main w=fill h=hug none layout=column gap=24 align-items=center padding=48,120,64,120
+    use Steps name=Steps At=Done
+    use DoneBadge name=Badge
+    board Head w=560 h=hug none layout=column gap=8 align-items=center
+      text Number "Order OC-20418" style=caption
+      text Title "Thank you, Ana!" style=h1
+      text Body "We've emailed the details to ana@example.com. Your pieces ship in 2 working days." style=bodyMuted w=fill align=center
+    use OrderSummary w=480 List=Show name=Summary
+    board Actions w=hug h=hug none layout=row gap=12
+      use Button name=Shop Label="Continue shopping"
+        on click go "Desktop/Home"
+      use Button name=Order Kind=Secondary Label="View order"
+        on click "The order's page in the account (not drawn)"
+
+# ---------------------------------------------------------------------------
+page Mobile
+note "The same shop on a phone, 390 wide: the screens of the Desktop page, in one column, with the cart and checkout buttons at the bottom."
+
+# Row 1: signing up.
+board "Create account" 0,0 390x844 {color.bg.page} layout=column start="Sign up (mobile)"
+  note "As on a desktop, without the pictures."
+  when "the email has an account already" go "Mobile/Create account · email taken"
+  use TopBar w=fill name=Bar Right=None Title="Sign up"
+  board Main w=fill h=hug none layout=column gap=24 padding=20
+    board Head w=fill h=hug none layout=column gap=6
+      text Title "Create an account" style=h1m
+      text Have "Already have one? [Sign in]{.linkSpan}" style=small
+        on click "Sign in, with the email filled in (not drawn here)"
+    use SignUpForm w=fill name=SignUp
+      on Create click go "Mobile/Verify email" "Sends a 6-digit code to the email"
+      on News click set Checked=Yes
+
+board "Create account · email taken" 490,0 390x844 {color.bg.page} layout=column
+  note "The email is checked when Create account is pressed. What was typed stays."
+  use TopBar w=fill name=Bar Right=None Title="Sign up"
+  board Main w=fill h=hug none layout=column gap=24 padding=20
+    board Head w=fill h=hug none layout=column gap=6
+      text Title "Create an account" style=h1m
+      text Have "Already have one? [Sign in]{.linkSpan}" style=small
+    use SignUpForm w=fill name=SignUp Account=Taken
+      on Create click go "Mobile/Verify email" "Once the email is changed"
+
+board "Verify email" 980,0 390x844 {color.bg.page} layout=column
+  note "As on a desktop. The phone offers the code from the email above the keyboard."
+  when "the code is wrong" "The boxes clear, and the error says how many tries are left"
+  use TopBar w=fill name=Bar Right=None Title="Sign up"
+  board Main w=fill h=hug none layout=column gap=24 align-items=center padding=40,20
+    use MailBadge name=Badge
+    board Head w=fill h=hug none layout=column gap=8 align-items=center
+      text Title "Check your email" style=h1m
+      text Body "We sent a 6-digit code to [ana@example.com]{.strong}." style=bodyMuted w=fill align=center
+    use VerifyForm w=fill name=Verify
+      on Verify click go "Mobile/Home" "Signs the new account in; Home says welcome"
+    text Change "Wrong email? Change it" style=link
+      on click back
+
+# Row 2: finding a mug and adding it to the cart.
+board Home 0,1100 390x844 {color.bg.page} layout=column start="Find a mug (mobile)"
+  note "The front page on a phone: the same pieces as on a desktop, in one column."
+  use PromoBar w=fill Size=Small name=Promo
+  use AppBar w=fill name=Bar
+  board Hero w=fill h=hug none layout=column gap=16 padding=16,20,32,20
+    image Picture w=fill h=220 "images/harbour-jug.png" r={radius.lg}
+    text Eyebrow "New this week" style=caption
+    text Title "Made by hand,\nmade to be used." style=displayM
+    use Button w=fill name=Shop Label="Shop new pieces"
+      on click go "Mobile/Results" "Results for New in, newest first"
+  board NewIn w=fill h=hug none layout=column gap=16 padding=0,20
+    board Head w=fill h=hug none layout=row justify-content=space-between align-items=center
+      text Title "New in" style=h2m
+      text All "See all" style=link
+    board Cards w=fill h=hug none layout=grid cols=2 gap=24,12
+      use ProductCard w=fill Size=Small name=Tide
+        on click go "Mobile/Product"
+      use ProductCard w=fill Size=Small name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
+
+board Search 490,1100 390x844 {color.bg.page} layout=column
+  note "A screen of its own on a phone, with the keyboard up. Suggestions as on a desktop."
+  on key=Enter go "Mobile/Results" "Searches for what was typed"
+  board Bar w=fill h=64 none layout=row gap=12 align-items=center padding=0,20
+    use SearchField w=fill name=Find State=Focus Query="mug"
+    text Cancel "Cancel" style=link
+      on click back
+  board List w=fill h=hug none layout=column padding=0,20,40,20
+    use Suggestions w=fill name=Suggestions
+      on Tide click go "Mobile/Product"
+      on Moss click go "Mobile/Product" "The same page, in the Moss glaze"
+      on Q1 click go "Mobile/Results"
+
+board Results 980,1100 390x844 {color.bg.page} layout=column
+  note "Search results, best match first, two to a row."
+  when "nothing matches" go "Mobile/Results · no matches"
+  use AppBar w=fill name=Bar
+  board Top w=fill h=hug none layout=column gap=12 padding=12,20,16,20
+    use SearchField w=fill name=Find State=Filled Query="mug"
+      on click go "Mobile/Search"
+    board Tools w=fill h=hug none layout=row justify-content=space-between align-items=center
+      text Count "6 pieces" style=small
+      board Buttons w=hug h=hug none layout=row gap=8
+        use FilterButton name=Filter
+          on click open "Mobile/Filters"
+        use Sort name=Sort Label="Relevance"
+  board Grid w=fill h=hug none layout=grid cols=2 gap=24,12 padding=0,20
+    use ProductCard w=fill Size=Small name=Tide
+      on click go "Mobile/Product"
+    use ProductCard w=fill Size=Small name=Moss Photo="images/moss-mug.png" Info/Name="Moss mug"
+    use ProductCard w=fill Size=Small name=Ember Photo="images/ember-mug.png" Info/Name="Ember mug"
+    use ProductCard w=fill Size=Small name=Oat Photo="images/oat-mug.png" Info/Name="Oat mug"
+
+board Filters 1470,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=24 padding=12,20,24,20
+  note "A sheet over the results; the desktop has the same filters at the side. The count on Show follows what is picked."
+  on key=Escape close
+  rect Grabber w=36 h=5 {color.line.strong} r=3 align-self=center
+  board Head w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text Title "Filter" style=h2m
+    use IconButton Icon=Close name=Close
+      on click close
+  use FilterGroups w=fill name=Filters
+    on "Kind/Mugs" click set Checked=Yes "Shows the 4 mugs only"
+  board Actions w=fill h=hug none layout=row gap=12
+    use Button w=fill name=Clear Kind=Secondary Label="Clear all"
+      on click "Removes every filter; the sheet stays open"
+    use Button w=fill name=Show Label="Show 6 pieces"
+      on click close
+
+board "Results · no matches" 1960,1100 390x844 {color.bg.page} layout=column
+  note "As on a desktop: the query stays, with the closest word and the kinds of piece."
+  use AppBar w=fill name=Bar
+  board Top w=fill h=hug none layout=column padding=12,20,16,20
+    use SearchField w=fill name=Find State=Filled Query="mugg"
+  board Message w=fill h=hug none layout=column gap=12 padding=16,20,32,20
+    text Title "No results for “mugg”" style=h1m
+    text Fix "Did you mean [mug]{.linkSpan}?" style=bodyMuted
+      on click go "Mobile/Results"
+    board Kinds w=fill h=hug none layout=row gap=8 wrap
+      use Chip name=Mugs
+        on click go "Mobile/Results"
+      use Chip name=Bowls Label="Bowls & plates"
+      use Chip name=Vases Label="Vases & jugs"
+  board Popular w=fill h=hug none layout=column gap=16 padding=0,20
+    text Title "Popular right now" style=h2m
+    board Cards w=fill h=hug none layout=grid cols=2 gap=24,12
+      use ProductCard w=fill Size=Small name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
+      use ProductCard w=fill Size=Small name=Vase Photo="images/dune-vase.png" Info/Name="Dune vase" Info/Detail="Stoneware · 24 cm" Price="£56"
+
+board Product 2450,1100 390x844 {color.bg.page} layout=column
+  note "As on a desktop. Add to cart stays at the bottom of the screen while the page scrolls."
+  when "the chosen glaze is sold out" "Add to cart becomes Tell me when it's back"
+  use TopBar w=fill name=Bar Title="Mugs"
+  image Picture w=fill h=360 "images/tide-mug.png"
+    note "Four photos of the piece, swiped; dots under it would show which."
+  board Main w=fill h=hug none layout=column padding=20
+    use ProductDetails w=fill Size=Small name=Details
+  board BuyBar 0,764 390x80 {color.bg.surface} absolute layout=row gap=12 align-items=center padding=0,20
+    use Stepper name=Qty Count="2"
+      on Plus click "Up to the stock left: 8 in this glaze"
+    use Button w=fill name=Add Label="Add to cart"
+      on click open "Mobile/Added to cart" "Adds 2 in the Tide glaze"
+  rect BuyRule 0,764 390x1 {color.line.default} absolute
+
+board "Added to cart" 2940,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=12 padding=12,20,32,20
+  note "A sheet over the product page."
+  on key=Escape close
+  on after=8s close "Closes by itself after 8 seconds"
+  rect Grabber w=36 h=5 {color.line.strong} r=3 align-self=center
+  use AddedToCart w=fill name=Added
+    on "Head/Close" click close
+    on "Actions/Keep" click close
+    on "Actions/View" click go "Mobile/Cart"
+
+# Row 3: the cart and checking out.
+board Cart 0,2200 390x844 {color.bg.page} layout=column start="Check out (mobile)"
+  note "As on a desktop; Check out stays at the bottom with the total."
+  when "the cart is empty" go "Mobile/Cart · empty"
+  use TopBar w=fill name=Bar Right=None Title="Your cart"
+  board Lines w=fill h=hug none layout=column padding=0,20
+    use CartLine w=fill Size=Small name=Tide
+      on Info/Remove click "Removes it, with Undo for 5 seconds"
+    rect Rule1 w=fill h=1 {color.line.default}
+    use CartLine w=fill Size=Small name=Shore Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Seafoam glaze · 18 cm" Info/Controls/QtyS/Count="1" Info/Controls/PriceS="£32.00"
+  board Summary w=fill h=hug none layout=column padding=8,20
+    use OrderSummary w=fill name=Summary
+  board CheckoutBar 0,764 390x80 {color.bg.surface} absolute layout=row gap=16 align-items=center padding=0,20
+    board Total w=hug h=hug none layout=column
+      text Label "Total" style=small
+      text Value "£80.00" style=price
+    use Button w=fill name=Checkout Label="Check out"
+      on click go "Mobile/Checkout · delivery"
+  rect BarRule 0,764 390x1 {color.line.default} absolute
+
+board "Cart · empty" 490,2200 390x844 {color.bg.page} layout=column
+  note "As on a desktop."
+  use TopBar w=fill name=Bar Right=None Title="Your cart"
+  board Main w=fill h=fill none layout=column gap=16 align-items=center justify-content=center padding=0,20,96,20
+    image Picture w=176 h=176 "images/shore-bowl.png" r=88
+    text Title "Your cart is empty" style=h1m
+    text Body "Pieces you add stay here for 30 days." style=bodyMuted
+    use Button w=176 name=Shop Label="Start shopping"
+      on click go "Mobile/Home"
+
+board "Checkout · delivery" 980,2200 w=390 h=hug {color.bg.page} layout=column
+  note "As on a desktop. The order summary is folded away above the form."
+  use TopBar w=fill name=Bar Right=None Title="Checkout"
+  board Main w=fill h=hug none layout=column gap=24 padding=16,20,32,20
+    use SummaryToggle w=fill name=Toggle
+      on click "Unfolds the order summary under it"
+    use Steps name=Steps
+    text Title "Delivery" style=h1m
+    use DeliveryForm w=fill name=Delivery
+      on Method/Express click set Selected=Yes "Picks it; the total adds £6.95"
+    use Button w=fill name=Continue Label="Continue to payment"
+      on click go "Mobile/Checkout · payment" "Checks the address first"
+
+board "Checkout · payment" 1470,2200 w=390 h=hug {color.bg.page} layout=column
+  note "As on a desktop."
+  when "the card is declined" "The bank's reason shows above Pay"
+  use TopBar w=fill name=Bar Right=None Title="Checkout"
+  board Main w=fill h=hug none layout=column gap=24 padding=16,20,32,20
+    use SummaryToggle w=fill name=Toggle
+    use Steps name=Steps At=Payment
+    text Title "Payment" style=h1m
+    use PaymentForm w=fill name=Payment
+    use Button w=fill name=Pay Label="Pay £80.00"
+      on click go "Mobile/Order placed" "Charges the card; the bank may ask to confirm it first"
+    text Fine "Payments are handled by our card provider. We never see the card number." style=small w=fill
+
+board "Order placed" 1960,2200 w=390 h=hug {color.bg.page} layout=column
+  note "As on a desktop."
+  use AppBar w=fill name=Bar
+  board Main w=fill h=hug none layout=column gap=20 align-items=center padding=32,20
+    use DoneBadge name=Badge
+    board Head w=fill h=hug none layout=column gap=8 align-items=center
+      text Number "Order OC-20418" style=caption
+      text Title "Thank you, Ana!" style=h1m
+      text Body "We've emailed the details to ana@example.com. Your pieces ship in 2 working days." style=bodyMuted w=fill align=center
+    use OrderSummary w=fill List=Show name=Summary
+    use Button w=fill name=Shop Label="Continue shopping"
+      on click go "Mobile/Home"
+
+# ---------------------------------------------------------------------------
+page Components bg={color.bg.page}
+
+# Icons: 24x24, drawn with 1.75 strokes in the text colour.
+component IconSearch 24x24 none
+  circle Lens 10.5,10.5 6.5 none stroke={color.fg.default}/1.75
+  path Handle "M15.5,15.5 L20,20" stroke={color.fg.default}/1.75 cap=round
+component IconBag 24x24 none
+  path Body "M5,8.5 H19 L18,20 H6 Z" stroke={color.fg.default}/1.75
+  path Handle "M9,8.5 V7.5 C9,5.6 10.3,4.5 12,4.5 C13.7,4.5 15,5.6 15,7.5 V8.5" stroke={color.fg.default}/1.75 cap=round
+component IconUser 24x24 none
+  circle Head 12,8.5 3.5 none stroke={color.fg.default}/1.75
+  path Shoulders "M5,20 C5,16 8,14 12,14 C16,14 19,16 19,20" stroke={color.fg.default}/1.75 cap=round
+component IconMenu 24x24 none
+  path Lines "M4,7 H20 M4,12 H20 M4,17 H20" stroke={color.fg.default}/1.75 cap=round
+component IconBack 24x24 none
+  path Chevron "M15,5 L8,12 L15,19" stroke={color.fg.default}/1.75 cap=round
+component IconClose 24x24 none
+  path Cross "M6,6 L18,18 M18,6 L6,18" stroke={color.fg.default}/1.75 cap=round
+component IconFilter 24x24 none
+  path Lines "M4,7 H20 M7,12 H17 M10,17 H14" stroke={color.fg.default}/1.75 cap=round
+component IconLock 24x24 none
+  rect Case 5,11 14x9 none r=2 stroke={color.fg.default}/1.75
+  path Shackle "M8.5,11 V8.5 C8.5,6.5 10,5 12,5 C14,5 15.5,6.5 15.5,8.5 V11" stroke={color.fg.default}/1.75 cap=round
+component IconChevronDown 16x16 none
+  path Chevron "M4,6 L8,10 L12,6" stroke={color.fg.muted}/1.5 cap=round
+
+# The stars of a rating, 16x15 each, 18 apart.
+component Stars 88x16 none
+  path Star "M0,0 m8,0 l2,5.2 5.6,0.3 -4.4,3.5 1.5,5.4 -4.7,-3.1 -4.7,3.1 1.5,-5.4 -4.4,-3.5 5.6,-0.3 z" star repeat=5,18,0
+
+# One button for every icon: each variant shows its own.
+component IconButton 40x40 none r=20 layout=row justify-content=center align-items=center
+  variant Icon=Search show=Search
+  variant Icon=User show=User
+  variant Icon=Menu show=Menu
+  variant Icon=Back show=Back
+  variant Icon=Close show=Close
+  use IconSearch name=Search hidden
+  use IconUser name=User hidden
+  use IconMenu name=Menu hidden
+  use IconBack name=Back hidden
+  use IconClose name=Close hidden
+
+# The bag icon with the count of pieces in the cart.
+component CartButton 40x40 none r=20 clip=no
+  use IconBag 8,8 name=Icon
+  board Badge 22,2 w=hug h=18 {color.action.bg} r=9 layout=row align-items=center padding=0,5
+    text Count "1" typo={type.badge} {color.fg.onAction}
+
+# The mark is a bowl seen from the side, in a terracotta disc as tall as
+# the word (24 x 1.25 = 30).
+component Logo w=hug h=32 none layout=row gap=8 align-items=center
+  board Mark 30x30 {color.action.bg} r=15
+    path Bowl "M8,13 H22 C22,18 19,22 15,22 C11,22 8,18 8,13 Z" {color.fg.onAction}
+  text Word "oddclay" typo={type.logo} {color.fg.default}
+
+component PromoBar w=1440 h=36 {color.bg.subtle} layout=row justify-content=center align-items=center gap=16
+  variant Size=Large
+  variant Size=Small w=390 hide=Join
+  text Text "Free delivery on orders over £75" style=small
+  text Join "Create an account for 10% off your first order →" style=link
+
+component SearchField w=420 h=44 {color.bg.subtle} r={radius.pill} layout=row gap=10 align-items=center padding=0,16
+  variant State=Idle
+  variant State=Filled Query.color={color.fg.default}
+  variant State=Focus {color.bg.surface} stroke={color.action.bg}/2 Query.color={color.fg.default} show=Caret
+  use IconSearch name=Icon
+  text Query "Search mugs, bowls, vases…" style=bodyMuted
+  rect Caret 2x24 {color.action.bg} hidden
+
+# The desktop header, on every screen but checkout. Its lines lead from
+# every screen that has it.
+component SiteHeader w=1440 h=72 {color.bg.page} layout=row align-items=center gap=32 padding=0,120
+  variant Search=Idle
+  variant Search=Filled Find.State=Filled
+  variant Search=Focus Find.State=Focus
+  use Logo name=Logo
+    on click go "Desktop/Home"
+  board Nav w=hug h=hug none layout=row gap=24
+    note "Each link opens the results for its kind of piece."
+    text All "Shop all" style=label
+    text Mugs "Mugs" style=label
+    text Bowls "Bowls & plates" style=label
+    text Vases "Vases & jugs" style=label
+  use SearchField w=fill name=Find
+    on click go "Desktop/Search" "Focuses the field; suggestions show as the user types"
+  board Actions w=hug h=hug none layout=row gap=8
+    use IconButton Icon=User name=Account
+      on click go "Desktop/Create account" "Signed out. Signed in, it opens the account (not drawn)"
+    use CartButton name=Cart
+      on click go "Desktop/Cart"
+      note "The number of pieces in the cart; hidden when it is empty."
+  rect Rule 0,71 1440x1 {color.line.default} absolute
+
+# Checkout has a header of its own, with nothing to wander off to.
+component CheckoutHeader w=1440 h=72 {color.bg.page} layout=row align-items=center justify-content=space-between padding=0,120
+  use Logo name=Logo
+    on click go "Desktop/Home" "Asks first whether to leave checkout; the cart is kept"
+  board Secure w=hug h=hug none layout=row gap=8 align-items=center
+    use IconLock name=Lock
+    text Label "Secure checkout" style=label
+  text Back "Back to cart" style=link
+    on click go "Desktop/Cart"
+  rect Rule 0,71 1440x1 {color.line.default} absolute
+
+# The phone's header on the shop's pages.
+component AppBar w=390 h=56 {color.bg.page} layout=row align-items=center gap=4 padding=0,8
+  use IconButton Icon=Menu name=Menu
+    on click "Opens the menu: the kinds of piece, the account and help (not drawn)"
+  board Brand w=fill h=hug none layout=row justify-content=center
+    use Logo name=Logo
+      on click go "Mobile/Home"
+  use IconButton Icon=Search name=Search
+    on click go "Mobile/Search"
+  use CartButton name=Cart
+    on click go "Mobile/Cart"
+  rect Rule 0,55 390x1 {color.line.default} absolute
+
+# The phone's header on the pages one level down: back, a title, the cart.
+component TopBar w=390 h=56 {color.bg.page} layout=row align-items=center gap=4 padding=0,8
+  variant Right=Cart
+  variant Right=None hide=Cart show=Spacer
+  use IconButton Icon=Back name=Back
+    on click back
+  text Title "Mugs" typo={type.ui} {color.fg.default} w=fill align=center
+  use CartButton name=Cart
+    on click go "Mobile/Cart"
+  board Spacer 40x40 none hidden
+  rect Rule 0,55 390x1 {color.line.default} absolute
+
+component Button w=hug h=48 {color.action.bg} r={radius.pill} layout=row gap=8 justify-content=center align-items=center padding=0,24
+  variant Kind=Primary
+  variant Kind=Secondary {color.bg.surface} stroke={color.line.strong}/1 Label.color={color.fg.default}
+  text Label "Add to cart" typo={type.ui} {color.fg.onAction}
+
+component Field w=360 h=hug none layout=column gap=6
+  variant State=Filled
+  variant State=Empty Box/Value.color={color.fg.muted}
+  variant State=Focus Box.stroke={color.action.bg}/2 show=Caret
+  variant State=Error Box.stroke={color.danger.text}/2 show=Message
+  text Label "Email" style=label
+  board Box w=fill h=48 {color.bg.surface} r={radius.md} stroke={color.line.strong}/1 layout=row gap=1 align-items=center padding=0,14
+    text Value "ana@example.com" style=body
+    rect Caret 2x24 {color.action.bg} hidden
+  text Message "There's already an account with this email. [Sign in]{.linkSpan} instead?" style=error w=fill hidden
+
+# The box stays by the first line of a label that wraps.
+component Checkbox w=360 h=hug none layout=row gap=10 align-items=start
+  variant Checked=Yes
+  variant Checked=No Box={color.bg.surface} Box.stroke={color.line.strong}/1.5 hide=Tick
+  board Box 21x21 {color.action.bg} r=5 stroke={color.action.bg}/1.5
+    path Tick "M5.5,11 L9,14.5 L15.5,7" stroke={color.fg.onAction}/2 cap=round
+  text Label "Send me news and offers, at most twice a month" style=smallInk w=fill
+
+# A choice of one, as a card: the delivery methods.
+component Option w=560 h=hug {color.bg.surface} r={radius.md} stroke={color.action.bg}/2 layout=row gap=14 align-items=center padding=16,18
+  variant Selected=Yes
+  variant Selected=No stroke={color.line.default}/1 Dot.stroke={color.line.strong}/1.5 hide=Inner
+  board Dot 21x21 none r=10.5 stroke={color.action.bg}/2
+    circle Inner 10.5,10.5 5 {color.action.bg}
+  board Text w=fill h=hug none layout=column gap=2
+    text Title "Standard delivery" style=label
+    text Detail "3 to 5 working days" style=small w=fill
+  text Price "Free" style=label
+
+component Chip w=hug h=36 {color.bg.surface} r={radius.pill} stroke={color.line.strong}/1 layout=row align-items=center padding=0,14
+  variant Selected=No
+  variant Selected=Yes {color.fg.default} stroke={color.fg.default}/1 Label.color={color.bg.page}
+  text Label "Mugs" style=label
+
+component Swatch 36x36 none r=18 stroke={color.fg.default}/2
+  variant Selected=Yes
+  variant Selected=No stroke={color.line.strong}/1
+  circle Glaze 18,18 13 tide
+
+component Sort w=hug h=40 {color.bg.surface} r={radius.pill} stroke={color.line.strong}/1 layout=row gap=6 align-items=center padding=0,14
+  note "A menu: Relevance, Newest, Price low to high, Price high to low."
+  text Label "Sort: Relevance" style=label
+  use IconChevronDown name=Chevron
+
+component FilterButton w=hug h=40 {color.bg.surface} r={radius.pill} stroke={color.line.strong}/1 layout=row gap=6 align-items=center padding=0,14,0,10
+  use IconFilter name=Icon
+  text Label "Filter" style=label
+
+component ProductCard w=282 h=hug none layout=column gap=12
+  variant Size=Large
+  variant Size=Small w=169 gap=8 Photo.h=169 Info/Name.typo={type.uiSm}
+  note "From the catalogue: the first photo, the name, what it is and the price. A sold-out piece says so over its photo."
+  image Photo w=fill h=282 "images/tide-mug.png" r={radius.lg}
+  board Info w=fill h=hug none layout=column gap=2
+    text Name "Tide mug" typo={type.ui} {color.fg.default} w=fill
+    text Detail "Stoneware · 350 ml" style=small w=fill
+  text Price "£24" style=price
+
+# Four popular pieces in a row.
+component FourCards w=1200 h=hug none layout=grid cols=4 gap=24
+  use ProductCard w=fill name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
+  use ProductCard w=fill name=Vase Photo="images/dune-vase.png" Info/Name="Dune vase" Info/Detail="Stoneware · 24 cm tall" Price="£56"
+  use ProductCard w=fill name=Plates Photo="images/slate-plates.png" Info/Name="Slate plates, set of four" Info/Detail="Stoneware · 27 cm" Price="£64"
+  use ProductCard w=fill name=Jug Photo="images/harbour-jug.png" Info/Name="Harbour jug" Info/Detail="Stoneware · 1 litre" Price="£42"
+
+# The desktop front page under its header: the hero and the newest pieces.
+component HomeBody w=1440 h=hug {color.bg.page} layout=column
+  board Hero w=fill h=hug none layout=row gap=64 align-items=center padding=36,120
+    board Copy w=fill h=hug none layout=column gap=20
+      text Eyebrow "New this week" style=caption
+      text Title "Made by hand,\nmade to be used." style=display
+      text Lead "Stoneware mugs, bowls and vases from our studio in Bristol, glazed in small batches." style=lead w=fill
+      board Buttons w=hug h=hug none layout=row gap=12
+        use Button name=Shop Label="Shop new pieces"
+        use Button name=Studio Kind=Secondary Label="Our studio"
+    image Picture w=560 h=340 "images/harbour-jug.png" r={radius.xl}
+  board NewIn w=fill h=hug none layout=column gap=24 padding=0,120,48,120
+    board Head w=fill h=hug none layout=row justify-content=space-between align-items=center
+      text Title "New in" style=h2
+      text All "See all 48 pieces" style=link
+    board Cards w=fill h=hug none layout=grid cols=4 gap=24
+      use ProductCard w=fill name=Tide
+      use ProductCard w=fill name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
+      use ProductCard w=fill name=Vase Photo="images/dune-vase.png" Info/Name="Dune vase" Info/Detail="Stoneware · 24 cm tall" Price="£56"
+      use ProductCard w=fill name=Plates Photo="images/slate-plates.png" Info/Name="Slate plates, set of four" Info/Detail="Stoneware · 27 cm" Price="£64"
+
+# A suggested piece and a suggested search, in the search's suggestions.
+component SuggestPiece w=396 h=hug none r={radius.md} layout=row gap=12 align-items=center padding=8
+  image Photo w=42 h=42 "images/tide-mug.png" r={radius.sm}
+  board Text w=fill h=hug none layout=column
+    text Name "Tide mug" style=label
+    text Detail "Mugs · £24" style=small
+component SuggestSearch w=396 h=hug none r={radius.md} layout=row gap=12 align-items=center padding=10,8
+  use IconSearch name=Icon
+  text Words "**mug**" style=body
+
+component Suggestions w=420 h=hug {color.bg.surface} r={radius.lg} stroke={color.line.default}/1 shadow=0,12,32,0,#00000029 layout=column gap=4 padding=12
+  text Pieces "Pieces" style=caption
+  use SuggestPiece w=fill name=Tide
+  use SuggestPiece w=fill name=Moss Photo="images/moss-mug.png" Text/Name="Moss mug"
+  rect Rule w=fill h=1 {color.line.default}
+  text Searches "Searches" style=caption
+  use SuggestSearch w=fill name=Q1
+  use SuggestSearch w=fill name=Q2 Words="**mug** sets"
+  use SuggestSearch w=fill name=Q3 Words="espresso **mug**"
+
+component FilterGroups w=252 h=hug none layout=column gap=24
+  note "Each option says how many pieces it leaves. Picking one filters the list at once and adds it to the address, so the page can be shared."
+  board Kind w=fill h=hug none layout=column gap=12
+    text Title "Kind" style=caption
+    use Checkbox w=fill name=Mugs Checked=No Label="Mugs (4)"
+    use Checkbox w=fill name=Sets Checked=No Label="Sets of two (2)"
+  board Glaze w=fill h=hug none layout=column gap=12
+    text Title "Glaze" style=caption
+    board Swatches w=fill h=hug none layout=row gap=8
+      use Swatch name=Tide Selected=No
+      use Swatch name=Moss Selected=No Glaze=moss
+      use Swatch name=Ember Selected=No Glaze=ember
+      use Swatch name=Oat Selected=No Glaze=oat
+  board Price w=fill h=hug none layout=column gap=12
+    text Title "Price" style=caption
+    board Chips w=fill h=hug none layout=row gap=8
+      use Chip name=Under Label="Under £30"
+      use Chip name=Mid Label="£30 to £50"
+
+# The product's details beside its photo (under it on a phone).
+component ProductDetails w=496 h=hug none layout=column gap=24
+  variant Size=Large
+  variant Size=Small w=350 gap=16 Head/Title.typo={type.h1m} hide=Buy,Facts
+  board Head w=fill h=hug none layout=column gap=8
+    text Kind "Mugs" style=caption
+    text Title "Tide mug" style=h1
+    board Rating w=fill h=hug none layout=row gap=8 align-items=center
+      use Stars name=Stars
+      text Count "4.8 · 126 reviews" style=small
+        on click "Scrolls to the reviews, under the details"
+  text Price "£24" style=priceL
+  text About "Thrown on the wheel and dipped in our Tide glaze, a deep sea blue that pools darker at the rim. Holds 350 ml." style=bodyMuted w=fill
+  board Glaze w=fill h=hug none layout=column gap=12
+    text Label "Glaze: Tide" style=label
+    board Swatches w=fill h=hug none layout=row gap=8
+      use Swatch name=Tide
+      use Swatch name=Moss Selected=No Glaze=moss
+        on click set Selected=Yes "Picks Moss: the photo, the name and the stock change"
+      use Swatch name=Ember Selected=No Glaze=ember
+      use Swatch name=Oat Selected=No Glaze=oat
+  board Buy w=fill h=hug none layout=row gap=12
+    use Stepper name=Qty Count="2"
+      on Plus click "Up to the stock left: 8 in this glaze"
+    use Button w=fill name=Add Label="Add to cart"
+  board Facts w=fill h=hug none layout=column gap=4
+    text Ship "Free delivery over £75 · ships in 2 working days" style=small
+    text Care "Dishwasher and microwave safe" style=small
+
+component Stepper w=hug h=40 none r={radius.pill} stroke={color.line.strong}/1 layout=row align-items=center padding=0,4
+  board Minus 32x32 none r=16
+    path Line "M10,16 H22" stroke={color.fg.default}/1.75 cap=round
+  text Count 28x40 "1" typo={type.ui} {color.fg.default} align=center valign=center
+  board Plus 32x32 none r=16
+    path Line "M10,16 H22 M16,10 V22" stroke={color.fg.default}/1.75 cap=round
+
+# A line of the cart. On a phone the quantity and the price go under the
+# name (Controls), instead of in their own columns.
+component CartLine w=772 h=hug none layout=row gap=20 align-items=center padding=20,0
+  variant Size=Large
+  variant Size=Small w=350 gap=14 align-items=start padding=16,0 Photo.w=88 Photo.h=88 hide=Qty,Price show=Info/Controls
+  image Photo w=112 h=112 "images/tide-mug.png" r={radius.md}
+  board Info w=fill h=hug none layout=column gap=4
+    text Name "Tide mug" typo={type.ui} {color.fg.default}
+    text Detail "Tide glaze · 350 ml" style=small
+    board Controls w=fill h=hug none layout=row justify-content=space-between align-items=center padding=8,0,4,0 hidden
+      use Stepper name=QtyS Count="2"
+      text PriceS "£48.00" style=price
+    text Remove "Remove" style=link
+  use Stepper name=Qty Count="2"
+  text Price w=88 "£48.00" style=price align=right
+
+component SummaryLine w=360 h=hug none layout=row justify-content=space-between align-items=center
+  variant Kind=Line
+  variant Kind=Total Label.typo={type.h3} Label.color={color.fg.default} Value.typo={type.h3}
+  text Label "Subtotal" style=bodyMuted
+  text Value "£80.00" style=body
+
+component MiniLine w=332 h=hug none layout=row gap=12 align-items=center
+  image Photo w=56 h=56 "images/tide-mug.png" r={radius.sm}
+  board Text w=fill h=hug none layout=column gap=2
+    text Name "Tide mug" style=label
+    text Detail "Tide · 2 pieces" style=small
+  text Price "£48.00" style=label
+
+component OrderSummary w=380 h=hug {color.bg.surface} r={radius.lg} stroke={color.line.default}/1 layout=column gap=12 padding=24
+  variant List=Hide
+  variant List=Show show=Items
+  text Title "Order summary" style=h3
+  board Items w=fill h=hug none layout=column gap=12 hidden
+    use MiniLine w=fill name=Tide
+    use MiniLine w=fill name=Shore Photo="images/shore-bowl.png" Text/Name="Shore bowl" Text/Detail="Seafoam · 1 piece" Price="£32.00"
+    rect Rule w=fill h=1 {color.line.default}
+  use SummaryLine w=fill name=Subtotal Label="Subtotal · 3 pieces"
+  use SummaryLine w=fill name=Delivery Label="Delivery" Value="Free"
+  rect Rule w=fill h=1 {color.line.default}
+  use SummaryLine w=fill Kind=Total name=Total Label="Total"
+  text Tax "Including VAT of £13.33" style=small
+
+# On a phone, checkout folds the summary into one line.
+component SummaryToggle w=350 h=48 {color.bg.subtle} r={radius.md} layout=row justify-content=space-between align-items=center padding=0,16
+  text Label "Show the order summary" style=link
+  text Total "£80.00" style=label
+
+component SecureNote w=380 h=hug none layout=row gap=8 align-items=center
+  use IconLock name=Lock
+  text Text "Secure checkout: card, Apple Pay or Google Pay" style=small w=fill
+
+component DeliveryRecap w=380 h=hug {color.bg.surface} r={radius.lg} stroke={color.line.default}/1 layout=column gap=8 padding=24
+  board Head w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text Title "Delivering to" style=h3
+    text Change "Change" style=link
+  text Address "Ana Ruiz\n12 Harbour Road, Bristol BS1 4RN" style=smallInk w=fill
+  text Method "Standard delivery: free, 3 to 5 working days" style=small w=fill
+
+# Checkout's three steps; the current one is filled, the done ones ticked.
+component Step w=hug h=24 none layout=row gap=8 align-items=center
+  variant State=Current
+  variant State=Done Dot={color.ok.text} hide=Dot/Num show=Dot/Tick
+  variant State=Next Dot={color.bg.subtle} Dot/Num.color={color.fg.muted} Label.color={color.fg.muted}
+  board Dot 24x24 {color.action.bg} r=12 layout=row justify-content=center align-items=center
+    text Num "1" typo={type.badge} {color.fg.onAction}
+    path Tick "M0,4 L3.5,7.5 L10,0" stroke={color.bg.page}/2 cap=round hidden
+  text Label "Delivery" style=label
+
+component Steps w=hug h=hug none layout=row gap=12 align-items=center
+  variant At=Delivery
+  variant At=Payment One.State=Done Two.State=Current
+  variant At=Done One.State=Done Two.State=Done Three.State=Done
+  use Step name=One
+  rect Bar1 20x2 {color.line.strong} r=1
+  use Step name=Two State=Next Dot/Num="2" Label="Payment"
+  rect Bar2 20x2 {color.line.strong} r=1
+  use Step name=Three State=Next Dot/Num="3" Label="Done"
+
+component Digit 48x56 {color.bg.surface} r={radius.md} stroke={color.line.strong}/1
+  variant State=Filled
+  variant State=Focus stroke={color.action.bg}/2 hide=Num show=Caret
+  variant State=Empty hide=Num
+  text Num 0,0 48x56 "4" typo={type.digit} {color.fg.default} align=center valign=center
+  rect Caret 23,17 2x22 {color.action.bg} hidden
+
+component MailBadge 64x64 {color.action.soft} r=32
+  rect Envelope 18,21 28x22 none r=3 stroke={color.accent.text}/2
+  path Flap "M20,24 L32,33 L44,24" stroke={color.accent.text}/2 cap=round
+
+component DoneBadge 64x64 {color.ok.soft} r=32
+  path Tick "M21,33 L28.5,40.5 L43,25" stroke={color.ok.text}/3 cap=round
+
+# Signing up: what the form does is the same on both; where it leads is on
+# each page's copy.
+component SignUpForm w=420 h=hug none layout=column gap=20
+  variant Account=New
+  variant Account=Taken Email.State=Error
+  use Field w=fill name=Name Label="Full name" Box/Value="Ana Ruiz"
+  use Field w=fill name=Email
+  board Password w=fill h=hug none layout=column gap=8
+    note "At least 8 characters. The bar shows how hard it is to guess as the user types; under 8, Create account says why."
+    use Field w=fill name=Field State=Focus Label="Password" Box/Value="••••••••••"
+    board Strength w=fill h=4 none layout=row gap=4
+      rect Seg1 w=fill h=4 {color.ok.text} r=2
+      rect Seg2 w=fill h=4 {color.ok.text} r=2
+      rect Seg3 w=fill h=4 {color.line.default} r=2
+    text Hint "Good: 10 characters, with a number" style=small
+  use Checkbox w=fill name=News Checked=No
+    note "Optional, and off until ticked."
+  use Button w=fill name=Create Label="Create account"
+  text Terms "By creating an account you agree to the terms and the privacy policy." style=small w=fill
+
+component VerifyForm w=420 h=hug none layout=column gap=24 align-items=center
+  board Digits w=hug h=hug none layout=row gap=8
+    note "Typing or pasting fills the boxes; the sixth digit sends the code."
+    use Digit name=D1
+    use Digit name=D2 Num="2"
+    use Digit name=D3 Num="7"
+    use Digit name=D4 State=Focus
+    use Digit name=D5 State=Empty
+    use Digit name=D6 State=Empty
+  use Button w=fill name=Verify Label="Verify and continue"
+  board Resend w=hug h=hug none layout=row gap=6
+    text Ask "Didn't get it?" style=small
+    text Link "Send a new code" style=link
+      on click "Sends a new code; again only after 30 seconds"
+
+# The sign-up page's picture on a desktop: the four mugs and the offer.
+component JoinPanel w=684 h=hug {color.bg.subtle} r={radius.xl} layout=column gap=24 padding=32
+  board Mugs w=fill h=hug none layout=grid cols=2 gap=16
+    image Tide w=fill h=260 "images/tide-mug.png" r={radius.lg}
+    image Moss w=fill h=260 "images/moss-mug.png" r={radius.lg}
+    image Ember w=fill h=260 "images/ember-mug.png" r={radius.lg}
+    image Oat w=fill h=260 "images/oat-mug.png" r={radius.lg}
+  text Pitch "10% off your first order, and first pick of every new batch." style=h2 w=fill
+
+component DeliveryForm w=640 h=hug none layout=column gap=32
+  board Contact w=fill h=hug none layout=column gap=16
+    text Title "Contact" style=h3
+    use Field w=fill name=Email
+      note "Order emails go here. Signed in, it is the account's email."
+  board Address w=fill h=hug none layout=column gap=16
+    text Title "Delivery address" style=h3
+    use Field w=fill name=Name Label="Full name" Box/Value="Ana Ruiz"
+    use Field w=fill name=Street Label="Address" Box/Value="12 Harbour Road"
+      note "Typing suggests whole addresses; picking one fills in the town and the postcode."
+    board Town w=fill h=hug none layout=row gap=16
+      use Field w=fill name=City Label="Town or city" Box/Value="Bristol"
+      use Field w=fill name=Postcode Label="Postcode" Box/Value="BS1 4RN"
+  board Method w=fill h=hug none layout=column gap=12
+    text Title "Delivery" style=h3
+    use Option w=fill name=Standard
+    use Option w=fill name=Express Selected=No Text/Title="Express delivery" Text/Detail="Next working day, ordered by 2 pm" Price="£6.95"
+
+component PaymentForm w=640 h=hug none layout=column gap=16
+  note "The card fields are the card provider's, in frames of their own: the number never reaches the shop's servers."
+  text Title "Card" style=h3
+  use Field w=fill name=Number Label="Card number" Box/Value="4242 4242 4242 4242"
+  board Row w=fill h=hug none layout=row gap=16
+    use Field w=fill name=Expiry Label="Expiry" Box/Value="08 / 28"
+    use Field w=fill name=Code State=Focus Label="Security code" Box/Value="12"
+  use Field w=fill name=Holder Label="Name on card" Box/Value="Ana Ruiz"
+  use Checkbox w=fill name=Billing Label="The billing address is the delivery address"
+    on click set Checked=No "Unticked, the billing address fields show under it"
+
+# Added to the cart: a dialog on a desktop, a sheet on a phone.
+component AddedToCart w=432 h=hug none layout=column gap=20
+  board Head w=fill h=hug none layout=row gap=12 align-items=center
+    board Done 32x32 {color.ok.soft} r=16
+      path Tick "M10,16.5 L14,20.5 L22,11.5" stroke={color.ok.text}/2 cap=round
+    text Title "Added to your cart" style=h3 w=fill
+    use IconButton Icon=Close name=Close
+  use MiniLine w=fill name=Item
+  rect Rule w=fill h=1 {color.line.default}
+  board Total w=fill h=hug none layout=row justify-content=space-between align-items=center
+    text Label "Your cart · 3 pieces" style=bodyMuted
+    text Value "£80.00" style=label
+  board Actions w=fill h=hug none layout=row gap=12
+    use Button w=fill name=Keep Kind=Secondary Label="Keep shopping"
+    use Button w=fill name=View Label="View cart"
