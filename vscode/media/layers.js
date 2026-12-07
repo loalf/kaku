@@ -177,6 +177,13 @@
     return map.layers.filter((l) => l.kind === 'board' && !l.path.includes('/'));
   }
 
+  /** The flows (`start=`): `{name, screen}`, in drawing order. */
+  function flowsOf(map) {
+    return screensOf(map)
+      .filter((s) => s.start)
+      .map((s) => ({ name: s.start, screen: s }));
+  }
+
   /** The screen layer `l` is on (itself, for a screen). */
   function screenOf(map, l) {
     const top = l.path.split('/')[0];
@@ -313,6 +320,7 @@
   exports.crosses = crosses;
   exports.noteSummary = noteSummary;
   exports.screensOf = screensOf;
+  exports.flowsOf = flowsOf;
   exports.screenOf = screenOf;
   exports.hotspots = hotspots;
   exports.hotspotAt = hotspotAt;

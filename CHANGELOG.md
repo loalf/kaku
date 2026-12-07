@@ -15,7 +15,8 @@ version number.
   or an agent, or JSON.
 - The preview pins the layers with lines (*Notes*), draws arrows between
   screens (*Flows*), and plays them (*Play*): one screen at a time,
-  following the lines as you click, onto other pages too.
+  following the lines as you click, onto other pages too. With several
+  flows on the page, it asks which one to play.
 - VS Code shows the screen a `go` or `open` leads to, what leads to a
   screen and from it, and a component's lines on its `use` lines, when
   you hover them.

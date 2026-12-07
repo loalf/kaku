@@ -52,7 +52,8 @@ drawings in VS Code. You get:
   a pin for its lines, and a line to go to it), *Flows* draws an arrow from
   each `go` and `open` to its screen, and *Play* shows one screen at a time
   and follows the lines as you click, hover and press keys, onto other
-  pages too. A click on nothing flashes what can be clicked; Escape stops.
+  pages too. With several flows (`start=`) on the page, *Play* asks which
+  one; *Play from here*, in a screen's right-click menu, starts anywhere. A click on nothing flashes what can be clicked; Escape stops.
 - **Hovers.** In the code, hover `go BOARD` or `open BOARD` to see that
   screen (its size, notes, what it leads to and what leads to it), a
   screen's name for the same, and a `use` line's component for the lines

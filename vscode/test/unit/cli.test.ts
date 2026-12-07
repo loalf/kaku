@@ -33,6 +33,7 @@ const {
   reference,
   screenOf,
   screensOf,
+  flowsOf,
   shortId,
   shortPath,
 } = require('../../../media/layers.js');
@@ -291,6 +292,12 @@ test('a lifted arrow arches up, and crosses finds the boards in between', () => 
 
 test('Play finds screens, the screen a layer is on, and its hotspots topmost first', () => {
   assert.deepEqual(screensOf(flowMap).map((l: { id: string }) => l.id), ['a', 'b']);
+  assert.deepEqual(flowsOf(flowMap), []);
+  const started = { ...flowMap, layers: flowMap.layers.map((l) => (l.id === 'b' ? { ...l, start: 'Checkout' } : l)) };
+  assert.deepEqual(
+    flowsOf(started).map((f: { name: string; screen: { id: string } }) => [f.name, f.screen.id]),
+    [['Checkout', 'b']],
+  );
   assert.equal(screenOf(flowMap, flowMap.layers[1]).id, 'a');
   assert.equal(screenOf(flowMap, flowMap.layers[0]).id, 'a');
   assert.equal(screenOf(flowMap, flowMap.layers[4]), undefined);

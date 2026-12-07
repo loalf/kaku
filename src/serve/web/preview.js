@@ -766,6 +766,11 @@
   const playSpots = document.createElement('div');
   /** The screen Play started on, for Start over. */
   let playStart;
+  /** The flow Play started, by name, if it started one. */
+  let playFlow;
+  /** The menu of flows the ▷ button opened, and whether it was open when the last press began. */
+  let playMenu;
+  let playMenuWasOpen = false;
   /** The screens shown, the base first: `{layer, x, y, k, el, canvas, img}` in stage pixels. */
   let shots = [];
   /** The timers of the top screen's `after=` lines. */
@@ -790,25 +795,61 @@
     return map ? map.layers.find((l) => l.id === id) : undefined;
   }
 
+  /** The screen in the middle of a zoomed-in view, if there is one. */
+  function screenInView() {
+    if (zoom === 'fit' || !image.naturalWidth) {
+      return undefined;
+    }
+    const k = cssPerUnit();
+    const x = map.x + (stage.clientWidth / 2 - view.x) / k;
+    const y = map.y + (stage.clientHeight / 2 - view.y) / k;
+    return L.screensOf(map).find((s) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height);
+  }
+
   /**
-   * Where to start: the screen in the middle of a zoomed-in view, else the
-   * page's first flow, else the first screen whose lines act, else the first.
+   * Where to start when there is no choice to make: the screen in view, else
+   * the page's flow, else the first screen whose lines act, else the first.
    */
   function startScreen() {
     const screens = L.screensOf(map);
-    if (zoom !== 'fit' && image.naturalWidth) {
-      const k = cssPerUnit();
-      const x = map.x + (stage.clientWidth / 2 - view.x) / k;
-      const y = map.y + (stage.clientHeight / 2 - view.y) / k;
-      const mid = screens.find((s) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height);
-      if (mid) {
-        return mid;
-      }
-    }
-    return screens.find((s) => s.start) || screens.find((s) => L.hotspots(map, s.id).length) || screens[0];
+    return (
+      screenInView() ||
+      screens.find((s) => s.start) ||
+      screens.find((s) => L.hotspots(map, s.id).length) ||
+      screens[0]
+    );
   }
 
-  function startPlay(screen) {
+  /**
+   * The ▷ button: with several flows on the page (or a flow and a screen in
+   * view that doesn't start one), a menu to pick where to start; otherwise
+   * Play starts straight away.
+   */
+  function choosePlay() {
+    if (!map || !image.naturalWidth) {
+      return;
+    }
+    const flows = L.flowsOf(map);
+    const mid = screenInView();
+    const items = flows.map((f) => ({
+      label: f.name,
+      detail: L.shortPath(f.screen.path),
+      run: () => startPlay(f.screen, f.name),
+    }));
+    if (mid && !mid.start) {
+      items.push('separator', { label: 'From the screen in view', detail: L.shortPath(mid.path), run: () => startPlay(mid) });
+    }
+    if (flows.length < 2 && !(flows.length === 1 && mid && !mid.start)) {
+      startPlay();
+      return;
+    }
+    closeMenus();
+    const r = $('play').getBoundingClientRect();
+    playMenu = openMenu(items, r.left, r.bottom + 4, { title: 'Play', sub: 'Where to start' });
+    playMenu.querySelector('.menu-item')?.focus();
+  }
+
+  function startPlay(screen, flow) {
     if (!map || !image.naturalWidth) {
       return;
     }
@@ -817,6 +858,7 @@
       showToast({ kind: 'error', text: 'Nothing to play: the page has no boards' });
       return;
     }
+    playFlow = flow || screen.start;
     closeNoteCard();
     closeMenus();
     showHover(undefined);
@@ -1021,8 +1063,8 @@
     const top = shots[shots.length - 1];
     // The screen, and what is open over it.
     const names = shots.map((sh) => sh.layer.path).join(' › ');
-    $('play-screen').textContent = names;
-    $('play-screen').title = names;
+    $('play-screen').textContent = playFlow ? `${playFlow}: ${names}` : names;
+    $('play-screen').title = playFlow ? `The flow ${playFlow}: ${names}` : names;
     $('play-back').disabled = !(play.overlays.length || play.history.length);
     const whens = $('play-whens');
     whens.replaceChildren();
@@ -1242,7 +1284,24 @@
     }
   }
 
-  $('play').addEventListener('click', () => (play ? stopPlay() : startPlay()));
+  // A press on ▷ while its menu is open only closes the menu (the window's
+  // press listener closes it before the click).
+  window.addEventListener(
+    'pointerdown',
+    () => (playMenuWasOpen = !!playMenu && menus.includes(playMenu)),
+    true,
+  );
+  $('play').addEventListener('click', () => {
+    if (playMenuWasOpen) {
+      playMenuWasOpen = false;
+      return;
+    }
+    if (play) {
+      stopPlay();
+    } else {
+      choosePlay();
+    }
+  });
   $('play-stop').addEventListener('click', stopPlay);
   $('play-back').addEventListener('click', () => {
     if (play) {
