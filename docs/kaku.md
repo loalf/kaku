@@ -472,8 +472,10 @@ leave them out.
 
 The preview (VS Code, `kaku serve`, kaku-viewer) shows them too: *Notes*
 pins each layer that has lines, *Flows* draws an arc for each way from a
-screen to a board (onward above the screens, back below them, to another
-row along the gaps between rows and the left margin; a link a component
+screen to a board (straight to the screen next to it, onward in a lane
+above the screens, back in one below them, to another row along the gaps
+between rows and the left margin; one arc for all the ways from a screen
+to a board; a link a component
 gives three screens or more, like a header's, is a tag on its board's
 name instead ("from 9 screens"); point at a screen to bring its arcs forward, or at
 a tag for its links), and *Play* (▷, or *Play from here* on a screen's menu) shows one

@@ -108,13 +108,14 @@
   }
 
   /**
-   * The links gathered into arcs, one for each screen, board, kind (`go`,
-   * `open` or `when`) and trigger or condition: `{from, to, kind, label,
-   * layers, notes, shared}`, with `from` the screen, `to` the board's layer
-   * (undefined when it is on another page) and `layers` the layers the
-   * lines are on. The lines a component gives many screens (sharedLines)
-   * make arcs of their own, `shared`. The label: a when line's condition,
-   * a trigger other than a click, and how many layers share the arc (`×4`).
+   * The links gathered into arcs, one for each screen and board the lines
+   * lead between, whatever starts them, and one for each `when` condition:
+   * `{from, to, kind, label, layers, notes, shared}`, with `from` the
+   * screen, `to` the board's layer (undefined when it is on another page)
+   * and `layers` the layers the lines are on. The lines a component gives
+   * many screens (sharedLines) make arcs of their own, `shared`. The label:
+   * a when line's condition, or the triggers when one is not a click
+   * (`key Enter · click`), and how many layers share the arc (`×4`).
    */
   function arcs(map) {
     const byId = new Map(map.layers.map((l) => [l.id, l]));
@@ -126,17 +127,25 @@
       const n = link.note;
       const kind = n.kind === 'when' ? 'when' : (n.action || '').startsWith('open') ? 'open' : 'go';
       const how = n.kind === 'when' ? n.condition : n.trigger;
+      // A click and a key that both go to the cart are one arc.
+      const way = kind === 'when' ? `when|${how}` : 'on';
       const from = byId.get(link.from.screenId);
       if (!from) {
         continue;
       }
       const isShared = !!link.to && shared.has(link.note);
-      const key = `${from.id}|${n.targetId}|${kind}|${how}|${isShared}`;
+      const key = `${from.id}|${n.targetId}|${way}|${isShared}`;
       let arc = found.get(key);
       if (!arc) {
-        arc = { from, to: link.to, target: n.target, kind, how, shared: isShared, layers: [], notes: [] };
+        arc = { from, to: link.to, target: n.target, kind, how, hows: [], shared: isShared, layers: [], notes: [] };
         found.set(key, arc);
         out.push(arc);
+      }
+      if (kind !== arc.kind) {
+        arc.kind = 'go';
+      }
+      if (!arc.hows.includes(how)) {
+        arc.hows.push(how);
       }
       if (!arc.layers.includes(link.from)) {
         arc.layers.push(link.from);
@@ -145,12 +154,13 @@
     }
     for (const arc of out) {
       const parts = [];
+      const words = arc.hows.filter(Boolean);
       if (arc.kind === 'when') {
         parts.push(`when ${arc.how}`);
-      } else if (arc.how && arc.how !== 'click') {
-        parts.push(triggerWords(arc.how));
+      } else if (words.some((h) => h !== 'click')) {
+        parts.push(...words.map(triggerWords));
       }
-      if (arc.layers.length > 1) {
+      if (arc.layers.length > Math.max(1, parts.length)) {
         parts.push(`×${arc.layers.length}`);
       }
       arc.label = parts.join(' · ');
@@ -248,19 +258,20 @@
   }
 
   /**
-   * The paths of `list` (`{from, to}` screen ids, in order). In a row,
-   * onward arcs leave the right side of their screen and enter the left
-   * side of the board they lead to, over the screens in between; arcs back
-   * leave the bottom and dip below the screens in between into the board's
-   * bottom. To another row, an arc goes down into the gap under its row
-   * (up a row, out of its left side into the gap above it), along the gap,
-   * along the left margin to the board's row when that is further, and
-   * into the board's left side: no line crosses a screen. Arcs that share
-   * a side sit apart, the longer ones outside the shorter ones, and those
-   * in a gap or the margin in lanes. `boxes`: every screen's `{x, y, w, h}`
-   * by id, in the units of the paths; `lane`, how far apart the lanes are
-   * (closer for a bundle of arcs). Returns `{d, mid, start, end}` for each
-   * arc, with `mid` the top (or bottom) of the arc, for its label.
+   * The paths of `list` (`{from, to}` screen ids, in order). Between
+   * neighbours in a row, a straight line crosses the gap, side to side.
+   * Further along the row, it rises in the gap after its screen to a lane
+   * over the row, above the screens' names, and comes down in the gap
+   * before the board into its left side. Back along the row, it leaves the bottom,
+   * runs in a lane under the row and comes up into the board's bottom. To
+   * another row, it goes down into the gap under its row (up a row, out of
+   * its left side into the gap above it), along the gap, along the left
+   * margin to the board's row when that is further, and into the board's
+   * left side. No line crosses a screen. The lanes of one gap are nested,
+   * the longer outside the shorter, so they don't cross. `boxes`: every
+   * screen's `{x, y, w, h}` by id, in the units of the paths; `lane`, how
+   * far apart the lanes are (closer for a bundle of arcs). Returns `{d,
+   * mid, start, end}` for each arc, with `mid` where its label goes.
    */
   function routeArcs(list, boxes, lane = LANE_STEP) {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -268,7 +279,17 @@
     const rows = rowsOf(boxes);
     const rowOf = new Map();
     rows.forEach((row, i) => row.ids.forEach((id) => rowOf.set(id, i)));
-    const dirs = list.map(({ from, to }) => {
+    // What lies between two x positions in a screen's row, besides the two screens.
+    const between = (i, x0, x1) =>
+      [...boxes.entries()].filter(
+        ([id, b]) =>
+          id !== list[i].from &&
+          id !== list[i].to &&
+          rowOf.get(id) === rowOf.get(list[i].from) &&
+          b.x + b.w > x0 &&
+          b.x < x1,
+      );
+    const dirs = list.map(({ from, to }, i) => {
       const s = boxes.get(from);
       const t = boxes.get(to);
       const rs = rowOf.get(from);
@@ -276,16 +297,20 @@
       if (rs !== rt) {
         return rt > rs ? 'rowDown' : 'rowUp';
       }
+      // To the screen next to it: a straight line across the gap.
       if (t.x >= s.x + s.w) {
-        return 'on';
+        return between(i, s.x + s.w, t.x).length ? 'over' : 'on';
       }
       if (t.x + t.w <= s.x) {
-        return 'back';
+        return between(i, t.x + t.w, s.x).length ? 'back' : 'beside';
       }
       return t.y >= s.y + s.h / 2 ? 'down' : 'up';
     });
-    // The arcs on each side of each screen, the farthest first. An arc
-    // from another row comes into the left side, as an onward one does.
+    const near = (i) => dirs[i] === 'on' || dirs[i] === 'beside';
+    // The ports on each side of each screen; a straight line to the
+    // screen next to it at the same height on both.
+    const sideOut = { on: 'R', over: 'R', beside: 'L', back: 'bottom|out', rowDown: 'below', rowUp: 'left|out', down: 'down', up: 'up' };
+    const sideIn = { on: 'L', over: 'L', beside: 'R', back: 'bottom|in', rowDown: 'L', rowUp: 'L', down: 'down|in', up: 'up|in' };
     const sides = new Map();
     const reach = (i) => {
       const s = boxes.get(list[i].from);
@@ -299,40 +324,77 @@
       sides.get(key).push(i);
     };
     list.forEach(({ from, to }, i) => {
-      const d = dirs[i];
-      add(`${from}|${d}|out`, i);
-      add(`${to}|${d === 'rowDown' || d === 'rowUp' ? 'on' : d}|in`, i);
+      add(`${from}|${sideOut[dirs[i]]}`, i);
+      add(`${to}|${sideIn[dirs[i]]}`, i);
     });
-    for (const v of sides.values()) {
-      v.sort((a, b) => reach(b) - reach(a) || a - b);
+    for (const [key, v] of sides) {
+      if (key.endsWith('|bottom|out') || key.endsWith('|bottom|in')) {
+        // Back under the row: the shorter arcs inside, nearer the corner they turn at.
+        v.sort((a, b) => reach(a) - reach(b) || a - b);
+      } else if (key.endsWith('|L') || key.endsWith('|R')) {
+        // Those that come down from over the row first, the farthest
+        // highest; then the straight lines, onward above back, below the
+        // first so that they don't cross their way down; then those that
+        // come up from below.
+        const rank = (i) => (dirs[i] === 'on' ? 1 : dirs[i] === 'beside' ? 2 : dirs[i] === 'rowUp' ? 3 : 0);
+        v.sort((a, b) => rank(a) - rank(b) || (near(a) ? a - b : reach(b) - reach(a)) || a - b);
+      } else {
+        v.sort((a, b) => reach(b) - reach(a) || a - b);
+      }
     }
     const slot = (key, i) => sides.get(key).indexOf(i);
-    // What lies between two x positions in a screen's row, besides the two screens.
-    const between = (i, x0, x1) =>
-      [...boxes.entries()]
-        .filter(
-          ([id, b]) =>
-            id !== list[i].from &&
-            id !== list[i].to &&
-            rowOf.get(id) === rowOf.get(list[i].from) &&
-            b.x + b.w > x0 &&
-            b.x < x1,
-        )
-        .map(([, b]) => b);
-
-    const crossing = planRows(list, dirs, boxes, rows, rowOf, (key, i) => slot(key, i), clamp, lane);
-
-    return list.map(({ from, to }, i) => {
+    const port = (i) => {
+      const { from, to } = list[i];
       const s = boxes.get(from);
       const t = boxes.get(to);
+      const so = slot(`${from}|${sideOut[dirs[i]]}`, i);
+      const ti = slot(`${to}|${sideIn[dirs[i]]}`, i);
+      const side = (b, k) => clamp(b.y + PORT_FROM_TOP + k * PORT_STEP, b.y + 4, b.y + b.h - 4);
+      switch (dirs[i]) {
+        case 'on':
+        case 'beside': {
+          // Level: as high on both, within both.
+          const top = Math.max(s.y, t.y);
+          const foot = Math.min(s.y + s.h, t.y + t.h);
+          const y = clamp(top + PORT_FROM_TOP + Math.max(so, ti) * PORT_STEP, top + 4, Math.max(top + 4, foot - 4));
+          return dirs[i] === 'on'
+            ? { a: { x: s.x + s.w, y }, b: { x: t.x, y } }
+            : { a: { x: s.x, y }, b: { x: t.x + t.w, y } };
+        }
+        case 'over':
+          return { a: { x: s.x + s.w, y: side(s, so) }, b: { x: t.x, y: side(t, ti) } };
+        case 'back':
+          return {
+            a: { x: clamp(s.x + 16 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: s.y + s.h },
+            b: { x: clamp(t.x + t.w - 16 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: t.y + t.h },
+          };
+        case 'rowDown':
+          return { a: { x: clamp(s.x + s.w / 2 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: s.y + s.h }, b: { x: t.x, y: side(t, ti) } };
+        case 'rowUp':
+          return { a: { x: s.x, y: clamp(s.y + s.h - 20 - so * PORT_STEP, s.y + 4, s.y + s.h - 4) }, b: { x: t.x, y: side(t, ti) } };
+        default: {
+          const down = dirs[i] === 'down';
+          return {
+            a: { x: clamp(s.x + s.w / 2 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: down ? s.y + s.h : s.y },
+            b: { x: clamp(t.x + t.w / 2 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: down ? t.y : t.y + t.h },
+          };
+        }
+      }
+    };
+    const ports = list.map((_, i) => port(i));
+    const corners = planLanes(list, dirs, ports, boxes, rows, rowOf, clamp, lane);
+
+    return list.map((_, i) => {
+      const { a, b } = ports[i];
       const dir = dirs[i];
-      if (dir === 'rowDown' || dir === 'rowUp') {
-        const { d, pts } = roundedPath(crossing.get(i), r);
-        // The label on the longest run along a gap.
+      if (corners.has(i)) {
+        const { d, pts } = roundedPath(corners.get(i), r);
+        // The label on the lane over (or under) the row, or the longest run
+        // along a gap.
         let mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-        let best = -1;
+        let best = -Infinity;
         for (let k = 1; k < pts.length; k++) {
-          const run = Math.abs(pts[k].x - pts[k - 1].x);
+          const run = dir === 'over' ? -pts[k].y : dir === 'back' ? pts[k].y : Math.abs(pts[k].x - pts[k - 1].x);
           if (pts[k].y === pts[k - 1].y && run > best) {
             best = run;
             mid = { x: (pts[k].x + pts[k - 1].x) / 2, y: pts[k].y };
@@ -340,60 +402,16 @@
         }
         return { d, mid, start: pts[0], end: pts[pts.length - 1] };
       }
-      const so = slot(`${from}|${dir}|out`, i);
-      const ti = slot(`${to}|${dir}|in`, i);
-      if (dir === 'on') {
-        const a = { x: s.x + s.w, y: clamp(s.y + PORT_FROM_TOP + so * PORT_STEP, s.y + 4, s.y + s.h - 4) };
-        const b = { x: t.x, y: clamp(t.y + PORT_FROM_TOP + ti * PORT_STEP, t.y + 4, t.y + t.h - 4) };
-        const over = between(i, a.x, b.x).filter((o) => o.y + o.h > Math.min(a.y, b.y));
-        const base = (a.y + b.y) / 2;
-        let h;
-        if (over.length || list[i].tall) {
-          // Over the headers, but under the row above.
-          const row = rowOf.get(from);
-          const roof = row > 0 ? rows[row - 1].bottom + 6 : -Infinity;
-          const ceiling = Math.max(roof, Math.min(...over.map((o) => o.y), s.y, t.y) - CLEAR_ABOVE - so * PORT_STEP);
-          h = Math.max(36, (base - ceiling) / 0.75);
-        } else {
-          h = 30 + so * PORT_STEP;
-        }
-        // Out of the side and into the other one level, so that the head
-        // points into the board: up to the top, across, and down.
-        const gap = b.x - a.x;
-        const top = base - 0.75 * h;
-        const m = (a.x + b.x) / 2;
-        const k = Math.min(gap / 2, Math.max(16, h * 0.6));
+      if (dir === 'on' || dir === 'beside') {
+        // To the screen next to it: straight across the gap.
         return {
-          d:
-            `M${r(a.x)},${r(a.y)} C${r(a.x + k)},${r(a.y)} ${r(a.x + k)},${r(top)} ${r(m)},${r(top)}` +
-            ` C${r(b.x - k)},${r(top)} ${r(b.x - k)},${r(b.y)} ${r(b.x)},${r(b.y)}`,
-          mid: { x: m, y: top },
+          d: `M${r(a.x)},${r(a.y)} L${r(b.x)},${r(b.y)}`,
+          mid: { x: (a.x + b.x) / 2, y: a.y },
           start: a,
           end: b,
         };
       }
-      if (dir === 'back') {
-        const a = { x: clamp(s.x + 16 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: s.y + s.h };
-        const b = { x: clamp(t.x + t.w - 16 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: t.y + t.h };
-        const under = between(i, b.x, a.x).filter((o) => o.y < Math.max(a.y, b.y) + CLEAR_BELOW);
-        const foot = Math.max(a.y, b.y, ...under.map((o) => o.y + o.h));
-        // Above the headers of the row below.
-        const row = rowOf.get(from);
-        const floor = row < rows.length - 1 ? rows[row + 1].top - CLEAR_ABOVE - 4 : Infinity;
-        const h = Math.min(36 + so * PORT_STEP + Math.min(80, (a.x - b.x) * 0.06), Math.max(12, (floor - foot) / 0.75));
-        let d = `M${r(a.x)},${r(a.y)}`;
-        if (foot > a.y) {
-          d += ` L${r(a.x)},${r(foot)}`;
-        }
-        d += ` C${r(a.x)},${r(foot + h)} ${r(b.x)},${r(foot + h)} ${r(b.x)},${r(foot)}`;
-        if (foot > b.y) {
-          d += ` L${r(b.x)},${r(b.y)}`;
-        }
-        return { d, mid: { x: (a.x + b.x) / 2, y: foot + 0.75 * h }, start: a, end: b };
-      }
       const down = dir === 'down';
-      const a = { x: clamp(s.x + s.w / 2 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: down ? s.y + s.h : s.y };
-      const b = { x: clamp(t.x + t.w / 2 - ti * PORT_STEP, t.x + 4, t.x + t.w - 4), y: down ? t.y : t.y + t.h };
       const c = Math.max(24, Math.abs(b.y - a.y) / 2) * (down ? 1 : -1);
       return {
         d: `M${r(a.x)},${r(a.y)} C${r(a.x)},${r(a.y + c)} ${r(b.x)},${r(b.y - c)} ${r(b.x)},${r(b.y)}`,
@@ -405,22 +423,30 @@
   }
 
   /**
-   * The corner points of the arcs between rows (`rowDown`, `rowUp`), by
-   * index into `list`. Gap `g` is the one above row `g` (gap 0 above the
-   * first row, the last one under the last row); each arc runs along one
-   * gap, or two with the margin between them, in a lane of its own.
+   * The corner points of the arcs that run in lanes (`over`, `back`,
+   * `rowDown`, `rowUp`), by index into `list`. Gap `g` is the one above row
+   * `g` (gap 0 above the first row, the last one under the last row). In
+   * a gap, the lanes of arcs that come down into it from the row above lie
+   * high, the shorter nearer the row, and those that go down into the row
+   * below lie low, above that row's names, the shorter nearer them; in the
+   * gap between two screens, the lanes go up and down beside them.
    */
-  function planRows(list, dirs, boxes, rows, rowOf, slot, clamp, lane) {
+  function planLanes(list, dirs, ports, boxes, rows, rowOf, clamp, lane) {
     const plans = new Map();
     const minX = Math.min(...[...boxes.values()].map((b) => b.x));
-    // The free x just left of a screen, in its row: the right side of the
-    // screen before it, or none when it is the first (the margin).
+    const inRow = (id) =>
+      rows[rowOf.get(id)].ids.map((o) => boxes.get(o)).filter((o) => o !== boxes.get(id));
+    // The free x just left (or right) of a screen, in its row: the side of
+    // the screen next to it, or none when there is none (the margin).
     const leftOf = (id) => {
       const b = boxes.get(id);
-      const before = rows[rowOf.get(id)].ids
-        .map((o) => boxes.get(o))
-        .filter((o) => o !== b && o.x + o.w <= b.x + 0.5);
+      const before = inRow(id).filter((o) => o.x + o.w <= b.x + 0.5);
       return before.length ? Math.max(...before.map((o) => o.x + o.w)) : undefined;
+    };
+    const rightOf = (id) => {
+      const b = boxes.get(id);
+      const after = inRow(id).filter((o) => o.x >= b.x + b.w - 0.5);
+      return after.length ? Math.min(...after.map((o) => o.x)) : b.x + b.w + 2 * CLEAR_BELOW;
     };
     const margins = [];
     const gaps = new Map();
@@ -433,21 +459,29 @@
     };
     list.forEach(({ from, to }, i) => {
       const dir = dirs[i];
+      const { a, b } = ports[i];
+      const rs = rowOf.get(from);
+      const rt = rowOf.get(to);
+      if (dir === 'over') {
+        plans.set(i, { dir, a, b });
+        use(columns, `R|${from}`, { i, y: a.y, rise: true });
+        use(gaps, rs, { i, n: 1, end: 'below', span: b.x - a.x });
+        use(columns, `L|${to}`, { i, y: b.y });
+        return;
+      }
+      if (dir === 'back') {
+        plans.set(i, { dir, a, b });
+        use(gaps, rs + 1, { i, n: 1, end: 'above', span: a.x - b.x });
+        return;
+      }
       if (dir !== 'rowDown' && dir !== 'rowUp') {
         return;
       }
-      const s = boxes.get(from);
-      const t = boxes.get(to);
       const down = dir === 'rowDown';
-      const rs = rowOf.get(from);
-      const rt = rowOf.get(to);
-      const so = slot(`${from}|${dir}|out`, i);
-      const ti = slot(`${to}|on|in`, i);
       const plan = {
-        a: down
-          ? { x: clamp(s.x + s.w / 2 + so * PORT_STEP, s.x + 4, s.x + s.w - 4), y: s.y + s.h }
-          : { x: s.x, y: clamp(s.y + s.h - 20 - so * PORT_STEP, s.y + 4, s.y + s.h - 4) },
-        b: { x: t.x, y: clamp(t.y + PORT_FROM_TOP + ti * PORT_STEP, t.y + 4, t.y + t.h - 4) },
+        dir,
+        a,
+        b,
         g1: down ? rs + 1 : rs,
         g2: down ? rt : rt + 1,
         // Up a row, out through the gap left of the screen, or the margin.
@@ -456,17 +490,21 @@
       };
       plan.direct = plan.g1 === plan.g2 && plan.out !== 'margin';
       plan.margin = !plan.direct || plan.in === 'margin';
+      const sx = boxes.get(from).x;
+      const tx = boxes.get(to).x;
       if (plan.out !== 'margin') {
-        use(gaps, plan.g1, { i, end: down ? 'above' : 'below', far: down ? plan.a.x : s.x });
+        const x = down ? a.x : sx;
+        const to1 = plan.direct ? tx : minX;
+        use(gaps, plan.g1, { i, n: 1, end: down ? 'above' : 'below', span: Math.abs(x - to1) });
       }
       if (!plan.direct && plan.in !== 'margin') {
-        use(gaps, plan.g2, { i, end: down ? 'below' : 'above', far: t.x, second: true });
+        use(gaps, plan.g2, { i, n: 2, end: down ? 'below' : 'above', span: tx - minX });
       }
       if (plan.out && plan.out !== 'margin') {
-        use(columns, plan.out, i);
+        use(columns, `L|${plan.out}`, { i, y: a.y, rise: true });
       }
       if (plan.in !== 'margin') {
-        use(columns, plan.in, i);
+        use(columns, `L|${plan.in}`, { i, y: b.y, rise: !down });
       }
       if (plan.margin) {
         margins.push(i);
@@ -474,42 +512,47 @@
       plans.set(i, plan);
     });
 
-    // Lanes along each gap: those whose ends come from above first, the
-    // one reaching furthest right lowest; then those whose ends go below,
-    // the one reaching furthest right highest. So no two cross in a gap.
+    // The lanes along each gap.
     const laneY = new Map();
     for (const [g, entries] of gaps) {
-      entries.sort((p, q) => {
-        if (p.end !== q.end) {
-          return p.end === 'above' ? -1 : 1;
-        }
-        return p.end === 'above' ? p.far - q.far : q.far - p.far;
-      });
+      const high = entries.filter((e) => e.end === 'above').sort((p, q) => p.span - q.span || p.i - q.i);
+      const low = entries.filter((e) => e.end === 'below').sort((p, q) => q.span - p.span || p.i - q.i);
       const top = g > 0 ? rows[g - 1].bottom : -Infinity;
-      const bottom = g < rows.length ? rows[g].top - CLEAR_ABOVE : Infinity;
-      const n = entries.length;
-      let first;
+      let bottom = g < rows.length ? rows[g].top - CLEAR_ABOVE : Infinity;
       let step = lane;
-      if (top === -Infinity) {
-        first = bottom - 12 - (n - 1) * lane;
-      } else if (bottom === Infinity) {
-        first = top + 20;
-      } else {
-        const room = Math.max(bottom - top, 8);
-        const pad = clamp(room / 4, 3, 16);
-        step = n > 1 ? clamp((room - 2 * pad) / (n - 1), 2, lane) : 0;
-        first = top + pad;
+      let pad = 14;
+      if (top !== -Infinity && bottom !== Infinity) {
+        // Too little room above the names (zoomed far out): over them
+        // rather than lanes on top of one another, or over the screens.
+        const n = high.length + low.length;
+        const least = 6 + (n - 1) * 3;
+        if (bottom - top < least) {
+          bottom = Math.max(top + 4, Math.min(rows[g].top - 3, top + least));
+        }
+        const room = bottom - top;
+        pad = clamp(room / 6, 2, 14);
+        step = n > 1 ? clamp((room - 2 * pad) / (n - 1), 1, lane) : 0;
       }
-      entries.forEach((e, k) => laneY.set(`${e.i}|${e.second ? 2 : 1}`, first + k * step));
+      high.forEach((e, k) => laneY.set(`${e.i}|${e.n}`, top + pad + k * step));
+      low.forEach((e, k) => laneY.set(`${e.i}|${e.n}`, bottom - pad - (low.length - 1 - k) * step));
     }
-    // Lanes in the gap left of a screen: the first nearest the screen.
+    // The lanes beside a screen, in the gap next to it: the first nearest
+    // the screen. Into its left side from above, the highest port nearest;
+    // then those that leave it or come up from below, the lowest nearest.
     const laneX = new Map();
-    for (const [id, entries] of columns) {
-      const x = boxes.get(id).x;
-      const room = x - leftOf(id);
-      const pad = clamp(room / 4, 3, 14);
-      const step = entries.length > 1 ? clamp((room - 2 * pad) / (entries.length - 1), 2, lane) : 0;
-      entries.forEach((i, k) => laneX.set(`${i}|${id}`, x - pad - k * step));
+    for (const [key, entries] of columns) {
+      const [side, id] = key.split('|');
+      const b = boxes.get(id);
+      const right = side === 'R';
+      const room = right ? rightOf(id) - (b.x + b.w) : b.x - leftOf(id);
+      if (right) {
+        entries.sort((p, q) => p.y - q.y || p.i - q.i);
+      } else {
+        entries.sort((p, q) => (p.rise ? 1 : 0) - (q.rise ? 1 : 0) || (p.rise ? q.y - p.y : p.y - q.y) || p.i - q.i);
+      }
+      const pad = clamp(room / 5, 2, 12);
+      const step = entries.length > 1 ? clamp((room / 2 - pad) / (entries.length - 1), 1.5, lane) : 0;
+      entries.forEach((e, k) => laneX.set(`${e.i}|${key}`, right ? b.x + b.w + pad + k * step : b.x - pad - k * step));
     }
     // Lanes in the margin: the longer runs outside the shorter ones.
     const span = (i) => {
@@ -523,6 +566,19 @@
 
     const out = new Map();
     for (const [i, p] of plans) {
+      const { from, to } = list[i];
+      if (p.dir === 'over') {
+        const y = laneY.get(`${i}|1`);
+        const xr = laneX.get(`${i}|R|${from}`);
+        const xl = laneX.get(`${i}|L|${to}`);
+        out.set(i, [p.a, { x: xr, y: p.a.y }, { x: xr, y }, { x: xl, y }, { x: xl, y: p.b.y }, p.b]);
+        continue;
+      }
+      if (p.dir === 'back') {
+        const y = laneY.get(`${i}|1`);
+        out.set(i, [p.a, { x: p.a.x, y }, { x: p.b.x, y }, p.b]);
+        continue;
+      }
       const pts = [p.a];
       const y1 = laneY.get(`${i}|1`);
       let x;
@@ -534,11 +590,11 @@
         pts.push({ x: p.mx, y: p.a.y });
         x = p.mx;
       } else {
-        const cx = laneX.get(`${i}|${p.out}`);
+        const cx = laneX.get(`${i}|L|${p.out}`);
         pts.push({ x: cx, y: p.a.y }, { x: cx, y: y1 });
         x = cx;
       }
-      const ex = p.in === 'margin' ? p.mx : laneX.get(`${i}|${p.in}`);
+      const ex = p.in === 'margin' ? p.mx : laneX.get(`${i}|L|${p.in}`);
       if (p.direct) {
         pts.push({ x: ex, y: y1 });
       } else {

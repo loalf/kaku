@@ -332,8 +332,11 @@ test('routeArcs: onward over the screens between, back under them, and nested on
   // Back: from the bottom, under the screens between.
   assert.equal(back.start.y, 300);
   assert.ok(back.mid.y > 300);
-  // A short board drops to the foot of the screens it passes first.
-  assert.match(sheet.d, /^M\S+,160 L\S+,300 C/);
+  // A short board's arc back runs in a lane under the whole row.
+  assert.match(sheet.d, /^M436,160 L436,3\d\d/);
+  assert.ok(sheet.mid.y > 300, `${sheet.mid.y}`);
+  // Each in a lane of its own.
+  assert.notEqual(back.mid.y, sheet.mid.y);
 });
 
 /** The corners of a path routeArcs made, as a polyline (a Q's control point is its corner). */
@@ -356,6 +359,9 @@ test('routeArcs: to another row along the gaps and the margin, never across a sc
     { from: 'e', to: 'a' },
     { from: 'd', to: 'b' },
     { from: 'a', to: 'b' },
+    { from: 'a', to: 'c' },
+    { from: 'b', to: 'c' },
+    { from: 'c', to: 'a' },
   ];
   const routes = routeArcs(list, boxes);
   routes.forEach((route: { d: string }, i: number) => {
@@ -372,7 +378,15 @@ test('routeArcs: to another row along the gaps and the margin, never across a sc
       }
     }
   });
-  const [cd, ce, ea, db, ab] = routes;
+  const [cd, ce, ea, db, ab, ac, bc, ca] = routes;
+  // Past the screen next to it, over the row in a lane above the names;
+  // to the next one, straight, below the arcs that come down beside it.
+  assert.ok(ac.mid.y <= -46, `${ac.mid.y}`);
+  assert.ok(bc.start.y > ac.end.y, `${bc.start.y} ${ac.end.y}`);
+  // Back under the row in a lane, out of the bottom and into the bottom.
+  assert.equal(ca.start.y, 100);
+  assert.equal(ca.end.y, 100);
+  assert.ok(ca.mid.y > 100 && ca.mid.y < 240 - 46, `${ca.mid.y}`);
   // Down: out of the bottom, into the left side.
   assert.equal(cd.start.y, 100);
   assert.equal(cd.end.x, 0);
@@ -389,9 +403,18 @@ test('routeArcs: to another row along the gaps and the margin, never across a sc
   // Two arcs along one gap are in lanes of their own.
   const lane = (d: string) => corners(d).find((p) => p.y > 100 && p.y < 240)!.y;
   assert.notEqual(lane(cd.d), lane(ce.d));
-  // In a row, as before.
-  assert.equal(ab.start.x, 100);
-  assert.equal(ab.end.x, 140);
+  // To the screen next to it, a straight line across the gap.
+  assert.match(ab.d, /^M100,(\S+) L140,\1$/);
+});
+
+test('arcs: a click and a key to the same board are one arc', () => {
+  const enter = { kind: 'on', source: 'on key=Enter go B', line: 8, trigger: 'key=Enter', action: 'go B', target: 'B', targetId: 'b' };
+  const field = { id: 'field', path: 'A/Field', kind: 'rect', line: 8, x: 0, y: 40, width: 20, height: 20, screenId: 'a', notes: [enter] };
+  const found = arcs({ ...flowMap, layers: [...flowMap.layers, field] });
+  assert.deepEqual(
+    found.map((a: { from: { id: string }; to: { id: string }; label: string; layers: unknown[] }) => [a.from.id, a.to.id, a.label, a.layers.length]),
+    [['a', 'b', 'click · key Enter', 2]],
+  );
 });
 
 test('arcs: a component\'s link from three screens or more to one board is shared', () => {

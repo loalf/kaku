@@ -115,7 +115,7 @@ board "Create account" 0,0 1440x1024 {color.bg.page} layout=column start="Sign u
         on Create click go "Desktop/Verify email" "Sends a 6-digit code to the email"
         on News click set Checked=Yes
 
-board "Create account · email taken" 1600,0 1440x1024 {color.bg.page} layout=column
+board "Create account · email taken" 1760,0 1440x1024 {color.bg.page} layout=column
   note "The email is checked when Create account is pressed. What was typed stays, the password too."
   use SiteHeader w=fill name=Header
   board Main w=fill h=fill none layout=row gap=96 padding=56,120 align-items=start
@@ -128,7 +128,7 @@ board "Create account · email taken" 1600,0 1440x1024 {color.bg.page} layout=co
         on Create click go "Desktop/Verify email" "Once the email is changed"
         note "Email/Message" "Sign in opens the sign-in page with this email filled in (not drawn)."
 
-board "Verify email" 3200,0 1440x1024 {color.bg.page} layout=column
+board "Verify email" 3520,0 1440x1024 {color.bg.page} layout=column
   note "The code works for 10 minutes. After 5 wrong codes, the account waits 15 minutes."
   when "the code is wrong" "The boxes clear, and the error says how many tries are left"
   use SiteHeader w=fill name=Header
@@ -156,7 +156,7 @@ board Home 0,1400 1440x1024 {color.bg.page} layout=column start="Find a mug (des
     on "NewIn/Head/All" click go "Desktop/Results"
 
 # Taller than the other screens: the page goes on under the suggestions.
-board Search 1600,1400 w=1440 h=hug {color.bg.page} layout=column
+board Search 1760,1400 w=1440 h=hug {color.bg.page} layout=column
   note "The field has the focus, and the suggestions open under the header, over the page. They come after two letters, 150 ms after the last key: up to three pieces and three searches."
   on key=Escape back "Closes the suggestions"
   on key=Enter go "Desktop/Results" "Searches for what was typed"
@@ -184,7 +184,7 @@ board Search 1600,1400 w=1440 h=hug {color.bg.page} layout=column
     rect Scrim 0,0 1440x892 {color.bg.scrim} absolute
       note "The page under the suggestions, dimmed; a click on it closes them."
 
-board Results 3200,1400 1440x1024 {color.bg.page} layout=column
+board Results 3520,1400 1440x1024 {color.bg.page} layout=column
   note "Search results, best match first. The filters narrow the list without loading the page again."
   when "nothing matches" go "Desktop/Results · no matches"
   use SiteHeader w=fill name=Header Search=Filled Find/Query="mug"
@@ -211,7 +211,7 @@ board Results 3200,1400 1440x1024 {color.bg.page} layout=column
         use ProductCard w=fill name="Tide set" Info/Name="Tide mugs, set of two" Price="£44"
         use ProductCard w=fill name="Moss set" Photo="images/moss-mug.png" Info/Name="Moss mugs, set of two" Price="£44"
 
-board "Results · no matches" 4800,1400 1440x1024 {color.bg.page} layout=column
+board "Results · no matches" 5280,1400 1440x1024 {color.bg.page} layout=column
   note "What was typed stays in the field. Did you mean offers the closest word in the catalogue; without one, that line is left out."
   use SiteHeader w=fill name=Header Search=Filled Find/Query="mugg"
   board Main w=fill h=fill none layout=column gap=56 padding=72,120
@@ -230,7 +230,7 @@ board "Results · no matches" 4800,1400 1440x1024 {color.bg.page} layout=column
       use FourCards w=fill name=Cards
         on Bowl click go "Desktop/Product" "The bowl's page (the mug's is drawn)"
 
-board Product 6400,1400 1440x1024 {color.bg.page} layout=column
+board Product 7040,1400 1440x1024 {color.bg.page} layout=column
   note "One piece. Its glazes are the same piece in other colours: picking one changes the photo, the name and the stock, not the page."
   when "the chosen glaze is sold out" "Add to cart becomes Tell me when it's back, which asks for an email"
   use SiteHeader w=fill name=Header
@@ -247,7 +247,7 @@ board Product 6400,1400 1440x1024 {color.bg.page} layout=column
     use ProductDetails w=fill name=Details
       on "Buy/Add" click open "Desktop/Added to cart" "Adds 2 in the Tide glaze"
 
-board "Added to cart" 8000,1400 w=480 h=hug {color.bg.surface} r={radius.xl} shadow=0,24,48,0,#00000040 layout=column padding=24
+board "Added to cart" 8800,1400 w=480 h=hug {color.bg.surface} r={radius.xl} shadow=0,24,48,0,#00000040 layout=column padding=24
   note "Over the product page. The cart in the header counts the new pieces already."
   on key=Escape close
   on after=8s close "Closes by itself after 8 seconds, unless the pointer is over it"
@@ -285,7 +285,7 @@ board Cart 0,3000 1440x1024 {color.bg.page} layout=column start="Check out (desk
         note "One code per order. Its discount shows as a line of its own in the summary."
       use SecureNote w=fill name=Secure
 
-board "Cart · empty" 1600,3000 1440x1024 {color.bg.page} layout=column
+board "Cart · empty" 1760,3000 1440x1024 {color.bg.page} layout=column
   note "When the cart has nothing in it, also right after its last piece is removed."
   use SiteHeader w=fill name=Header hide=Actions/Cart/Badge
   board Main w=fill h=fill none layout=column gap=24 align-items=center justify-content=center padding=0,120,120,120
@@ -295,7 +295,7 @@ board "Cart · empty" 1600,3000 1440x1024 {color.bg.page} layout=column
     use Button w=240 name=Shop Label="Start shopping"
       on click go "Desktop/Home"
 
-board "Checkout · delivery" 3200,3000 w=1440 h=hug {color.bg.page} layout=column
+board "Checkout · delivery" 3520,3000 w=1440 h=hug {color.bg.page} layout=column
   note "Guests check out with an email; signed in, the saved address is filled in. Nothing is charged until Pay."
   when "the postcode is outside the UK" "Says under the postcode that the shop delivers in the UK only"
   use CheckoutHeader w=fill name=Header
@@ -309,7 +309,7 @@ board "Checkout · delivery" 3200,3000 w=1440 h=hug {color.bg.page} layout=colum
         on click go "Desktop/Checkout · payment" "Checks the address first; a problem shows under its field"
     use OrderSummary w=380 List=Show name=Summary
 
-board "Checkout · payment" 4800,3000 w=1440 h=hug {color.bg.page} layout=column
+board "Checkout · payment" 5280,3000 w=1440 h=hug {color.bg.page} layout=column
   note "The last step. The total is checked against the catalogue again before the card is charged."
   when "the card is declined" "The bank's reason shows above Pay; the fields keep what was typed"
   use CheckoutHeader w=fill name=Header
@@ -327,7 +327,7 @@ board "Checkout · payment" 4800,3000 w=1440 h=hug {color.bg.page} layout=column
       use DeliveryRecap w=fill name=Recap
         on Change click back
 
-board "Order placed" 6400,3000 w=1440 h=hug {color.bg.page} layout=column
+board "Order placed" 7040,3000 w=1440 h=hug {color.bg.page} layout=column
   note "Placed and paid; the cart is empty now. The same details go by email."
   use CheckoutHeader w=fill name=Header hide=Back
   board Main w=fill h=hug none layout=column gap=24 align-items=center padding=48,120,64,120
@@ -362,7 +362,7 @@ board "Create account" 0,0 390x844 {color.bg.page} layout=column start="Sign up 
       on Create click go "Mobile/Verify email" "Sends a 6-digit code to the email"
       on News click set Checked=Yes
 
-board "Create account · email taken" 490,0 390x844 {color.bg.page} layout=column
+board "Create account · email taken" 590,0 390x844 {color.bg.page} layout=column
   note "The email is checked when Create account is pressed. What was typed stays."
   use TopBar w=fill name=Bar Right=None Title="Sign up"
   board Main w=fill h=hug none layout=column gap=24 padding=20
@@ -372,7 +372,7 @@ board "Create account · email taken" 490,0 390x844 {color.bg.page} layout=colum
     use SignUpForm w=fill name=SignUp Account=Taken
       on Create click go "Mobile/Verify email" "Once the email is changed"
 
-board "Verify email" 980,0 390x844 {color.bg.page} layout=column
+board "Verify email" 1180,0 390x844 {color.bg.page} layout=column
   note "As on a desktop. The phone offers the code from the email above the keyboard."
   when "the code is wrong" "The boxes clear, and the error says how many tries are left"
   use TopBar w=fill name=Bar Right=None Title="Sign up"
@@ -406,7 +406,7 @@ board Home 0,1100 390x844 {color.bg.page} layout=column start="Find a mug (mobil
         on click go "Mobile/Product"
       use ProductCard w=fill Size=Small name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
 
-board Search 490,1100 390x844 {color.bg.page} layout=column
+board Search 590,1100 390x844 {color.bg.page} layout=column
   note "A screen of its own on a phone, with the keyboard up. Suggestions as on a desktop."
   on key=Enter go "Mobile/Results" "Searches for what was typed"
   board Bar w=fill h=64 none layout=row gap=12 align-items=center padding=0,20
@@ -419,7 +419,7 @@ board Search 490,1100 390x844 {color.bg.page} layout=column
       on Moss click go "Mobile/Product" "The same page, in the Moss glaze"
       on Q1 click go "Mobile/Results"
 
-board Results 980,1100 390x844 {color.bg.page} layout=column
+board Results 1180,1100 390x844 {color.bg.page} layout=column
   note "Search results, best match first, two to a row."
   when "nothing matches" go "Mobile/Results · no matches"
   use AppBar w=fill name=Bar
@@ -439,7 +439,7 @@ board Results 980,1100 390x844 {color.bg.page} layout=column
     use ProductCard w=fill Size=Small name=Ember Photo="images/ember-mug.png" Info/Name="Ember mug"
     use ProductCard w=fill Size=Small name=Oat Photo="images/oat-mug.png" Info/Name="Oat mug"
 
-board Filters 1470,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=24 padding=12,20,24,20
+board Filters 1770,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=24 padding=12,20,24,20
   note "A sheet over the results; the desktop has the same filters at the side. The count on Show follows what is picked."
   on key=Escape close
   rect Grabber w=36 h=5 {color.line.strong} r=3 align-self=center
@@ -455,7 +455,7 @@ board Filters 1470,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column
     use Button w=fill name=Show Label="Show 6 pieces"
       on click close
 
-board "Results · no matches" 1960,1100 390x844 {color.bg.page} layout=column
+board "Results · no matches" 2360,1100 390x844 {color.bg.page} layout=column
   note "As on a desktop: the query stays, with the closest word and the kinds of piece."
   use AppBar w=fill name=Bar
   board Top w=fill h=hug none layout=column padding=12,20,16,20
@@ -475,7 +475,7 @@ board "Results · no matches" 1960,1100 390x844 {color.bg.page} layout=column
       use ProductCard w=fill Size=Small name=Bowl Photo="images/shore-bowl.png" Info/Name="Shore bowl" Info/Detail="Stoneware · 18 cm" Price="£32"
       use ProductCard w=fill Size=Small name=Vase Photo="images/dune-vase.png" Info/Name="Dune vase" Info/Detail="Stoneware · 24 cm" Price="£56"
 
-board Product 2450,1100 390x844 {color.bg.page} layout=column
+board Product 2950,1100 390x844 {color.bg.page} layout=column
   note "As on a desktop. Add to cart stays at the bottom of the screen while the page scrolls."
   when "the chosen glaze is sold out" "Add to cart becomes Tell me when it's back"
   use TopBar w=fill name=Bar Title="Mugs"
@@ -490,7 +490,7 @@ board Product 2450,1100 390x844 {color.bg.page} layout=column
       on click open "Mobile/Added to cart" "Adds 2 in the Tide glaze"
   rect BuyRule 0,764 390x1 {color.line.default} absolute
 
-board "Added to cart" 2940,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=12 padding=12,20,32,20
+board "Added to cart" 3540,1100 w=390 h=hug {color.bg.surface} r=24,24,0,0 layout=column gap=12 padding=12,20,32,20
   note "A sheet over the product page."
   on key=Escape close
   on after=8s close "Closes by itself after 8 seconds"
@@ -520,7 +520,7 @@ board Cart 0,2200 390x844 {color.bg.page} layout=column start="Check out (mobile
       on click go "Mobile/Checkout · delivery"
   rect BarRule 0,764 390x1 {color.line.default} absolute
 
-board "Cart · empty" 490,2200 390x844 {color.bg.page} layout=column
+board "Cart · empty" 590,2200 390x844 {color.bg.page} layout=column
   note "As on a desktop."
   use TopBar w=fill name=Bar Right=None Title="Your cart"
   board Main w=fill h=fill none layout=column gap=16 align-items=center justify-content=center padding=0,20,96,20
@@ -530,7 +530,7 @@ board "Cart · empty" 490,2200 390x844 {color.bg.page} layout=column
     use Button w=176 name=Shop Label="Start shopping"
       on click go "Mobile/Home"
 
-board "Checkout · delivery" 980,2200 w=390 h=hug {color.bg.page} layout=column
+board "Checkout · delivery" 1180,2200 w=390 h=hug {color.bg.page} layout=column
   note "As on a desktop. The order summary is folded away above the form."
   use TopBar w=fill name=Bar Right=None Title="Checkout"
   board Main w=fill h=hug none layout=column gap=24 padding=16,20,32,20
@@ -543,7 +543,7 @@ board "Checkout · delivery" 980,2200 w=390 h=hug {color.bg.page} layout=column
     use Button w=fill name=Continue Label="Continue to payment"
       on click go "Mobile/Checkout · payment" "Checks the address first"
 
-board "Checkout · payment" 1470,2200 w=390 h=hug {color.bg.page} layout=column
+board "Checkout · payment" 1770,2200 w=390 h=hug {color.bg.page} layout=column
   note "As on a desktop."
   when "the card is declined" "The bank's reason shows above Pay"
   use TopBar w=fill name=Bar Right=None Title="Checkout"
@@ -556,7 +556,7 @@ board "Checkout · payment" 1470,2200 w=390 h=hug {color.bg.page} layout=column
       on click go "Mobile/Order placed" "Charges the card; the bank may ask to confirm it first"
     text Fine "Payments are handled by our card provider. We never see the card number." style=small w=fill
 
-board "Order placed" 1960,2200 w=390 h=hug {color.bg.page} layout=column
+board "Order placed" 2360,2200 w=390 h=hug {color.bg.page} layout=column
   note "As on a desktop."
   use AppBar w=fill name=Bar
   board Main w=fill h=hug none layout=column gap=20 align-items=center padding=32,20

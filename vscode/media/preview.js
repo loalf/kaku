@@ -814,7 +814,7 @@
     const drawn = [...reached.filter((a) => !a.shared), ...reached.filter((a) => a.shared)];
     const route = (list, lane) =>
       L.routeArcs(
-        list.map((a) => ({ from: a.from.id, to: a.to.id, tall: a.label.length > 3 })),
+        list.map((a) => ({ from: a.from.id, to: a.to.id })),
         boxes,
         lane,
       );

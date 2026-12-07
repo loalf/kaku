@@ -51,8 +51,9 @@ drawings in VS Code. You get:
   lines, the toolbar's *Notes* button pins the layers that have them (point
   at a pin for its first line, click it for all of them, and a line to go
   to it; ×, Escape or a click elsewhere closes them), *Flows* draws an arc for each way from a screen to another,
-  onward above the screens, back below them and to another row along the
-  gaps and the margin, without crossing a screen; a link a component gives
+  straight to the screen next to it, onward in a lane above the screens,
+  back in one below them and to another row along the gaps and the margin,
+  without crossing a screen or another arc's lane; a link a component gives
   three screens or more (a header's) is a tag on its board's name instead
   (point at a screen to bring its arcs forward, or at a tag for its
   links), and *Play* shows one screen at a time and follows the
