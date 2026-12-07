@@ -285,10 +285,12 @@ impl Drawing {
         let Drawing { mut built, fonts } = self;
         let origins = std::mem::take(&mut built.origins);
         let notes = std::mem::take(&mut built.notes);
+        let annotations = std::mem::take(&mut built.annotations);
         let opened = Opened {
             doc: built.into_document(),
             fonts: Some(fonts),
             origins,
+            annotations,
         };
         (opened, notes)
     }
@@ -343,6 +345,9 @@ pub struct Opened {
     pub doc: Document,
     pub fonts: Option<Fonts>,
     pub origins: HashMap<String, kaku::Origin>,
+    /// What the drawing's `note`, `on` and `when` lines say (nothing for a
+    /// .penpot file).
+    pub annotations: kaku::notes::Annotations,
 }
 
 /// Compile a .kaku drawing, or open a .penpot file. A drawing's errors come
@@ -356,6 +361,7 @@ pub fn open(input: &Input, opts: &Options) -> Result<std::result::Result<Opened,
             doc: input.open_penpot()?,
             fonts: None,
             origins: HashMap::new(),
+            annotations: Default::default(),
         }))
     }
 }

@@ -378,6 +378,7 @@ impl Compiler<'_> {
         if parent.is_none() {
             flow::refresh(&mut it, self);
         }
+        self.annotate(&mut it, n);
         let mut items = vec![it];
         if let Some(r) = repeat {
             self.repeat(&mut items, &r, line, in_flow);

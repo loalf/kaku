@@ -12,6 +12,7 @@ use clap::Parser;
 use cli::args::{Cli, Command};
 use cli::build::{build_cmd, figma_cmd};
 use cli::describe::{DescribeArgs, describe_cmd};
+use cli::handoff::handoff_cmd;
 use cli::help::help_cmd;
 use cli::input::read_input;
 use cli::lint::{check_cmd, lint_cmd};
@@ -71,6 +72,15 @@ fn main() -> ExitCode {
                 .and_then(|input| describe_cmd(&input, &args, &fonts))
                 .map(|_| ExitCode::SUCCESS)
         }
+        Some(Command::Handoff {
+            input,
+            node,
+            format,
+            stdin,
+            fonts,
+        }) => read_input(&input, &stdin)
+            .and_then(|input| handoff_cmd(&input, node.as_deref(), format, &fonts))
+            .map(|_| ExitCode::SUCCESS),
         Some(Command::Stats {
             input,
             format,

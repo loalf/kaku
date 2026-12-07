@@ -35,6 +35,8 @@ pub(super) struct Index<'a> {
     pub(super) refs: &'a mut Vec<String>,
     pub(super) components: &'a mut Vec<Value>,
     pub(super) comp_meta: &'a HashMap<String, CompMeta>,
+    /// Shape id -> the `note`, `on` and `when` lines about it.
+    pub(super) annotations: &'a mut HashMap<String, Vec<Annotation>>,
 }
 
 /// The errors without repeats: a component's line compiles once for every
@@ -90,6 +92,9 @@ impl Index<'_> {
         }
         if let Some((c, p)) = &l.shape_ref {
             self.refs.push(main_key(c, p));
+        }
+        if !it.notes.is_empty() {
+            self.annotations.insert(id.clone(), it.notes.clone());
         }
         if let Some(children) = it.children_mut() {
             for (i, child) in children.iter_mut().enumerate() {

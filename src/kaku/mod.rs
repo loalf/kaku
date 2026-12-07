@@ -10,6 +10,7 @@ mod compile;
 mod document;
 mod import;
 mod lex;
+pub mod notes;
 mod parse;
 pub mod pathd;
 pub mod tokens;

@@ -473,6 +473,7 @@ fn merge(main: Doc, libs: Vec<Lib>, sources: &Sources, errors: &mut Vec<Diag>) -
             line: page.via,
             background,
             nodes: nodes.into_iter().map(|(n, _)| n).collect(),
+            notes: Vec::new(),
         });
     }
     doc.sources = sources.clone();

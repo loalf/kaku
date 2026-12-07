@@ -27,6 +27,7 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku check drawing.kaku -e drawing.png  (lint, then a preview if clean)\n  \
         kaku check drawing.kaku --diff          (also: what changed since the last image)\n  \
         kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
+        kaku handoff drawing.kaku               (its screens' notes and interactions, to build them)\n  \
         kaku stats drawing.kaku                 (how it is built: tokens, components, layouts)\n  \
         kaku serve drawing.kaku                 (a live preview in the browser)\n  \
         kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
@@ -89,6 +90,15 @@ pub(crate) enum LintFormat {
     /// `file:line: level: layer: message` lines and a summary.
     Text,
     /// One JSON object with the findings and the counts.
+    Json,
+}
+
+/// How `handoff` prints what the drawing says.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HandoffFormat {
+    /// Markdown, screen by screen.
+    Markdown,
+    /// One JSON object: flows, pages and their screens, components.
     Json,
 }
 
@@ -361,6 +371,26 @@ pub(crate) enum Command {
         /// Leave out the legend at the top.
         #[arg(long = "no-legend")]
         no_legend: bool,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// What a .kaku drawing's note, on and when lines say, screen by
+    /// screen: what each screen is for, which lines lead to it, what its
+    /// parts do and where they lead, the flows and where they start, and
+    /// what its components do. The spec to read before building the
+    /// screens; `describe` gives their geometry.
+    Handoff {
+        /// The .kaku drawing, or `-` for standard input.
+        input: PathBuf,
+        /// Only this page, or this top-level board (`Page/Board` when two
+        /// pages have one with that name), and the components it uses.
+        #[arg(short = 'n', long = "node", value_name = "BOARD|PAGE")]
+        node: Option<String>,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = HandoffFormat::Markdown)]
+        format: HandoffFormat,
         #[command(flatten)]
         stdin: StdinArgs,
         #[command(flatten)]

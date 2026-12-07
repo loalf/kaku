@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use super::import::Sources;
 use super::lex::{self, Tok};
+use super::notes::{self, Annotation};
 use super::tokens::{self, TValue, ThemeDef, TokenDef, TokenSet};
 use crate::diag::Diag;
 
@@ -108,6 +109,10 @@ pub struct Node {
     pub children: Vec<Node>,
     /// A component's `variant` lines.
     pub variants: Vec<VariantDef>,
+    /// The `note`, `on` and `when` lines under the shape.
+    pub notes: Vec<Annotation>,
+    /// `start="Flow"` on a top-level board: a flow starts there.
+    pub start: Option<String>,
 }
 
 /// A `variant` line: property values, and what the variant changes.
@@ -138,6 +143,8 @@ pub struct PageDef {
     pub line: usize,
     pub background: Option<String>,
     pub nodes: Vec<Node>,
+    /// `note` lines at the top level: about the page.
+    pub notes: Vec<Annotation>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -198,6 +205,7 @@ impl Builder {
                 line: 0,
                 background: None,
                 nodes: Vec::new(),
+                notes: Vec::new(),
             });
         }
         self.doc.pages.last_mut().unwrap()
@@ -218,7 +226,7 @@ impl Builder {
         let Tok::Word(keyword) = &l.toks[0] else {
             self.errors.push(Diag::error(
                 l.line,
-                "a line must start with a keyword (board, component, variant, use, group, rect, ellipse, circle, path, line, poly, text, image, palette, style, tokens, theme, page, file, import)",
+                "a line must start with a keyword (board, component, variant, use, group, rect, ellipse, circle, path, line, poly, text, image, note, on, when, palette, style, tokens, theme, page, file, import)",
             ));
             return;
         };
@@ -231,10 +239,12 @@ impl Builder {
         }
         match self.variant_indent {
             Some(v) if l.indent > v => {
-                self.errors.push(Diag::error(
-                    l.line,
-                    "a 'variant' line has no shapes under it: indent the component's shapes at the level of its variant lines",
-                ));
+                let msg = if notes::is_keyword(keyword) {
+                    "a 'variant' line has nothing under it: write note, on and when lines under the component, at the level of its variant lines"
+                } else {
+                    "a 'variant' line has no shapes under it: indent the component's shapes at the level of its variant lines"
+                };
+                self.errors.push(Diag::error(l.line, msg));
                 return;
             }
             Some(_) => self.variant_indent = None,
@@ -242,6 +252,10 @@ impl Builder {
         }
         if keyword == "variant" {
             self.variant(l.line, l.indent, rest);
+            return;
+        }
+        if notes::is_keyword(keyword) {
+            self.annotation(l.line, l.indent, keyword, rest);
             return;
         }
         let top_level = matches!(
@@ -294,6 +308,7 @@ impl Builder {
                     line: l.line,
                     background,
                     nodes: Vec::new(),
+                    notes: Vec::new(),
                 });
             }
             "palette" => {
@@ -413,7 +428,26 @@ impl Builder {
                     ));
                     return;
                 };
-                let (args, props) = split_args(&rest[1..]);
+                let (args, mut props) = split_args(&rest[1..]);
+                let mut start = None;
+                if kind == Kind::Board
+                    && let Some(i) = props.iter().position(|(k, _)| k == "start")
+                {
+                    let (_, flow) = props.remove(i);
+                    if l.indent > 0 {
+                        self.errors.push(Diag::error(
+                            l.line,
+                            "start= goes on a top-level board: a screen a flow starts on",
+                        ));
+                    } else if flow.trim().is_empty() {
+                        self.errors.push(Diag::error(
+                            l.line,
+                            "start= needs the flow's name, e.g. start=\"Sign up\"",
+                        ));
+                    } else {
+                        start = Some(flow);
+                    }
+                }
                 if kind == Kind::Component && l.indent > 0 {
                     self.errors.push(Diag::error(
                         l.line,
@@ -446,9 +480,40 @@ impl Builder {
                         props,
                         children: Vec::new(),
                         variants: Vec::new(),
+                        notes: Vec::new(),
+                        start,
                     },
                 ));
             }
+        }
+    }
+
+    /// A `note`, `on` or `when` line: about the shape it is under, or at
+    /// the top level (only `note`), about the page.
+    fn annotation(&mut self, line: usize, indent: usize, keyword: &str, rest: &[Tok]) {
+        let a = match notes::parse(keyword, rest, line) {
+            Ok(a) => a,
+            Err(e) => {
+                self.errors.push(e);
+                return;
+            }
+        };
+        self.close_to(indent);
+        match self.stack.last_mut() {
+            Some((_, parent)) => parent.notes.push(a),
+            None if indent > 0 => self.errors.push(Diag::error(
+                line,
+                format!("'{keyword}' is indented, but not under a shape"),
+            )),
+            None if keyword != "note" => self.errors.push(Diag::error(
+                line,
+                format!("'{keyword}' goes under the shape it is about, indented"),
+            )),
+            None if a.path.is_some() => self.errors.push(Diag::error(
+                line,
+                "a note at the top level is about the page: it takes no shape path (indent it under the shape instead)",
+            )),
+            None => self.page().notes.push(a),
         }
     }
 

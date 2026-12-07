@@ -1563,6 +1563,7 @@ pub fn lint_file(
             doc,
             fonts: compiled_fonts,
             origins,
+            annotations,
         },
         notes,
     ) = if input.is_kaku() {
@@ -1581,6 +1582,7 @@ pub fn lint_file(
             doc: input.open_penpot()?,
             fonts: None,
             origins: HashMap::new(),
+            annotations: Default::default(),
         };
         (opened, Vec::new())
     };
@@ -1609,6 +1611,7 @@ pub fn lint_file(
             doc,
             fonts: Some(loaded),
             origins,
+            annotations,
         }),
     })
 }

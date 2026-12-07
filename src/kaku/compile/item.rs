@@ -82,6 +82,8 @@ pub(super) struct Item {
     pub(super) variant_container: bool,
     /// An image with `fit=contain`: drawn whole, in the middle of its box.
     pub(super) contain: bool,
+    /// The `note`, `on` and `when` lines about the shape.
+    pub(super) notes: Vec<Annotation>,
 }
 
 pub(super) fn rotate_point(p: P, c: P, deg: f64) -> P {
@@ -134,6 +136,7 @@ impl Item {
             flow: Flow::default(),
             variant_container: false,
             contain: false,
+            notes: Vec::new(),
         }
     }
 

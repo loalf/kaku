@@ -284,6 +284,7 @@ pub fn draw(
         doc,
         fonts: loaded,
         origins,
+        ..
     } = opened;
     let doc = &doc;
 

@@ -13,6 +13,7 @@ use std::sync::Arc;
 use blake2::{Blake2b, Digest, digest::consts::U32};
 use serde_json::{Map, Value, json};
 
+use super::notes::{self, Action, Annotation, Annotations, Screen};
 use super::parse::{Arg, Doc, Kind, Node, Style};
 use super::pathd::{self, P, Seg};
 use super::tokens::{self, Resolved, Tokens};
@@ -22,6 +23,7 @@ use crate::model::Shape;
 use crate::render::Resources;
 use crate::render::layout;
 
+mod annotate;
 mod components;
 mod emit;
 mod flow;
@@ -110,6 +112,8 @@ pub struct Built {
     /// Hints found while compiling (e.g. a token colour that can't stay
     /// linked), reported by lint.
     pub notes: Vec<Diag>,
+    /// What the `note`, `on` and `when` lines say, by shape.
+    pub annotations: Annotations,
 }
 
 pub struct Ctx<'a> {
@@ -737,6 +741,7 @@ impl Compiler<'_> {
                 Ok(None) => self.err(n.line, format!("rotate must be degrees, not '{r}'")),
             }
         }
+        self.annotate(&mut item, n);
         let mut items = vec![item];
         if let Some(rep) = p.get("repeat") {
             self.repeat(&mut items, &rep, n.line, in_flow);
@@ -844,6 +849,13 @@ pub fn compile(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
     match &mut out {
         Ok(built) => {
             sources.relocate_all(&mut built.notes);
+            let a = &mut built.annotations;
+            for n in a.shapes.values_mut().chain(a.pages.values_mut()).flatten() {
+                if let Some((file, line, via)) = sources.locate(n.line) {
+                    n.imported = Some((file.to_string(), line));
+                    n.line = via;
+                }
+            }
             for o in built.origins.values_mut() {
                 if let Some((file, line, via)) = sources.locate(o.line) {
                     o.imported = Some((file.to_string(), line));
@@ -933,6 +945,7 @@ fn build(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
     let mut refs = Vec::new();
     let mut components = Vec::new();
     let mut pages = Vec::new();
+    let mut annotations = Annotations::default();
     for (index, page) in doc.pages.iter().enumerate() {
         c.next_board_x = 0.0;
         let mut items: Vec<Item> = page
@@ -968,12 +981,35 @@ fn build(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
             refs: &mut refs,
             components: &mut components,
             comp_meta: &c.comp_meta,
+            annotations: &mut annotations.shapes,
         };
         for (i, it) in items.iter_mut().enumerate() {
             indexer.item(it, ROOT_ID, i, "");
         }
+        for it in &items {
+            if matches!(it.body, Body::Board { .. }) && !it.link.main && !it.variant_container {
+                let start = page
+                    .nodes
+                    .iter()
+                    .find(|n| n.line == it.line && n.kind == Kind::Board)
+                    .and_then(|n| n.start.clone());
+                annotations.screens.push(Screen {
+                    id: it.id.clone(),
+                    name: it.name.clone(),
+                    page: page.name.clone(),
+                    line: it.line,
+                    start,
+                });
+            }
+        }
+        if !page.notes.is_empty() {
+            annotations
+                .pages
+                .insert(page_id.clone(), page.notes.clone());
+        }
         pages.push((page_id, page.name.clone(), background, items));
     }
+    c.resolve_targets(&mut annotations);
     if !c.errors.is_empty() {
         return Err(dedup(c.errors));
     }
@@ -1056,5 +1092,6 @@ fn build(doc: &Doc, ctx: &Ctx) -> Result<Built, Vec<Diag>> {
         tokens,
         origins,
         notes: c.notes,
+        annotations,
     })
 }

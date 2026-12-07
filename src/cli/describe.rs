@@ -42,6 +42,10 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
     if !args.no_legend {
         out.push_str(describe::LEGEND);
         out.push('\n');
+        if !opened.annotations.is_empty() {
+            out.push_str(describe::NOTES_LEGEND);
+            out.push('\n');
+        }
     }
     let mut found = false;
     let variants = describe::variants(&loaded_pages);
@@ -70,6 +74,7 @@ pub(crate) fn describe_cmd(input: &Input, args: &DescribeArgs, font_args: &FontA
             page,
             root.as_deref(),
             &opened.origins,
+            &opened.annotations,
             &variants,
             &res,
             &args.opts,

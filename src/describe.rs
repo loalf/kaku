@@ -17,6 +17,7 @@ use anyhow::Result;
 use crate::document::{Document, PageInfo};
 use crate::geom::{Rect, fmt_num};
 use crate::kaku::Origin;
+use crate::kaku::notes::{Annotation, Annotations};
 use crate::lint::{self, Item};
 use crate::model::{Page, ROOT_ID, Shape};
 use crate::render::Resources;
@@ -34,6 +35,9 @@ pub const LEGEND: &str = "\
 # in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
 # N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
 # texts: \"content\", lines, font size/weight, colour, contrast against what is behind them";
+
+/// The legend's line for a drawing with `note`, `on` or `when` lines.
+pub const NOTES_LEGEND: &str = "# note/on/when: what the drawing's lines say about the layer above them (a copy has its component's)";
 
 /// A visible layer: a drawn shape (with an item) or a group.
 struct Node<'a> {
@@ -545,7 +549,13 @@ impl<'a> Describer<'a> {
     }
 
     /// The tree below (and including) the nodes `roots`, `depth` levels deep.
-    fn tree(&self, roots: &[usize], depth: Option<usize>, out: &mut String) {
+    fn tree(
+        &self,
+        roots: &[usize],
+        depth: Option<usize>,
+        annotations: &Annotations,
+        out: &mut String,
+    ) {
         for &r in roots {
             let base = self.nodes[r].depth;
             let mut k = r;
@@ -557,6 +567,18 @@ impl<'a> Describer<'a> {
                     continue;
                 }
                 let _ = writeln!(out, "{}", self.line(k, base));
+                let id = &self.nodes[k].s.id;
+                if let Some(flow) = annotations.screen(id).and_then(|s| s.start.as_ref()) {
+                    let _ = writeln!(
+                        out,
+                        "{}  start={}: the flow starts here",
+                        "  ".repeat(d),
+                        crate::kaku::notes::quote(flow)
+                    );
+                }
+                for a in annotations.of(id) {
+                    let _ = writeln!(out, "{}  {}", "  ".repeat(d), annotation_line(a));
+                }
                 if depth == Some(d) {
                     let hidden = self.subtree_end(k) - k - 1;
                     if hidden > 0 {
@@ -727,15 +749,28 @@ pub fn scope<'a, 's>(
     Ok((pages, node))
 }
 
+/// A `note`, `on` or `when` line as `describe` shows it: as written, and
+/// where.
+pub fn annotation_line(a: &Annotation) -> String {
+    format!("{}  ({})", a.source(), a.place())
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn describe(
     page: &Page,
     root: Option<&str>,
     origins: &HashMap<String, Origin>,
+    annotations: &Annotations,
     variants: &HashMap<String, String>,
     res: &dyn Resources,
     opts: &Options,
     out: &mut String,
 ) {
+    if root.is_none() {
+        for a in annotations.pages.get(&page.id).into_iter().flatten() {
+            let _ = writeln!(out, "{}", annotation_line(a));
+        }
+    }
     let d = Describer::new(page, res, origins, variants);
     let roots: Vec<usize> = match root {
         Some(id) => d
@@ -748,7 +783,7 @@ pub fn describe(
             .filter(|&k| d.nodes[k].depth == 0)
             .collect(),
     };
-    d.tree(&roots, opts.depth, out);
+    d.tree(&roots, opts.depth, annotations, out);
     if let Some(cols) = opts.map {
         for &r in &roots {
             if d.nodes[r].item.is_some() {
@@ -767,6 +802,7 @@ mod tests {
     fn describe_src(src: &str, opts: Options) -> String {
         let mut built = build(src).unwrap_or_else(|e| panic!("{e:?}"));
         let origins = std::mem::take(&mut built.origins);
+        let annotations = std::mem::take(&mut built.annotations);
         let doc = built.into_document();
         let info = doc.pages().next().unwrap();
         let page = doc.load_page(info).unwrap();
@@ -775,6 +811,7 @@ mod tests {
             &page,
             None,
             &origins,
+            &annotations,
             &HashMap::new(),
             &FakeRes,
             &opts,
