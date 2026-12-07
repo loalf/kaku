@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -157,6 +157,10 @@ struct Shared {
     saver: Option<Box<dyn Saver>>,
     /// The files saved, which the page may ask to show.
     saved: Mutex<HashSet<PathBuf>>,
+    /// The closer looks asked for, counted: one is drawn at a time, and one
+    /// that a newer one replaced while it waited is not drawn at all.
+    looks: AtomicU64,
+    looking: Mutex<()>,
 }
 
 impl Server {
@@ -179,6 +183,8 @@ impl Server {
             stopped: AtomicBool::new(false),
             saver: None,
             saved: Mutex::new(HashSet::new()),
+            looks: AtomicU64::new(0),
+            looking: Mutex::new(()),
         });
         Ok(Server { shared, listener })
     }
@@ -463,6 +469,13 @@ impl Shared {
         };
         if w <= 0.0 || h <= 0.0 || scale <= 0.0 {
             return serde_json::json!({ "ok": false, "text": "the area and scale are positive" });
+        }
+        // The page wants only its latest look: the view has moved on from
+        // one that waited for another to be drawn.
+        let ticket = self.looks.fetch_add(1, Ordering::SeqCst) + 1;
+        let _turn = self.looking.lock().unwrap_or_else(|e| e.into_inner());
+        if self.looks.load(Ordering::SeqCst) != ticket {
+            return serde_json::json!({ "ok": false, "superseded": true });
         }
         self.render(
             req.param("target"),

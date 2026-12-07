@@ -85,7 +85,6 @@
   const stage = $('stage');
   const frame = $('frame');
   const image = $('image');
-  const detailImg = $('detail');
   const hover = $('hover');
   const hoverTag = $('hover-tag');
   const marks = $('marks');
@@ -138,26 +137,46 @@
     apply();
   }
 
-  /** Show the drawing as `view` says, kept partly on screen. */
+  /** The zoom the frame's contents were last laid out for. */
+  let laidOut;
+
+  /**
+   * Show the drawing as `view` says, kept partly on screen. Panning only
+   * moves the frame; what is in it is laid out again when the zoom changes.
+   */
   function apply() {
     const { w, h } = size();
     view = V.clampPan(view, w, h, stage.clientWidth, stage.clientHeight);
-    image.style.width = `${Math.max(1, w * view.factor)}px`;
-    image.style.height = `${Math.max(1, h * view.factor)}px`;
     frame.style.transform = `translate(${Math.round(view.x)}px, ${Math.round(view.y)}px)`;
     $('zoom-fit').classList.toggle('active', zoom === 'fit');
     $('zoom-1').classList.toggle('active', zoom === 1);
-    zoomLevel.textContent = `${Math.round(view.factor * 100)}%`;
+    const scaled = laidOut !== view.factor;
+    if (scaled) {
+      laidOut = view.factor;
+      image.style.width = `${Math.max(1, w * view.factor)}px`;
+      image.style.height = `${Math.max(1, h * view.factor)}px`;
+      zoomLevel.textContent = `${Math.round(view.factor * 100)}%`;
+      drawMarks();
+    }
     if (hovered) {
       showHover(hovered);
     }
-    drawMarks();
     drawMinimap();
-    placeDetail();
+    if (scaled) {
+      placePatches();
+    } else {
+      // The frame moved: whether patches cover the stage may have changed.
+      const area = visibleArea();
+      image.style.visibility = area && patches.length && covered(patches, area) ? 'hidden' : '';
+    }
+    schedulePatch();
   }
 
+  /** Where the view is, for a reload; at most every so often, as it moves. */
+  let saveTimer;
   function saveView() {
-    save({ zoom, pan: { x: view.x, y: view.y } });
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => save({ zoom, pan: { x: view.x, y: view.y } }), 200);
   }
 
   /** Zoom to `z`, keeping stage point (px, py), the centre by default, still. */
@@ -194,23 +213,36 @@
 
   // ---- A closer look -------------------------------------------------------
   // A big drawing is shrunk to fit the maximum image size, and zoomed in it
-  // would be blurry. The host renders just the part on the stage at the zoom's
-  // own resolution; it lies over the whole picture while it covers the stage.
+  // would be blurry. The host renders the part on the stage, and some room
+  // around it, at the zoom's own resolution: a patch laid over the picture.
+  // Patches are opaque and stay while the view moves, so what was sharp
+  // stays sharp; a newer one lies over older ones, and drops those it hides
+  // entirely. The picture beneath is hidden once patches cover the stage.
+  // A new render of the drawing drops them all.
 
-  /** Room around the stage in a closer look, so a small pan stays sharp. */
-  const DETAIL_PAD = 0.15;
-  /** Most pixels in a closer look, which the host also keeps within its maximum size. */
-  const DETAIL_PIXELS = 6e6;
-  const DETAIL_WAIT_MS = 150;
-  /** The closer look shown: its area in canvas units, and the density it was asked for. */
-  let detail;
-  /** The request in flight (`id`), and the render the look must belong to (`gen`). */
-  let detailAsk = { id: 0, gen: 0 };
-  let detailTimer;
+  /** Room around the stage in a patch, as a share of the stage, on each side. */
+  const PATCH_ROOM = 0.25;
+  /** Most pixels in a patch, and on its longest side (the host's maximum size). */
+  const PATCH_PIXELS = 12e6;
+  const PATCH_SIDE = 4000;
+  /** Most pixels kept in all patches together; the oldest go first. */
+  const KEPT_PIXELS = 40e6;
+  /** How long the view must rest before a patch is asked for. */
+  const PATCH_WAIT_MS = 120;
+  /** The patches shown, oldest (lowest) first: area in canvas units, the density asked for, the image. */
+  let patches = [];
+  /** The request in flight (`id`), and the render it must belong to (`gen`). */
+  let patchAsk = { id: 0, gen: 0 };
+  let patchTimer;
 
   /** Device pixels the picture has per canvas unit. */
   function pictureDensity() {
     return image.naturalWidth / size().w;
+  }
+
+  /** Device pixels per canvas unit that the zoom shows. */
+  function neededDensity() {
+    return view.factor * (window.devicePixelRatio || 1);
   }
 
   /** The part of the drawing on the stage, in canvas units. */
@@ -227,88 +259,151 @@
     return x1 > x0 && y1 > y0 ? { x: map.x + x0, y: map.y + y0, w: x1 - x0, h: y1 - y0 } : undefined;
   }
 
-  function covers(d, a) {
-    const e = 1e-6;
-    return d.x <= a.x + e && d.y <= a.y + e && d.x + d.w >= a.x + a.w - e && d.y + d.h >= a.y + a.h - e;
+  /** The area two rectangles share, or 0. */
+  function overlap(a, b) {
+    const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && h > 0 ? w * h : 0;
   }
 
-  /** Put the closer look where it belongs, and show it while it covers the stage. */
-  function placeDetail() {
-    const area = detail && visibleArea();
-    const shown = !!area && covers(detail, area);
-    detailImg.hidden = !shown;
-    image.style.visibility = shown ? 'hidden' : '';
-    if (shown) {
-      const k = view.factor;
-      place(detailImg, { x: (detail.x - map.x) * k, y: (detail.y - map.y) * k, w: detail.w * k, h: detail.h * k });
+  /** Whether the rectangles in `list` together cover all of `area`. */
+  function covered(list, area) {
+    const parts = list.filter((p) => overlap(p, area) > 0);
+    if (parts.length === 0) {
+      return false;
     }
-    scheduleDetail();
+    // Cut the area along every edge of the parts: each cell is in a part, or not.
+    const cuts = (lo, hi, edges) => [...new Set([lo, hi, ...edges.filter((v) => v > lo && v < hi)])].sort((a, b) => a - b);
+    const xs = cuts(area.x, area.x + area.w, parts.flatMap((p) => [p.x, p.x + p.w]));
+    const ys = cuts(area.y, area.y + area.h, parts.flatMap((p) => [p.y, p.y + p.h]));
+    const e = 1e-6;
+    for (let i = 0; i + 1 < xs.length; i++) {
+      for (let j = 0; j + 1 < ys.length; j++) {
+        const cx = (xs[i] + xs[i + 1]) / 2;
+        const cy = (ys[j] + ys[j + 1]) / 2;
+        const inside = parts.some((p) => cx >= p.x - e && cx <= p.x + p.w + e && cy >= p.y - e && cy <= p.y + p.h + e);
+        if (!inside) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
-  function dropDetail() {
-    detail = undefined;
-    detailImg.hidden = true;
-    detailImg.removeAttribute('src');
+  function contains(a, b) {
+    const e = 1e-6;
+    return a.x <= b.x + e && a.y <= b.y + e && a.x + a.w >= b.x + b.w - e && a.y + a.h >= b.y + b.h - e;
+  }
+
+  /** Put each patch where it belongs; hide the picture when they cover the stage. */
+  function placePatches() {
+    const k = view.factor;
+    for (const p of patches) {
+      place(p.el, { x: (p.x - map.x) * k, y: (p.y - map.y) * k, w: p.w * k, h: p.h * k });
+    }
+    const area = visibleArea();
+    image.style.visibility = area && patches.length && covered(patches, area) ? 'hidden' : '';
+  }
+
+  function dropPatches() {
+    for (const p of patches) {
+      p.el.remove();
+    }
+    patches = [];
     image.style.visibility = '';
-    clearTimeout(detailTimer);
-    detailAsk = { id: detailAsk.id, gen: detailAsk.gen + 1 };
+    clearTimeout(patchTimer);
+    patchAsk = { id: patchAsk.id, gen: patchAsk.gen + 1 };
   }
 
-  /** Ask for a closer look when the zoom outgrows the picture, once the view settles. */
-  function scheduleDetail() {
-    clearTimeout(detailTimer);
+  /**
+   * Ask for a patch when the zoom outgrows the picture and the patches
+   * don't already cover the stage sharply enough: once the view rests, or
+   * at once.
+   */
+  function schedulePatch(now = false) {
+    clearTimeout(patchTimer);
     if (!caps.detail || !map || !image.naturalWidth) {
       return;
     }
     const area = visibleArea();
-    const need = view.factor * (window.devicePixelRatio || 1);
+    const need = neededDensity();
     if (!area || pictureDensity() >= need * 0.98) {
-      if (detail) {
-        dropDetail();
+      if (patches.length) {
+        dropPatches();
       }
       return;
     }
-    if (detail && covers(detail, area) && detail.wanted >= need * 0.9) {
+    const sharp = patches.filter((p) => p.wanted >= need * 0.9);
+    if (covered(sharp, area)) {
       return;
     }
-    detailTimer = setTimeout(() => askDetail(), DETAIL_WAIT_MS);
+    patchTimer = setTimeout(askPatch, now ? 0 : PATCH_WAIT_MS);
   }
 
-  function askDetail() {
+  function askPatch() {
     const area = visibleArea();
     if (!area) {
       return;
     }
     const { w, h } = size();
-    const px = area.w * DETAIL_PAD;
-    const py = area.h * DETAIL_PAD;
-    const x0 = Math.max(map.x, area.x - px);
-    const y0 = Math.max(map.y, area.y - py);
-    const x1 = Math.min(map.x + w, area.x + area.w + px);
-    const y1 = Math.min(map.y + h, area.y + area.h + py);
-    const wanted = view.factor * (window.devicePixelRatio || 1);
-    const scale = Math.min(wanted, Math.sqrt(DETAIL_PIXELS / ((x1 - x0) * (y1 - y0))));
+    const wanted = neededDensity();
+    // As much room as the budget allows at the density wanted, down to none.
+    const fit = (room) => {
+      const x0 = Math.max(map.x, area.x - area.w * room);
+      const y0 = Math.max(map.y, area.y - area.h * room);
+      const x1 = Math.min(map.x + w, area.x + area.w * (1 + room));
+      const y1 = Math.min(map.y + h, area.y + area.h * (1 + room));
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    };
+    const fits = (r) => r.w * r.h * wanted * wanted <= PATCH_PIXELS && Math.max(r.w, r.h) * wanted <= PATCH_SIDE;
+    let r = fit(PATCH_ROOM);
+    for (let room = PATCH_ROOM; room > 0 && !fits(r); room -= PATCH_ROOM / 5) {
+      r = fit(Math.max(0, room - PATCH_ROOM / 5));
+    }
+    const scale = Math.min(wanted, Math.sqrt(PATCH_PIXELS / (r.w * r.h)), PATCH_SIDE / Math.max(r.w, r.h));
     if (scale <= pictureDensity() * 1.05) {
       return;
     }
-    detailAsk = { id: detailAsk.id + 1, gen: detailAsk.gen, wanted };
-    vscode.postMessage({ type: 'detail', id: detailAsk.id, gen: detailAsk.gen, x: x0, y: y0, w: x1 - x0, h: y1 - y0, scale });
+    patchAsk = { id: patchAsk.id + 1, gen: patchAsk.gen, wanted };
+    vscode.postMessage({ type: 'detail', id: patchAsk.id, gen: patchAsk.gen, x: r.x, y: r.y, w: r.w, h: r.h, scale });
   }
 
-  /** The host's closer look: lay it over the picture if it is still the one asked for. */
-  function takeDetail(m) {
-    if (m.id !== detailAsk.id || m.gen !== detailAsk.gen || !m.area) {
+  /** A patch from the host: lay it over the picture if it is still the one asked for. */
+  function takePatch(m) {
+    if (m.id !== patchAsk.id || m.gen !== patchAsk.gen || !m.area) {
       return;
     }
-    const wanted = detailAsk.wanted;
-    detailImg.onload = () => {
-      if (m.id !== detailAsk.id || m.gen !== detailAsk.gen) {
+    const wanted = patchAsk.wanted;
+    const gen = patchAsk.gen;
+    const el = document.createElement('img');
+    el.className = 'patch';
+    el.alt = '';
+    el.onload = () => {
+      if (gen !== patchAsk.gen) {
         return;
       }
-      detail = { x: m.area.x, y: m.area.y, w: m.area.width, h: m.area.height, wanted };
-      placeDetail();
+      const p = { x: m.area.x, y: m.area.y, w: m.area.width, h: m.area.height, wanted, el };
+      // It lies over the others and hides those inside it; the oldest go
+      // when there are too many pixels.
+      const kept = patches.filter((q) => !contains(p, q));
+      for (const q of patches) {
+        if (!kept.includes(q)) {
+          q.el.remove();
+        }
+      }
+      kept.push(p);
+      let pixels = kept.reduce((sum, q) => sum + q.el.naturalWidth * q.el.naturalHeight, 0);
+      while (kept.length > 1 && pixels > KEPT_PIXELS) {
+        const old = kept.shift();
+        pixels -= old.el.naturalWidth * old.el.naturalHeight;
+        old.el.remove();
+      }
+      patches = kept;
+      frame.insertBefore(el, marks);
+      placePatches();
+      schedulePatch();
     };
-    detailImg.src = `data:image/png;base64,${m.data}`;
+    el.src = `data:image/png;base64,${m.data}`;
   }
 
   // ---- Layers --------------------------------------------------------------
@@ -403,7 +498,7 @@
     hoverTag.style.top = `${above >= 0 ? b.y - 22 : b.y + 2}px`;
     hoverTag.title = l.path;
     frame.classList.add('pointing');
-    hint.textContent = 'Click: actions for this layer';
+    hint.textContent = `Click: line ${l.line} · right-click: actions`;
   }
 
   // ---- Minimap -----------------------------------------------------------
@@ -632,14 +727,17 @@
         scale = (map && map.scale) || m.scale || 1;
         renderMs = m.ms;
         showHover(undefined);
-        dropDetail();
+        dropPatches();
         image.onload = () => {
           frame.hidden = false;
           empty.hidden = true;
           $('zoombar').hidden = false;
           renderedAt = Date.now();
           paintMinimap();
+          // The drawing may have another size: lay everything out again.
+          laidOut = undefined;
           layout();
+          schedulePatch(true);
           drawDims();
           setStatus('check', `Rendered in ${renderMs} ms`);
         };
@@ -671,7 +769,7 @@
         break;
       }
       case 'detail':
-        takeDetail(m);
+        takePatch(m);
         break;
       case 'highlight':
         cursorLine = m.line;
@@ -749,12 +847,17 @@
       showHover(undefined);
     }
   });
-  // A click on a layer opens its menu, as a right-click does: the menu's
-  // "Go to line" is the way to the code.
+  // A click on a layer outlines every layer of its line, with their sizes
+  // (each copy of a component, say), and selects the line in the editor;
+  // a right-click opens its menu.
   frame.addEventListener('click', (e) => {
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
-      openLayerMenu(l, e);
+      cursorLine = l.line ?? undefined;
+      drawMarks();
+      if (l.line !== null) {
+        vscode.postMessage({ type: 'reveal', line: l.line, focus: false });
+      }
     }
   });
   stage.addEventListener('mousemove', showPointer);
@@ -837,12 +940,24 @@
     const t = e.target;
     return t instanceof HTMLSelectElement || t instanceof HTMLInputElement || (t instanceof HTMLElement && t.isContentEditable);
   }
+  /** Whether the pointer is over the stage, where Space grabs the canvas. */
+  let overStage = false;
+  stage.addEventListener('pointerenter', () => (overStage = true));
+  stage.addEventListener('pointerleave', () => (overStage = false));
   window.addEventListener('keydown', (e) => {
+    // Over the canvas, Space grabs it: even with a menu open, or with the
+    // focus left on a picker in the toolbar, where it would open the picker.
+    const grab = e.code === 'Space' && overStage && !(e.target instanceof HTMLInputElement);
+    if (grab && menus.length > 0 && !menus.some((m) => m.matches(':hover'))) {
+      closeMenus();
+    }
     if (menus.length > 0) {
       menuKey(e);
       return;
     }
-    if (typing(e)) {
+    if (grab && e.target instanceof HTMLSelectElement) {
+      e.target.blur();
+    } else if (typing(e)) {
       return;
     }
     if (e.code === 'Space') {
@@ -972,14 +1087,6 @@
    */
   function exportAs(format, l, title) {
     vscode.postMessage({ type: 'export', format, node: l?.id, name: l ? L.layerName(l.path) : title || drawingStem() });
-  }
-
-  /** Open the menu for layer `l` (or the drawing), at the mouse event's point. */
-  function openLayerMenu(l, e) {
-    showHover(l);
-    // The menu's head names the layer: its tag would only cover the drawing.
-    hoverTag.hidden = true;
-    openContextMenu(l, e.clientX, e.clientY);
   }
 
   /** Open the menu for layer `l` (or the drawing) at viewport point (x, y). */
@@ -1175,7 +1282,11 @@
     if (t.closest('.overlay') || !image.naturalWidth || frame.hidden) {
       return;
     }
-    openLayerMenu(frame.contains(t) && !spaceDown ? layerForMenu(e) : undefined, e);
+    const l = frame.contains(t) && !spaceDown ? layerForMenu(e) : undefined;
+    showHover(l);
+    // The menu's head names the layer: its tag would only cover the drawing.
+    hoverTag.hidden = true;
+    openContextMenu(l, e.clientX, e.clientY);
   });
   // A press outside the menus closes them (and does nothing else).
   window.addEventListener(

@@ -31,14 +31,19 @@ svg2pdf = "0.13.0"
 ureq = "3.5.2"
 zip = "9.9.0"
 
-# resvg 0.50 decodes an image again every time it draws it: a photo used in
-# 10 cards is decoded 10 times. Until resvg releases a fix
-# (https://github.com/linebender/resvg/pull/1159), use that pull request
-# rebased on 0.50, with a fix for groups drawn on layers of their own. Pages
-# with many photos render up to 40% faster, with the same pixels.
-# viewer/Cargo.toml repeats this patch; remove both once resvg has the fix.
+# resvg 0.50 from loalf/resvg (branch fast-morphology), with three fixes:
+# - an image is decoded once per render, not every time it is drawn
+#   (https://github.com/linebender/resvg/pull/1159, rebased on 0.50, with a
+#   fix for groups drawn on layers of their own): pages with many photos
+#   render up to 40% faster;
+# - feMorphology (a shadow's spread) in time independent of its radius;
+# - layers only as large as what can be seen of them, and a filter's only
+#   as large as what it reads for that: drawing part of a large page
+#   (zoomed-in previews, --crop) is several times faster.
+# The same pixels, give or take a level of anti-aliasing. viewer/Cargo.toml
+# repeats this patch; remove both once resvg has the fixes.
 [patch.crates-io]
-resvg = { git = "https://github.com/loalf/resvg", rev = "0314ea7a75c2270b22ad12a2bf79e6810ad12ee1" }
+resvg = { git = "https://github.com/loalf/resvg", rev = "e3401f70d56134d6b3c073cd2b2e4eef87a80539" }
 
 # Released binaries are built once and run many times: optimise across
 # crates and drop symbols, for a smaller and faster kaku.

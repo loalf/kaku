@@ -348,6 +348,8 @@ button {
   left: 0;
   top: 0;
   width: max-content;
+  /* Its own layer: a pan moves it without drawing it again. */
+  will-change: transform;
 }
 
 /* VS Code's default webview styles cap images at 100% of their box, which
@@ -361,15 +363,15 @@ button {
   box-shadow: 0 1px 3px var(--shadow);
 }
 
-/* A closer look at the part on the stage, laid over the whole picture
-   (preview.js sizes and places it, and hides the picture beneath). */
-.stage img.detail {
+/* A sharper patch of the part on the stage, laid over the picture
+   (preview.js sizes and places it, and hides the picture beneath). Opaque,
+   on the stage's colour, so that it replaces the picture rather than adds
+   to its see-through parts. */
+.stage img.patch {
   position: absolute;
   box-shadow: none;
   pointer-events: none;
-}
-.stage img.detail[hidden] {
-  display: none;
+  background: var(--canvas);
 }
 
 body.checker .stage img {

@@ -54,7 +54,7 @@ function nextRender(api: KakuApi, uri: vscode.Uri, what: string): Promise<Render
 
 const tests: [string, (api: KakuApi) => Promise<void>][] = [
   [
-    'a drawing opens as its preview, and its menu shows the code beside it',
+    'a drawing opens as its preview, and a click there shows the code beside it',
     async (api) => {
       const uri = fixture('pot.kaku');
       const rendered = nextRender(api, uri, 'the render of the preview editor');
@@ -68,7 +68,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       // The preview is the editor: there is no code editor yet.
       assert.equal(vscode.window.visibleTextEditors.length, 0);
 
-      // The menu's Go to line opens the code beside it, on the layer's line.
+      // A click on a layer opens the code beside it, on the layer's line.
       await api.previews.reveal(uri, 7, false);
       const code = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === uri.toString());
       assert.ok(code, 'the code is shown');
@@ -116,7 +116,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       );
       assert.equal(ok.layers?.scale, 2);
 
-      // The menu's Go to line selects its line in the editor.
+      // A click on it selects its line in the editor.
       await api.previews.reveal(uri, 7, false);
       assert.equal(editor.selection.active.line, 6);
       assert.equal(editor.selection.active.character, 4);

@@ -27,15 +27,17 @@ drawings in VS Code. You get:
   (<kbd>Shift+1</kbd>) and *1:1* (<kbd>Shift+0</kbd>), and once the
   drawing no longer fits, a minimap shows where the view is: click or drag
   in it to move. The view stays put while the drawing re-renders.
-- **Click a layer.** Hover over the preview to see which layer is under
-  the pointer: it is outlined and tagged with its path and line. Click to
-  open its menu, the same as a right-click; *Go to line* in it shows the
-  layer's line in the editor. The other way round, the layers of the line
-  the cursor is on are outlined in amber with their size.
+- **Click to source.** Hover over the preview to see which layer is under
+  the pointer: it is outlined and tagged with its path and line. Click it
+  to outline every layer of that line with its size (each copy of a
+  component, say) and select the line in the editor. The other way round,
+  the layers of the line the cursor is on are outlined in amber with their
+  size.
 - **Sharp at any zoom.** A large drawing is rendered smaller than its
-  true size (`kaku.preview.maxSize`); zoom in and the part on screen is
-  rendered again at the zoom's own resolution and laid over it.
-- **Right-click menu.** Right-click a layer (or click it) to copy a
+  true size (`kaku.preview.maxSize`); zoom in and the part on screen, with
+  some room around it, is rendered again at the zoom's own resolution and
+  laid over it. What was sharp stays sharp as you pan.
+- **Right-click menu.** Right-click a layer to copy a
   reference to it for an agent (its path, kind, file, line and id in one
   line), its path or its id; to export it, or the whole page or board
   shown, as PNG, JPEG or SVG; to export the whole drawing for Penpot

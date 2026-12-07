@@ -6,6 +6,21 @@ version number.
 
 ## Unreleased
 
+- A click on a layer in the preview outlines every layer of its line with
+  its size, and selects the line in the editor, as before 0.1.14; the
+  right-click menu has the copies, exports and *Go to line*.
+- Panning a zoomed-in preview stays sharp: the sharp parts already drawn
+  stay on screen, and a new one, with room around the view, replaces only
+  what it overlaps. Before, the whole view went blurry until it came.
+- Space grabs the canvas whenever the pointer is over it, even with a menu
+  open or a picker in the toolbar focused.
+- Rendering is faster where it draws only part of a drawing: zoomed-in
+  previews, `--crop` and `--around`. Groups out of sight are not drawn, and
+  a shadow or blur is worked out only around what can be seen: a small
+  zoomed-in area of a large shadowed card, 11 s before, takes 2.5 s.
+- A shadow's spread takes the same time at any size: 4× renders of shadows
+  with a spread are up to 3 times faster.
+
 ## 0.1.14 — 2026-12-07
 
 - The preview (VS Code, `kaku serve` and kaku-viewer) stays sharp when you
