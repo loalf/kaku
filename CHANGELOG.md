@@ -6,6 +6,20 @@ version number.
 
 ## Unreleased
 
+- Notes and interactions: `note` lines say what a screen, a part or a
+  component is for; `on` lines say what a click, hover, press, key or
+  timer does (`go`, `open`, `close`, `back`, `url`, `set`); `when` lines
+  say what leads on without one; `start=` marks where a flow begins.
+  Copies have their component's lines. Lint checks where they lead.
+- `kaku handoff` gathers them screen by screen, in Markdown for a person
+  or an agent, or JSON.
+- The preview pins the layers with lines (*Notes*), draws arrows between
+  screens (*Flows*), and plays them (*Play*): one screen at a time,
+  following the lines as you click, onto other pages too.
+- VS Code shows the screen a `go` or `open` leads to, what leads to a
+  screen and from it, and a component's lines on its `use` lines, when
+  you hover them.
+
 ## 0.1.15 — 2026-12-07
 
 - A click on a layer in the preview outlines every layer of its line with

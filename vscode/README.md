@@ -47,6 +47,16 @@ drawings in VS Code. You get:
   exports alone. Exports are at 1×, in the theme shown, saved where
   you choose (next to the drawing by default), from the text in the editor
   even before you save.
+- **Notes, flows and Play.** When the drawing has `note`, `on` and `when`
+  lines, the toolbar's *Notes* button pins the layers that have them (click
+  a pin for its lines, and a line to go to it), *Flows* draws an arrow from
+  each `go` and `open` to its screen, and *Play* shows one screen at a time
+  and follows the lines as you click, hover and press keys, onto other
+  pages too. A click on nothing flashes what can be clicked; Escape stops.
+- **Hovers.** In the code, hover `go BOARD` or `open BOARD` to see that
+  screen (its size, notes, what it leads to and what leads to it), a
+  screen's name for the same, and a `use` line's component for the lines
+  its copies have. They come from `kaku handoff`.
 - **Errors.** When the drawing doesn't compile, a strip under the toolbar
   gives the file, line and message with a button to go there, and the last
   good image stays on screen, marked as stale.

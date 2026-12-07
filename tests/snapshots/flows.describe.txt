@@ -1,0 +1,38 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+# note/on/when: what the drawing's lines say about the layer above them (a copy has its component's)
+page App
+Home board 390x844 at 0,0  #FFFFFF  content l20 t600 r20 b96  (line 4)
+  start=Onboarding: the flow starts here
+  note "The first screen after sign-in."  (line 5)
+  when offline go Offline  (line 10)
+  Save rect 20,700 350x48  #3366CC  in Home l20 t700 r20 b96 centred-x  60 below Button  (line 6)
+    on click go Detail "Saves the draft"  (line 7)
+  Button copy 20,600 120x40  variant Default  #3366CC  in Home l20 t600 r250 b204  (line 28)
+    on hover set State=Hover  (line 31)
+    note "Every button."  (line 32)
+    on click go Prefs  (line 9)
+Detail board 390x844 at 490,0  #EEEEEE  content l20 t20 r20 b784  (line 11)
+  Back rect 20,20 40x40  #333333  in Detail l20 t20 r330 b784  (line 12)
+    on click back  (line 13)
+  More rect 330,20 40x40  #333333  in Detail l330 t20 r20 b784  270 right of Back  (line 14)
+    on click open Menu  (line 15)
+Menu board 390x300 at 980,0  #FFFFFF  content l20 t20 r330 b240  (line 16)
+  Close rect 20,20 40x40  #333333  in Menu l20 t20 r330 b240  (line 17)
+    on click close  (line 18)
+Offline board 390x844 at 1470,0  #FFCCCC  (line 19)
+page Settings
+Prefs board 390x844 at 0,0  #DDFFDD  content l20 t20 r310 b784  (line 22)
+  on key=Escape back  (line 25)
+  Done rect 20,20 60x40  #333333  in Prefs l20 t20 r310 b784  (line 23)
+    on click back  (line 24)
+page Components
+Button board 320x100 at 0,0  stroke=#BB97D8/2  content l30 t30 r30 b30  (line 28)
+  Button component 30,30 120x40  variant Default  #3366CC  in Button l30 t30 r170 b30 centred-y  (line 28)
+    on hover set State=Hover  (line 31)
+    note "Every button."  (line 32)
+  Button component 170,30 120x40  variant Hover  #225588  in Button l170 t30 r30 b30 centred-y  20 right of Button  (line 28)
+    on hover set State=Hover  (line 31)
+    note "Every button."  (line 32)

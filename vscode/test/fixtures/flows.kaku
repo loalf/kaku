@@ -1,0 +1,32 @@
+# Screens with note, on and when lines: the extension's hovers, Play and
+# the snapshots of how describe and lint print them.
+page App
+board Home 390x844 #fff start=Onboarding
+  note "The first screen after sign-in."
+  rect Save 20,700 350x48 #36c
+  on Save click go Detail "Saves the draft"
+  use Button 20,600
+    on click go Prefs
+  when "offline" go Offline
+board Detail 390x844 #eee
+  rect Back 20,20 40x40 #333
+  on Back click back
+  rect More 330,20 40x40 #333
+  on More click open Menu
+board Menu 390x300 #fff
+  rect Close 20,20 40x40 #333
+  on Close click close
+board Offline 390x844 #fcc
+
+page Settings
+board Prefs 390x844 #dfd
+  rect Done 20,20 60x40 #333
+  on Done click back
+  on key=Escape back
+
+page Components
+component Button 120x40 #36c
+  variant State=Default
+  variant State=Hover #258
+  on hover set State=Hover
+  note "Every button."

@@ -39,6 +39,8 @@
   let cursorLine;
   /** The pin whose card is open, by its layer's id; `page` for the page's notes. */
   let openPin;
+  /** Play: `{screen, overlays, history}` by board id while playing, else undefined. */
+  let play;
   /** The page and board lists, and the drawing's themes. */
   let targets = [];
   let themes = [];
@@ -73,6 +75,9 @@
     spinner: '<circle cx="8" cy="8" r="5.5" opacity=".25"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8"/>',
     caret: '<path d="M6 4.5 10.5 8 6 11.5z" fill="currentColor" stroke="none"/>',
     note: '<path d="M2.5 3.5h11v7.5H7.2L4.5 13.5V11h-2z"/><path d="M5 6h6M5 8.5h4"/>',
+    play: '<path d="M5 3.2v9.6L12.8 8z"/>',
+    back: '<path d="M13 8H3.5M7.5 4 3.5 8l4 4"/>',
+    restart: '<path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.8v2.6h2.6"/>',
     flow: '<rect x="1.5" y="3" width="4" height="4" rx="1"/><rect x="10.5" y="9" width="4" height="4" rx="1"/><path d="M5.5 5c3 0 2.5 6 5 6"/><path d="m9 9.6 1.6 1.4L9 12.4"/>',
   };
 
@@ -329,7 +334,7 @@
    */
   function schedulePatch(now = false) {
     clearTimeout(patchTimer);
-    if (!caps.detail || !map || !image.naturalWidth) {
+    if (!caps.detail || !map || !image.naturalWidth || play) {
       return;
     }
     const area = visibleArea();
@@ -520,7 +525,8 @@
     const layers = (map && map.layers) || [];
     const notes = (map && map.pageNotes && map.pageNotes.length > 0) || layers.some((l) => l.notes);
     const flows = layers.some((l) => l.start || (l.notes || []).some((n) => n.targetId));
-    return { notes, flows };
+    const play = layers.some((l) => l.screenId && (l.notes || []).some((n) => n.kind === 'on' && n.action));
+    return { notes, flows, play };
   }
 
   /** The Notes and Flows buttons: shown when the drawing has some. */
@@ -528,9 +534,11 @@
     const has = noteKinds();
     $('notes').hidden = !has.notes;
     $('flows').hidden = !has.flows;
-    $('notes-divider').hidden = !has.notes && !has.flows;
+    $('play').hidden = !has.play && !play;
+    $('notes-divider').hidden = !has.notes && !has.flows && $('play').hidden;
     $('notes').setAttribute('aria-pressed', String(!!state.notes));
     $('flows').setAttribute('aria-pressed', String(!!state.flows));
+    $('play').setAttribute('aria-pressed', String(!!play));
   }
 
   /** A small label on the canvas, at frame point (x, y). */
@@ -743,6 +751,513 @@
       p.classList.remove('open');
     }
   }
+
+  // ---- Play ------------------------------------------------------------------
+  // One screen at a time, fitted to the stage, and what is open over it,
+  // as the on lines say: clicks, hovers, keys and after= timers. A screen
+  // is cut from the picture at once, then rendered sharp. A board on
+  // another page switches the preview to that page.
+
+  const player = $('player');
+  const playView = $('play-view');
+  const playTip = $('play-tip');
+  const playSaid = $('play-said');
+  /** The spots drawn over the screens: the one under the pointer, and flashes. */
+  const playSpots = document.createElement('div');
+  /** The screen Play started on, for Start over. */
+  let playStart;
+  /** The screens shown, the base first: `{layer, x, y, k, el, canvas, img}` in stage pixels. */
+  let shots = [];
+  /** The timers of the top screen's `after=` lines. */
+  let playTimers = [];
+  /** The layer whose hover line ran last, while the pointer is on it. */
+  let hoverEntered;
+  /** A board a hover line opened: closed when the pointer leaves both. */
+  let hoverOpen;
+  /** Sharp renders of screens by id, for this render of the drawing only. */
+  let sharp = new Map();
+  /** The sharp render asked for last. */
+  let playAsk = { id: 0 };
+  /** The page Play switched to, waiting for its render. */
+  let playWaiting;
+  let saidTimer;
+  /** Room around the screen, above it for the bar and below it for what a line said, in CSS pixels. */
+  const PLAY_MARGIN = 24;
+  const PLAY_TOP = 60;
+  const PLAY_BOTTOM = 56;
+
+  function layerById(id) {
+    return map ? map.layers.find((l) => l.id === id) : undefined;
+  }
+
+  /**
+   * Where to start: the screen in the middle of a zoomed-in view, else the
+   * page's first flow, else the first screen whose lines act, else the first.
+   */
+  function startScreen() {
+    const screens = L.screensOf(map);
+    if (zoom !== 'fit' && image.naturalWidth) {
+      const k = cssPerUnit();
+      const x = map.x + (stage.clientWidth / 2 - view.x) / k;
+      const y = map.y + (stage.clientHeight / 2 - view.y) / k;
+      const mid = screens.find((s) => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height);
+      if (mid) {
+        return mid;
+      }
+    }
+    return screens.find((s) => s.start) || screens.find((s) => L.hotspots(map, s.id).length) || screens[0];
+  }
+
+  function startPlay(screen) {
+    if (!map || !image.naturalWidth) {
+      return;
+    }
+    screen = screen || startScreen();
+    if (!screen) {
+      showToast({ kind: 'error', text: 'Nothing to play: the page has no boards' });
+      return;
+    }
+    closeNoteCard();
+    closeMenus();
+    showHover(undefined);
+    dropPatches();
+    play = { screen: screen.id, overlays: [], history: [] };
+    playStart = screen.id;
+    player.hidden = false;
+    drawNoteButtons();
+    drawPlay();
+  }
+
+  function stopPlay() {
+    if (!play) {
+      return;
+    }
+    play = undefined;
+    playWaiting = undefined;
+    hoverOpen = undefined;
+    hoverEntered = undefined;
+    clearPlayTimers();
+    shots = [];
+    playView.replaceChildren();
+    playSpots.replaceChildren();
+    player.hidden = true;
+    playTip.hidden = true;
+    playSaid.hidden = true;
+    drawNoteButtons();
+    schedulePatch(true);
+  }
+
+  /** Run line `n` of layer `l`: say what it does, and move as it says. */
+  function runLine(n, l) {
+    say(n, l);
+    const next = L.playStep(play, n);
+    if (next !== play) {
+      play = next;
+      drawPlay();
+    }
+    return next;
+  }
+
+  /** Lay out the screens Play's state names, and what goes with them. */
+  function drawPlay() {
+    if (!play || !map) {
+      return;
+    }
+    clearPlayTimers();
+    playTip.hidden = true;
+    playSpots.replaceChildren();
+    playView.classList.remove('pointing');
+    const base = layerById(play.screen);
+    if (!base) {
+      elsewhere(play.screen);
+      return;
+    }
+    // A board opened from another page can't lie over this one: it
+    // becomes the screen.
+    const away = play.overlays.find((id) => !layerById(id));
+    if (away) {
+      play = { screen: away, overlays: [], history: [...play.history, play.screen] };
+      elsewhere(away);
+      return;
+    }
+    playWaiting = undefined;
+    const W = stage.clientWidth;
+    const H = stage.clientHeight;
+    const k = Math.min((W - 2 * PLAY_MARGIN) / base.width, (H - PLAY_TOP - PLAY_BOTTOM) / base.height, 2);
+    if (!(k > 0)) {
+      return;
+    }
+    const bx = Math.round((W - base.width * k) / 2);
+    const by = Math.round(PLAY_TOP + (H - PLAY_TOP - PLAY_BOTTOM - base.height * k) / 2);
+    const want = [{ layer: base, x: bx, y: by }];
+    for (const id of play.overlays) {
+      const l = layerById(id);
+      const at = L.overlayAt(base, l.width, l.height);
+      want.push({ layer: l, x: bx + at.x * k, y: by + at.y * k });
+    }
+    // What stays keeps its element, so it doesn't fade in again: what is
+    // open over a screen comes and goes on top of it.
+    let same = 0;
+    while (same < shots.length && same < want.length && shots[same].layer.id === want[same].layer.id) {
+      same++;
+    }
+    for (const sh of shots.slice(same)) {
+      sh.el.remove();
+    }
+    shots = want.map((w, i) => {
+      const sh = i < same ? shots[i] : newShot(i === 0);
+      return { ...sh, layer: w.layer, x: w.x, y: w.y, k };
+    });
+    for (const sh of shots) {
+      paintShot(sh);
+      if (!sh.el.isConnected) {
+        playView.append(sh.el);
+      }
+    }
+    playView.append(playSpots);
+    drawPlayBar();
+    armTimers();
+    sharpen();
+  }
+
+  function newShot(base) {
+    const el = document.createElement('div');
+    el.className = base ? 'play-shot base' : 'play-shot';
+    const canvas = document.createElement('canvas');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.hidden = true;
+    el.append(canvas, img);
+    return { el, canvas, img };
+  }
+
+  /** Draw a screen cut from the picture, and its sharp render over it when there is one. */
+  function paintShot(sh) {
+    const l = sh.layer;
+    const k = sh.k;
+    place(sh.el, { x: sh.x, y: sh.y, w: l.width * k, h: l.height * k });
+    const dpr = window.devicePixelRatio || 1;
+    const c = sh.canvas;
+    c.width = Math.max(1, Math.round(l.width * k * dpr));
+    c.height = Math.max(1, Math.round(l.height * k * dpr));
+    c.style.width = `${l.width * k}px`;
+    c.style.height = `${l.height * k}px`;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, (l.x - map.x) * scale, (l.y - map.y) * scale, l.width * scale, l.height * scale, 0, 0, c.width, c.height);
+    }
+    const s = sharp.get(l.id);
+    sh.img.hidden = !s;
+    if (s) {
+      if (sh.img.src !== s.src) {
+        sh.img.src = s.src;
+      }
+      place(sh.img, { x: (s.area.x - l.x) * k, y: (s.area.y - l.y) * k, w: s.area.width * k, h: s.area.height * k });
+    }
+  }
+
+  /** Ask for a sharp render of the screens the picture is too small for, the top one first. */
+  function sharpen() {
+    if (!caps.detail || !play || !shots.length) {
+      return;
+    }
+    const need = shots[0].k * (window.devicePixelRatio || 1);
+    const have = pictureDensity();
+    for (const sh of [...shots].reverse()) {
+      const l = sh.layer;
+      const got = sharp.get(l.id);
+      if (got && got.density >= Math.min(need, got.most) * 0.9) {
+        continue;
+      }
+      const most = Math.min(PATCH_SIDE / Math.max(l.width, l.height), Math.sqrt(PATCH_PIXELS / (l.width * l.height)));
+      const density = Math.min(need, most);
+      if (density <= have * 1.05) {
+        continue;
+      }
+      if (playAsk.screen === l.id && playAsk.density >= density * 0.9) {
+        return;
+      }
+      playAsk = { id: playAsk.id + 1, screen: l.id, density, most };
+      vscode.postMessage({ type: 'detail', id: playAsk.id, gen: -1, x: l.x, y: l.y, w: l.width, h: l.height, scale: density });
+      return;
+    }
+  }
+
+  function takeSharp(m) {
+    if (m.id !== playAsk.id || !playAsk.screen || !m.area) {
+      return;
+    }
+    const ask = playAsk;
+    playAsk = { id: ask.id };
+    sharp.set(ask.screen, { src: `data:image/png;base64,${m.data}`, area: m.area, density: ask.density, most: ask.most });
+    for (const sh of shots) {
+      if (sh.layer.id === ask.screen) {
+        paintShot(sh);
+      }
+    }
+    sharpen();
+  }
+
+  /** Switch the preview to the page board `id` is on, and play on when it comes. */
+  function elsewhere(id) {
+    const board = targets.find((t) => t.kind === 'board' && t.id === id);
+    const page = board && targets.find((t) => t.kind === 'page' && t.name === board.page);
+    if (!page || playWaiting === page.id) {
+      stopPlay();
+      showToast({ kind: 'error', text: `Play can't show ${board ? `"${board.name}"` : 'that board'}` });
+      return;
+    }
+    playWaiting = page.id;
+    sayText(`Opening the page ${page.name}…`);
+    zoom = 'fit';
+    save({ zoom, target: page.id });
+    targetSelect.value = page.id;
+    drawCrumb();
+    vscode.postMessage({ type: 'target', id: page.id });
+  }
+
+  function drawPlayBar() {
+    const top = shots[shots.length - 1];
+    // The screen, and what is open over it.
+    const names = shots.map((sh) => sh.layer.path).join(' › ');
+    $('play-screen').textContent = names;
+    $('play-screen').title = names;
+    $('play-back').disabled = !(play.overlays.length || play.history.length);
+    const whens = $('play-whens');
+    whens.replaceChildren();
+    if (!top) {
+      return;
+    }
+    // What no click leads to: the when lines, to try by hand.
+    for (const l of map.layers) {
+      if (l.screenId !== top.layer.id) {
+        continue;
+      }
+      for (const n of l.notes || []) {
+        if (n.kind === 'when' && n.action) {
+          const b = document.createElement('button');
+          b.className = 'play-when';
+          b.textContent = `when ${n.condition}`;
+          b.title = n.source;
+          b.addEventListener('click', () => runLine(n, l));
+          whens.append(b);
+        }
+      }
+    }
+  }
+
+  function clearPlayTimers() {
+    for (const t of playTimers) {
+      clearTimeout(t);
+    }
+    playTimers = [];
+  }
+
+  /** Start the top screen's after= lines. */
+  function armTimers() {
+    const top = shots[shots.length - 1];
+    for (const s of L.hotspots(map, top.layer.id)) {
+      for (const n of s.lines) {
+        const ms = L.afterMs(n.trigger);
+        if (ms !== undefined) {
+          playTimers.push(setTimeout(() => play && runLine(n, s.layer), ms));
+        }
+      }
+    }
+  }
+
+  /** Say what a line did, with its text, at the bottom for a while. */
+  function say(n, l) {
+    const verb = (n.action || '').split(' ')[0];
+    const what = document.createElement('span');
+    what.className = 'said-what';
+    what.textContent = `${L.layerName(l.path)} · ${L.noteSummary({ ...n, text: undefined })}`;
+    const parts = [what];
+    const more = [
+      n.text,
+      verb === 'url' && 'not followed in the preview',
+      verb === 'set' && 'Play shows the screen as drawn',
+    ].filter(Boolean);
+    if (more.length) {
+      const t = document.createElement('span');
+      t.className = 'said-text';
+      t.textContent = ` — ${more.join('; ')}`;
+      parts.push(t);
+    }
+    showSaid(parts);
+  }
+
+  function sayText(text) {
+    const t = document.createElement('span');
+    t.className = 'said-text';
+    t.textContent = text;
+    showSaid([t]);
+  }
+
+  function showSaid(parts) {
+    playSaid.replaceChildren(...parts);
+    playSaid.hidden = false;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => (playSaid.hidden = true), 4000);
+  }
+
+  /** The canvas point under a pointer event on shot `sh`, or undefined off it. */
+  function shotPoint(sh, e) {
+    const r = playView.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    const py = e.clientY - r.top;
+    const l = sh.layer;
+    if (px < sh.x || py < sh.y || px > sh.x + l.width * sh.k || py > sh.y + l.height * sh.k) {
+      return undefined;
+    }
+    return { x: l.x + (px - sh.x) / sh.k, y: l.y + (py - sh.y) / sh.k };
+  }
+
+  /** Layer `l` of shot `sh`'s screen, in stage pixels. */
+  function spotBox(sh, l) {
+    return { x: sh.x + (l.x - sh.layer.x) * sh.k, y: sh.y + (l.y - sh.layer.y) * sh.k, w: l.width * sh.k, h: l.height * sh.k };
+  }
+
+  function addSpot(sh, l, cls) {
+    const el = document.createElement('div');
+    el.className = cls;
+    place(el, spotBox(sh, l));
+    playSpots.append(el);
+    return el;
+  }
+
+  /** A click on nothing: show where the clicks are. */
+  function flashSpots(sh) {
+    for (const s of L.hotspots(map, sh.layer.id)) {
+      if (s.lines.some((n) => n.trigger === 'click' || n.trigger === 'press')) {
+        const el = addSpot(sh, s.layer, 'play-spot flash');
+        setTimeout(() => el.remove(), 800);
+      }
+    }
+  }
+
+  playView.addEventListener('mousemove', (e) => {
+    const top = shots[shots.length - 1];
+    if (!play || !top) {
+      return;
+    }
+    // A board a hover line opened stays while the pointer is on it or on
+    // the layer that opened it.
+    if (hoverOpen && hoverOpen.depth === play.overlays.length) {
+      const opener = shots[hoverOpen.shot];
+      const onOpener = opener && opener.layer.id === hoverOpen.screen && pointIn(shotPoint(opener, e), hoverOpen.layer);
+      if (!onOpener && !shotPoint(top, e)) {
+        hoverOpen = undefined;
+        play = { ...play, overlays: play.overlays.slice(0, -1) };
+        drawPlay();
+        return;
+      }
+    } else {
+      hoverOpen = undefined;
+    }
+    const p = shotPoint(top, e);
+    const spots = p ? L.hotspots(map, top.layer.id) : [];
+    const hovered = p && L.hotspotAt(spots, p.x, p.y, ['hover']);
+    if (!hovered) {
+      hoverEntered = undefined;
+    } else if (hovered.layer.id !== hoverEntered) {
+      hoverEntered = hovered.layer.id;
+      const depth = play.overlays.length;
+      const opens = (hovered.line.action || '').startsWith('open ');
+      const shot = shots.length - 1;
+      runLine(hovered.line, hovered.layer);
+      if (opens && play && play.overlays.length === depth + 1) {
+        hoverOpen = { depth: depth + 1, shot, screen: top.layer.id, layer: hovered.layer };
+      }
+      return;
+    }
+    const hit = p && L.hotspotAt(spots, p.x, p.y, ['click', 'press', 'hover']);
+    playView.classList.toggle('pointing', !!hit && hit.line.trigger !== 'hover');
+    playSpots.querySelector('.play-spot.hovered')?.remove();
+    if (!hit) {
+      playTip.hidden = true;
+      return;
+    }
+    const b = spotBox(top, hit.layer);
+    addSpot(top, hit.layer, 'play-spot hovered');
+    playTip.textContent = L.noteSummary({ ...hit.line, text: undefined });
+    playTip.style.left = `${b.x}px`;
+    playTip.style.top = `${b.y >= 24 ? b.y - 22 : b.y + b.h + 2}px`;
+    playTip.hidden = false;
+  });
+
+  function pointIn(p, l) {
+    return !!p && p.x >= l.x && p.x <= l.x + l.width && p.y >= l.y && p.y <= l.y + l.height;
+  }
+
+  playView.addEventListener('mouseleave', () => {
+    playTip.hidden = true;
+    playSpots.querySelector('.play-spot.hovered')?.remove();
+  });
+
+  playView.addEventListener('click', (e) => {
+    const top = shots[shots.length - 1];
+    if (!play || !top) {
+      return;
+    }
+    const p = shotPoint(top, e);
+    if (!p) {
+      // Off what is open over the screen, but on the screen: it closes,
+      // as a menu would.
+      if (shots.length > 1 && shotPoint(shots[0], e)) {
+        hoverOpen = undefined;
+        play = { ...play, overlays: play.overlays.slice(0, -1) };
+        drawPlay();
+      }
+      return;
+    }
+    const hit = L.hotspotAt(L.hotspots(map, top.layer.id), p.x, p.y, ['click', 'press']);
+    if (hit) {
+      runLine(hit.line, hit.layer);
+    } else {
+      flashSpots(top);
+    }
+  });
+
+  /** Keys while playing: the top screen's key= lines, else Escape stops. */
+  function playKey(e) {
+    if (typing(e)) {
+      return;
+    }
+    const top = shots[shots.length - 1];
+    if (top) {
+      for (const s of L.hotspots(map, top.layer.id)) {
+        const n = s.lines.find((x) => L.keyMatches(x.trigger, e.key));
+        if (n) {
+          e.preventDefault();
+          runLine(n, s.layer);
+          return;
+        }
+      }
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      stopPlay();
+    }
+  }
+
+  $('play').addEventListener('click', () => (play ? stopPlay() : startPlay()));
+  $('play-stop').addEventListener('click', stopPlay);
+  $('play-back').addEventListener('click', () => {
+    if (play) {
+      hoverOpen = undefined;
+      play = L.playStep(play, { action: 'back' });
+      drawPlay();
+    }
+  });
+  $('play-restart').addEventListener('click', () => {
+    if (play) {
+      hoverOpen = undefined;
+      play = { screen: playStart, overlays: [], history: [] };
+      drawPlay();
+    }
+  });
 
   // ---- Minimap -----------------------------------------------------------
 
@@ -971,6 +1486,8 @@
         renderMs = m.ms;
         showHover(undefined);
         dropPatches();
+        sharp = new Map();
+        playAsk = { id: playAsk.id + 1 };
         image.onload = () => {
           frame.hidden = false;
           empty.hidden = true;
@@ -983,6 +1500,9 @@
           schedulePatch(true);
           drawDims();
           setStatus('check', `Rendered in ${renderMs} ms`);
+          if (play) {
+            drawPlay();
+          }
         };
         image.src = `data:image/png;base64,${m.data}`;
         $('error').hidden = true;
@@ -1012,7 +1532,11 @@
         break;
       }
       case 'detail':
-        takePatch(m);
+        if (m.gen === -1) {
+          takeSharp(m);
+        } else {
+          takePatch(m);
+        }
         break;
       case 'highlight':
         cursorLine = m.line;
@@ -1046,6 +1570,7 @@
   // ---- Controls ------------------------------------------------------------
 
   targetSelect.addEventListener('change', () => {
+    stopPlay();
     // Another page or board: show it whole when it arrives.
     zoom = 'fit';
     save({ zoom, target: targetSelect.value || undefined });
@@ -1131,6 +1656,9 @@
     'wheel',
     (e) => {
       e.preventDefault();
+      if (play) {
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         const p = stagePoint(e);
         zoomTo(view.factor * V.wheelZoom(e.deltaY), p.x, p.y);
@@ -1152,7 +1680,7 @@
   // shows the layer's source; the floating controls are buttons.
   stage.addEventListener('pointerdown', (e) => {
     const t = /** @type {Element} */ (e.target);
-    if (t.closest('.overlay')) {
+    if (t.closest('.overlay') || t.closest('.player')) {
       return;
     }
     const background = !frame.contains(t);
@@ -1209,6 +1737,10 @@
     }
     if (menus.length > 0) {
       menuKey(e);
+      return;
+    }
+    if (play) {
+      playKey(e);
       return;
     }
     if (grab && e.target instanceof HTMLSelectElement) {
@@ -1323,6 +1855,10 @@
       'separator',
       project,
     ];
+    const screen = noteKinds().play && L.screenOf(map, l);
+    if (screen) {
+      items.push('separator', { label: 'Play from here', detail: L.shortPath(screen.path), run: () => startPlay(screen) });
+    }
     if (caps.goToLine && l.line !== null) {
       items.push('separator', {
         label: 'Go to line',
@@ -1606,6 +2142,9 @@
   // A fitted drawing follows the stage's size; one the user zoomed or
   // panned stays where it is, kept partly on screen.
   new ResizeObserver(() => {
+    if (play) {
+      drawPlay();
+    }
     if (zoom === 'fit') {
       layout();
     } else if (image.naturalWidth) {

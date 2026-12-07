@@ -1,0 +1,17 @@
+shapes      12 lines (5 board, 1 component, 5 rect, 1 use); 14 layers when built
+colours     12 (fills, strokes, text): 0 token (0%), 0 palette, 12 literal (#225588 #333333 #3366CC #DDFFDD #EEEEEE #FFCCCC #FFFFFF)
+palette     0 colours; 0 styles
+tokens      none
+components  1 defined, 1 use (1 copy)
+  Button  1 use, 1 copy; 2 variants: State=Default|Hover
+layout      0 of 6 boards and components have layout=; 0 shapes in a layout, 0 absolute, 6 placed by X,Y
+texts       0: 0 styled, 0 styled with own font options, 0 own font options only, 0 default
+page App
+  Home board 390x844
+  Detail board 390x844
+  Menu board 390x300
+  Offline board 390x844
+page Settings
+  Prefs board 390x844
+page Components  (components)
+  Button component 320x100

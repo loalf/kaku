@@ -204,6 +204,35 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       );
     },
   ],
+  [
+    'hovers show where on lines lead, what leads to a screen, and a copy’s component lines',
+    async () => {
+      const uri = fixture('flows.kaku');
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const hover = async (line: number, word: string) => {
+        const col = doc.lineAt(line - 1).text.indexOf(word) + 1;
+        const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+          'vscode.executeHoverProvider',
+          uri,
+          new vscode.Position(line - 1, col),
+        );
+        return hovers
+          .flatMap((h) => h.contents)
+          .map((c) => (typeof c === 'string' ? c : c.value))
+          .join('\n');
+      };
+      // `on Save click go Detail …`
+      const detail = await hover(7, 'Detail');
+      assert.match(detail, /\*\*Detail\*\* · screen on page App · 390×844/);
+      assert.match(detail, /\*\*Reached from\*\*\n- \*\*Home\*\* · \*Save\* · click/);
+      // `board Home …`
+      assert.match(await hover(4, 'Home'), /▶ The flow \*\*Onboarding\*\* starts here/);
+      // `use Button …`
+      assert.match(await hover(8, 'Button'), /\*\*Button\*\* · its copies have these lines\n\n- hover → set State=Hover/);
+      // Nothing over the rest of a line.
+      assert.equal(await hover(7, 'Saves'), '');
+    },
+  ],
 ];
 
 export async function run(): Promise<void> {

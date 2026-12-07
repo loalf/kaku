@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { ColorProvider } from './colors';
+import { NotesHovers } from './hovers';
 import { Linter } from './lint';
 import { PreviewManager } from './preview';
 
@@ -12,6 +13,7 @@ export function activate(context: vscode.ExtensionContext): KakuApi {
   const log = vscode.window.createOutputChannel('kaku');
   const previews = new PreviewManager(context.extensionUri, log);
   const linter = new Linter(log, (doc) => previews.themesFor(doc));
+  const hovers = new NotesHovers(log);
   previews.onThemeChanged((uri) => {
     const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
     if (doc) {
@@ -34,6 +36,8 @@ export function activate(context: vscode.ExtensionContext): KakuApi {
     previews,
     linter,
     vscode.languages.registerColorProvider({ language: 'kaku' }, new ColorProvider()),
+    vscode.languages.registerHoverProvider({ language: 'kaku' }, hovers),
+    vscode.workspace.onDidCloseTextDocument((d) => hovers.forget(d)),
     vscode.commands.registerCommand(
       'kaku.showPreview',
       open((editor) => editor?.viewColumn ?? vscode.ViewColumn.Active),

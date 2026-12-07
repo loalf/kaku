@@ -470,6 +470,18 @@ flows, and the lines of the components it uses (`-n Board` or `-n Page`
 for one part, `--format json` for a program). Penpot and Figma exports
 leave them out.
 
+The preview (VS Code, `kaku serve`, kaku-viewer) shows them too: *Notes*
+pins each layer that has lines, *Flows* draws an arrow for each `go` and
+`open`, and *Play* (▷, or *Play from here* on a screen's menu) shows one
+screen at a time and follows the lines: a click on a layer with an `on
+click` line goes where it says, a board opened with `open` lies over the
+screen (at its bottom when it is as wide, like a sheet, centred
+otherwise), `hover`, `key=` and `after=` lines run too, and each `when`
+line is a button in Play's bar. `url` and `set` lines only say what they
+would do. Escape stops. In VS Code, hovering `go BOARD` shows that
+screen, a screen's name what leads to it and from it, and a `use` line's
+component the lines its copies have.
+
 ## What lint checks
 
 `kaku lint` prints one line per finding,

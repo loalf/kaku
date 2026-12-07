@@ -16,15 +16,23 @@ import {
   renderArgs,
 } from '../../src/cli';
 const {
+  afterMs,
   arrow,
   crosses,
+  hotspotAt,
+  hotspots,
+  keyMatches,
   layerAt,
   layerName,
   layersOnLine,
   links,
   noteSummary,
+  overlayAt,
   pinned,
+  playStep,
   reference,
+  screenOf,
+  screensOf,
   shortId,
   shortPath,
 } = require('../../../media/layers.js');
@@ -260,6 +268,13 @@ test('links lead from screens only, to the boards in the map', () => {
 
 test('arrow leaves the side that faces its target', () => {
   const right = arrow({ x: 0, y: 0, w: 100, h: 100 }, { x: 200, y: 0, w: 100, h: 100 });
+  assert.match(right.d, /^M100,50 /);
+  assert.deepEqual(right.end, { x: 200, y: 50 });
+  const left = arrow({ x: 200, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 });
+  assert.match(left.d, /^M200,50 /);
+  const below = arrow({ x: 0, y: 0, w: 100, h: 40 }, { x: 0, y: 200, w: 100, h: 100 });
+  assert.match(below.d, /^M50,40 /);
+});
 
 test('a lifted arrow arches up, and crosses finds the boards in between', () => {
   const s = { x: 0, y: 100, w: 100, h: 100 };
@@ -273,12 +288,58 @@ test('a lifted arrow arches up, and crosses finds the boards in between', () => 
   assert.equal(crosses({ x: 50, y: 150 }, flat.end, [{ x: 200, y: 300, w: 100, h: 100 }]), false);
   assert.equal(crosses({ x: 50, y: 150 }, flat.end, [s, t]), false);
 });
-  assert.match(right.d, /^M100,50 /);
-  assert.deepEqual(right.end, { x: 200, y: 50 });
-  const left = arrow({ x: 200, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 });
-  assert.match(left.d, /^M200,50 /);
-  const below = arrow({ x: 0, y: 0, w: 100, h: 40 }, { x: 0, y: 200, w: 100, h: 100 });
-  assert.match(below.d, /^M50,40 /);
+
+test('Play finds screens, the screen a layer is on, and its hotspots topmost first', () => {
+  assert.deepEqual(screensOf(flowMap).map((l: { id: string }) => l.id), ['a', 'b']);
+  assert.equal(screenOf(flowMap, flowMap.layers[1]).id, 'a');
+  assert.equal(screenOf(flowMap, flowMap.layers[0]).id, 'a');
+  assert.equal(screenOf(flowMap, flowMap.layers[4]), undefined);
+  const hover = { kind: 'on', source: 'on hover open B', line: 6, trigger: 'hover', action: 'open B', targetId: 'b' };
+  const layers = [
+    ...flowMap.layers,
+    { id: 'over', path: 'A/Over', kind: 'rect', line: 8, x: 0, y: 0, width: 50, height: 50, screenId: 'a', notes: [hover] },
+  ];
+  const spots = hotspots({ ...flowMap, layers }, 'a');
+  assert.deepEqual(spots.map((s: { layer: { id: string } }) => s.layer.id), ['over', 'btn']);
+  assert.equal(hotspotAt(spots, 15, 15, ['click']).layer.id, 'btn');
+  assert.equal(hotspotAt(spots, 15, 15, ['hover']).layer.id, 'over');
+  assert.equal(hotspotAt(spots, 15, 15, ['hover', 'click']).line.trigger, 'hover');
+  assert.equal(hotspotAt(spots, 90, 90, ['click']), undefined);
+});
+
+test('Play steps: go, open, close and back', () => {
+  const start = { screen: 'a', overlays: [], history: [] };
+  const open = { action: 'open S', targetId: 's' };
+  let s = playStep(start, go);
+  assert.deepEqual(s, { screen: 'b', overlays: [], history: ['a'] });
+  assert.equal(playStep(s, go), s);
+  s = playStep(s, open);
+  assert.deepEqual(s.overlays, ['s']);
+  assert.deepEqual(playStep(s, { action: 'close' }).overlays, []);
+  assert.deepEqual(playStep(s, { action: 'back' }), { screen: 'b', overlays: [], history: ['a'] });
+  assert.deepEqual(playStep(playStep(s, go), { action: 'back' }).screen, 'b');
+  assert.deepEqual(playStep({ screen: 'b', overlays: [], history: ['a'] }, { action: 'back' }), start);
+  assert.equal(playStep(start, { action: 'back' }), start);
+  assert.equal(playStep(start, { action: 'url "https://x"' }), start);
+  assert.equal(playStep(start, {}), start);
+});
+
+test('Play times after= lines, matches keys and places what opens', () => {
+  assert.equal(afterMs('after=2s'), 2000);
+  assert.equal(afterMs('after=1.5s'), 1500);
+  assert.equal(afterMs('after=500ms'), 500);
+  assert.equal(afterMs('click'), undefined);
+  assert.ok(keyMatches('key=Escape', 'Escape'));
+  assert.ok(keyMatches('key=Esc', 'Escape'));
+  assert.ok(keyMatches('key=enter', 'Enter'));
+  assert.ok(keyMatches('key=Space', ' '));
+  assert.ok(keyMatches('key=Left', 'ArrowLeft'));
+  assert.ok(!keyMatches('key=Escape', 'Enter'));
+  assert.ok(!keyMatches('click', 'Escape'));
+  const base = { width: 390, height: 844 };
+  assert.deepEqual(overlayAt(base, 390, 844), { x: 0, y: 0 });
+  assert.deepEqual(overlayAt(base, 390, 400), { x: 0, y: 444 });
+  assert.deepEqual(overlayAt(base, 290, 200), { x: 50, y: 322 });
 });
 
 test('noteSummary says what a line does', () => {

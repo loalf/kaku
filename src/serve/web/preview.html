@@ -22,6 +22,7 @@
     <span id="notes-divider" class="divider" hidden></span>
     <button id="notes" class="icon-button" title="Notes: a pin on each layer with note, on or when lines" aria-pressed="false" hidden><span class="ico" data-icon="note"></span></button>
     <button id="flows" class="icon-button" title="Flows: arrows from each line that leads to a board" aria-pressed="false" hidden><span class="ico" data-icon="flow"></span></button>
+    <button id="play" class="icon-button" title="Play: click through the screens as the on lines say" aria-pressed="false" hidden><span class="ico" data-icon="play"></span></button>
     <span class="divider"></span>
     <button id="background" class="icon-button" title="Checkerboard behind transparent areas" aria-pressed="false"><span class="ico" data-icon="checker"></span></button>
     <button id="source" class="icon-button" title="Show the source"><span class="ico" data-icon="code"></span></button>
@@ -45,6 +46,20 @@
   </div>
   <div id="empty" class="empty">Rendering…</div>
   <div id="note-card" class="note-card overlay" role="dialog" hidden></div>
+  <!-- Play: one screen at a time, and what is open over it. -->
+  <div id="player" class="player" hidden>
+    <div id="play-view" class="play-view"></div>
+    <div class="play-bar overlay">
+      <button id="play-back" class="icon-button" title="Back: close what is open, or the previous screen"><span class="ico" data-icon="back"></span></button>
+      <span id="play-screen" class="play-screen"></span>
+      <span id="play-whens" class="play-whens"></span>
+      <button id="play-restart" class="icon-button" title="Start over"><span class="ico" data-icon="restart"></span></button>
+      <span class="divider"></span>
+      <button id="play-stop" class="text-button" title="Stop playing (Esc)">Stop</button>
+    </div>
+    <div id="play-tip" class="tag play-tip" hidden></div>
+    <div id="play-said" class="play-said overlay" role="status" aria-live="polite" hidden></div>
+  </div>
   <div id="stale" class="pill overlay" hidden><span class="ico" data-icon="error"></span><span id="stale-text"></span></div>
   <div id="minimap" class="minimap overlay" title="Click or drag to move the view" hidden>
     <canvas id="mini-canvas"></canvas>
