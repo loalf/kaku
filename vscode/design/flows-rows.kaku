@@ -1,18 +1,20 @@
 # Flows on a page whose screens are in rows (the Oddclay example: signing
-# up, shopping, checking out). Today the arcs assume one row: an arc to a
-# screen in another row runs straight up or down across the screens in
-# between, and the header's links (Logo, Search, Account, Cart), which every
-# screen has, draw one arc from each screen.
-#
-# Proposed:
-# - in a row, as now: onward over the screens, back under them;
-# - to another row: out of the screen's bottom into the gap under its row,
-#   along the gap, down (or up) the margin and into the screen's left side,
-#   in lanes, with round corners: no line crosses a screen;
+# up, shopping, checking out), as the preview draws them:
+# - to the screen next to it: a straight line across the gap, level on
+#   both screens; back to it, another one under it;
+# - further along the row: up in the gap after the screen, along a lane
+#   above the row's names and flow chips, down in the gap before the
+#   board, into its left side; further back: in a lane under the row;
+# - to another row: out of the screen's bottom into the gap under its row
+#   (up a row, out of its left side into the gap above it), along the gap,
+#   down (or up) the margin and into the screen's left side;
+# - lanes are nested, the longer outside the shorter, with round corners:
+#   no line crosses a screen, and seldom another line;
+# - one line for each pair of screens and way: a click and a key that go
+#   the same way are one, `key Enter · click`;
 # - a link that comes from a component and leads to the same board from
 #   three screens or more (a header's) is a tag on that board's header,
-#   "from 9 screens", instead of nine arcs; pointing at a screen draws all
-#   its links, these too.
+#   "from 9 screens", instead of nine lines; pointing at the tag draws them.
 #
 #   kaku flows-rows.kaku -e flows-rows.png -s 2
 file "Flows in rows"
@@ -29,74 +31,90 @@ style itemHead font=Inter size=12 weight=600 lh=1.5 ink
 style arc stroke=flow/1.5 end=triangle
 
 page Flows
-board "Flows in rows" 1240x800 canvas
-  # Three rows of screens, 160x120, 80 apart; the rows 140 apart, so each
-  # gap holds the lanes under a row, then the next row's names and chips.
-  # Row 1 at y=96, row 2 at 356, row 3 at 616.
+board "Flows in rows" 1300x800 canvas
+  # Three rows of screens, 160x120, 100 apart across (x = 40, 300, 560,
+  # 820); the rows 140 apart (y = 96, 356, 616). Above a row: its names
+  # (20 up) and flow chips (44 up); the lanes over a row lie above them,
+  # those between rows under the row above. Ports on a side are 28 from
+  # the top, 10 apart: lines that come down into it first, then the
+  # straight ones, then those that come up from below.
   use Start 40,52 Words="Sign up" name="Start 1"
-  use Head 40,76 Name="Create account" Shared=Yes Tag/Words="from 9 screens" name="Head 1"
+  use Head 40,76 Name="Sign up" Shared=Yes Tag/Words="from 9 screens" name="Head 1"
   use Screen 40,96 name="Create account"
-  use Head 280,76 Name="Email taken" name="Head 2"
-  use Screen 280,96 name="Email taken"
-  use Head 520,76 Name="Verify email" name="Head 3"
-  use Screen 520,96 name="Verify email"
+  use Head 300,76 Name="Email taken" name="Head 2"
+  use Screen 300,96 name="Email taken"
+  use Head 560,76 Name="Verify email" name="Head 3"
+  use Screen 560,96 name="Verify email"
 
   use Start 40,312 Words="Find a mug" name="Start 2"
   use Head 40,336 Name="Home" Shared=Yes Tag/Words="from 10 screens" name="Head 4"
   use Screen 40,356 name=Home
-  use Head 280,336 Name="Search" Shared=Yes Tag/Words="from 9 screens" name="Head 5"
-  use Screen 280,356 name=Search
-  use Head 520,336 Name="Results" name="Head 6"
-  use Screen 520,356 name=Results
-  use Head 760,336 Name="Product" name="Head 7"
-  use Screen 760,356 name=Product
+  use Head 300,336 Name="Search" Shared=Yes Tag/Words="from 9 screens" name="Head 5"
+  use Screen 300,356 name=Search
+  use Head 560,336 Name="Results" name="Head 6"
+  use Screen 560,356 name=Results
+  use Head 820,336 Name="Product" name="Head 7"
+  use Screen 820,356 name=Product
 
   use Start 40,572 Words="Check out" name="Start 3"
   use Head 40,596 Name="Cart" Shared=Yes Tag/Words="from 9 screens" name="Head 8"
   use Screen 40,616 name=Cart
-  use Head 280,596 Name="Delivery" name="Head 9"
-  use Screen 280,616 name=Delivery
-  use Head 520,596 Name="Payment" name="Head 10"
-  use Screen 520,616 name=Payment
-  use Head 760,596 Name="Order placed" name="Head 11"
-  use Screen 760,616 name="Order placed"
+  use Head 300,596 Name="Delivery" name="Head 9"
+  use Screen 300,616 name=Delivery
+  use Head 560,596 Name="Payment" name="Head 10"
+  use Screen 560,616 name=Payment
+  use Head 820,596 Name="Order placed" name="Head 11"
+  use Screen 820,616 name="Order placed"
 
-  # In a row: onward over the screens, from the right side (28 below the
-  # top) into the left side; over a screen, clear of its name and chip.
-  path "Create to taken" "M200,124 C224,104 256,104 280,124" style=arc dash=dashed
-  path "Create to verify" "M200,134 C240,20 480,20 520,134" style=arc
-  path "Taken to verify" "M440,124 C464,104 496,104 520,124" style=arc
-  path "Home to search" "M200,384 C224,364 256,364 280,384" style=arc
-  path "Search to results" "M440,384 C464,364 496,364 520,384" style=arc
-  path "Results to product" "M680,384 C704,364 736,364 760,384" style=arc
-  path "Cart to delivery" "M200,644 C224,624 256,624 280,644" style=arc
-  path "Delivery to payment" "M440,644 C464,624 496,624 520,644" style=arc
-  path "Payment to placed" "M680,644 C704,624 736,624 760,644" style=arc
-  use Label 170,94 Words="when the email is taken" name="When taken"
-  use Label 452,350 Words="key Enter" name="Key enter"
+  # To the screen next to it: straight across the gap.
+  path "Create to taken" "M200,134 H300" style=arc dash=dashed
+  path "Taken to verify" "M460,134 H560" style=arc
+  path "Home to search" "M200,394 H300" style=arc
+  path "Search to results" "M460,394 H560" style=arc
+  path "Results to product" "M720,394 H820" style=arc
+  path "Product to results" "M820,404 H720" style=arc
+  path "Cart to delivery" "M200,644 H300" style=arc
+  path "Delivery to payment" "M460,644 H560" style=arc
+  path "Payment to placed" "M720,644 H820" style=arc
+  use Label 205,126 Words="when taken" name="When taken"
+  use Label 465,386 Words="key Enter · click" name="Key enter"
 
-  # To another row: down into the gap under the row (lanes 30 and 50 below
-  # it), along the gap, down or up the left margin, into the left side.
-  path "Verify to home" "M600,216 V236 Q600,246 590,246 H30 Q20,246 20,256 V374 Q20,384 30,384 H40" style=arc
-  path "Product to cart" "M840,476 V496 Q840,506 830,506 H30 Q20,506 20,516 V634 Q20,644 30,644 H40" style=arc
-  path "Placed to home" "M760,716 H730 Q720,716 720,706 V536 Q720,526 710,526 H22 Q12,526 12,516 V414 Q12,404 22,404 H40" style=arc
-  use Label 402,498 Words="open Added to cart, then View cart" name="Via added"
+  # Further along the row: up the gap after the screen, along a lane
+  # above the names and chips, down the gap before the board. Back: in a
+  # lane under the row, into the board's bottom.
+  path "Create to verify" "M200,124 H204 Q212,124 212,116 V44 Q212,36 220,36 H540 Q548,36 548,44 V116 Q548,124 556,124 H560" style=arc
+  path "Home to product" "M200,384 H204 Q212,384 212,376 V304 Q212,296 220,296 H800 Q808,296 808,304 V376 Q808,384 816,384 H820" style=arc
+  path "Results to home" "M576,476 V482 Q576,490 568,490 H192 Q184,490 184,482 V476" style=arc
+
+  # To another row: down into the gap under the row, along it and the
+  # left margin, into the left side; up a row, out of the left side, up
+  # the gap beside the screen and along the gap above its row. The margin's
+  # lanes 8 apart, the longest outside.
+  path "Verify to home" "M640,216 V222 Q640,230 632,230 H32 Q24,230 24,238 V376 Q24,384 32,384 H40" style=arc
+  path "Product to cart" "M900,476 V490 Q900,498 892,498 H24 Q16,498 16,506 V636 Q16,644 24,644 H40" style=arc
+  path "Placed to home" "M820,716 H816 Q808,716 808,708 V564 Q808,556 800,556 H16 Q8,556 8,548 V402 Q8,394 16,394 H40" style=arc
+  # The label on its own lane, clear of the lane above it.
+  use Label 640,490 Words="open Added to cart, then View cart" name="Via added"
 
   # The key, on the right.
-  board Key 960,96 248x560 none layout=column gap=20
+  board Key 1020,96 248x620 none layout=column gap=20
     text Title "Flows, screens in rows" style=h1
     board One w=fill h=hug none layout=column gap=6
-      path Sample "M0,20 C20,2 52,2 72,20" style=arc
-      text Head "In a row, as now" style=itemHead
-      text Body "Onward over the screens, back under them, clear of their names and flow chips." style=item w=fill
+      path Sample "M0,6 H72" style=arc
+      text Head "To the screen next to it" style=itemHead
+      text Body "A straight line across the gap, level on both screens; back to it, another under it. A click and a key that go the same way are one line." style=item w=fill
     board Two w=fill h=hug none layout=column gap=6
+      path Sample "M0,20 H4 Q10,20 10,14 V6 Q10,0 16,0 H56 Q62,0 62,6 V14 Q62,20 68,20 H72" style=arc
+      text Head "Further along the row" style=itemHead
+      text Body "Up the gap after the screen, along a lane above the names, down the gap before the board. Further back, in a lane under the row." style=item w=fill
+    board Three w=fill h=hug none layout=column gap=6
       path Sample "M0,0 V10 Q0,18 8,18 H72" style=arc
       text Head "To another row" style=itemHead
-      text Body "Down into the gap under the row, along it and the margin, into the screen's left side, in lanes. No line crosses a screen." style=item w=fill
-    board Three w=fill h=hug none layout=column gap=6
+      text Body "Down into the gap under the row, along it and the margin, into the screen's left side. Lanes are nested: no line crosses a screen." style=item w=fill
+    board Four w=fill h=hug none layout=column gap=6
       use Tag name=Sample Words="from 9 screens"
       text Head "What every screen does" style=itemHead
-      text Body "A link a component gives three screens or more (the header's Logo, Search, Account, Cart) is a tag on the screen it leads to, not an arc from each. Pointing at a screen draws all its links, these too." style=item w=fill
+      text Body "A link a component gives three screens or more (the header's Logo, Search, Account, Cart) is a tag on the screen it leads to, not a line from each. Pointing at the tag draws them." style=item w=fill
 
 page Components
 component Screen 160x120 screen r=3 stroke=frame/1
