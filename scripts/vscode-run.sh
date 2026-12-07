@@ -8,7 +8,9 @@
 #
 # VS Code runs with a profile of its own in target/vscode-run, where
 # "kaku.path" is the release build: your VS Code, its settings and the kaku
-# extension installed there are left alone. Your other extensions load as
+# extension installed there are left alone. In a checkout with a long path
+# (a git worktree) the profile goes in the temporary folder instead: VS Code
+# keeps a socket in it, and a socket's path can't be longer than 103 bytes. Your other extensions load as
 # usual. After changing the extension, run this again (or Developer: Reload
 # Window); after changing kaku, `cargo build --release` is enough.
 set -euo pipefail
@@ -28,8 +30,16 @@ cargo build --release --locked
   npm run -s compile
 )
 
-# The profile's settings: kept between runs, with kaku.path set each time.
-settings=target/vscode-run/user/User/settings.json
+# The profile: kept between runs, in a folder whose path leaves room for
+# VS Code's socket ("1.149-main.sock").
+profile=$root/target/vscode-run/user
+if [ ${#profile} -gt 80 ]; then
+  profile=${TMPDIR:-/tmp}
+  profile=${profile%/}/kaku-vscode-run-$(printf %s "$root" | shasum | cut -c1-10)
+fi
+
+# The profile's settings, with kaku.path set each time.
+settings=$profile/User/settings.json
 mkdir -p "$(dirname "$settings")"
 python3 - "$settings" "$root/target/release/kaku" <<'EOF'
 import json, re, sys
@@ -49,7 +59,7 @@ EOF
 
 [ $# -gt 0 ] || set -- docs/examples
 code --new-window \
-  --user-data-dir "$root/target/vscode-run/user" \
+  --user-data-dir "$profile" \
   --extensionDevelopmentPath "$root/vscode" \
   "$@"
 echo "VS Code is open with the extension from vscode/ and $root/target/release/kaku."
