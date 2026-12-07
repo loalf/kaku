@@ -342,9 +342,6 @@
       li.title = f.level;
       const dot = document.createElement('span');
       dot.className = `finding-dot ${f.level}`;
-      const line = document.createElement('span');
-      line.className = 'finding-line';
-      line.textContent = f.line ? `line ${f.line}` : '';
       const text = document.createElement('span');
       if (f.layer) {
         const layer = document.createElement('span');
@@ -353,7 +350,7 @@
         text.append(layer);
       }
       text.append(f.message);
-      li.append(dot, line, text);
+      li.append(dot, text);
       findings.append(li);
     }
   }

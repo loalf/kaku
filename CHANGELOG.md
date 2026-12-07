@@ -24,6 +24,10 @@ version number.
 - A new example, `docs/examples/habits/habits.kaku`: a small habit
   tracker's sign-in and daily check-in, with its lines, to play in the
   preview.
+- The preview shows line numbers only in a layer's right-click menu: not
+  on the tag of the layer under the pointer, in the notes' cards, in the
+  status bar or in the compile error, nor in VS Code's hovers (an arrow
+  links to the line) or `kaku serve`'s list of findings.
 - `scripts/vscode-run.sh` and the extension's integration tests work in a
   checkout with a long path, such as a git worktree: VS Code's profile
   goes in the temporary folder there.

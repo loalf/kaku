@@ -503,7 +503,6 @@
     place(hover, b);
     hover.hidden = false;
     $('tag-path').textContent = L.shortPath(l.path);
-    $('tag-line').textContent = String(l.line);
     hoverTag.hidden = false;
     hoverTag.style.left = `${b.x}px`;
     // Above the layer, or inside its top when that is off the stage.
@@ -511,7 +510,7 @@
     hoverTag.style.top = `${above >= 0 ? b.y - 22 : b.y + 2}px`;
     hoverTag.title = l.path;
     frame.classList.add('pointing');
-    hint.textContent = `Click: line ${l.line} · right-click: actions`;
+    hint.textContent = 'Click: select · right-click: actions';
   }
 
   // ---- Notes and flows ----------------------------------------------------
@@ -858,10 +857,15 @@
       const text = document.createElement('span');
       text.className = 'note-text';
       text.textContent = n.kind === 'on' ? L.noteSummary(n).replace(`${n.trigger} · `, '') : n.kind === 'when' ? L.noteSummary(n).replace(/^when /, '') : L.noteSummary(n);
-      const where = document.createElement('span');
-      where.className = 'note-line';
-      where.textContent = n.file ? `${n.file}:${n.fileLine}` : String(n.line);
-      row.append(kind, text, where);
+      row.append(kind, text);
+      // A line from an imported file says which file (line numbers are in
+      // the right-click menu only).
+      if (n.file) {
+        const where = document.createElement('span');
+        where.className = 'note-file';
+        where.textContent = n.file;
+        row.append(where);
+      }
       row.title = n.inherited ? `${n.source}\n(from the component)` : n.source;
       if (row.tagName === 'BUTTON') {
         row.addEventListener('click', () => vscode.postMessage({ type: 'reveal', line: n.line, focus: true }));
@@ -1721,13 +1725,13 @@
       case 'error': {
         const place = m.place;
         $('error-where').textContent = place
-          ? `${place.file}:${place.line}${place.count > 1 ? ` · ${place.count - 1} more` : ''}`
+          ? `${place.file}${place.count > 1 ? ` · ${place.count - 1} more` : ''}`
           : 'Could not render';
         $('error-text').textContent = place ? place.message : m.text;
         $('error-text').title = m.text;
         const go = $('error-go');
         go.hidden = !place;
-        go.textContent = place ? `Go to line ${place.line}` : 'Go to line';
+        go.textContent = 'Show in the code';
         go.onclick = place
           ? () => vscode.postMessage({ type: 'reveal', line: place.line, source: place.source, focus: true })
           : null;

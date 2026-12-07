@@ -449,7 +449,6 @@ body.panning * {
   background: var(--tag-bg);
 }
 
-.tag-line,
 .size-tag {
   font-family: var(--vscode-editor-font-family);
   font-weight: 500;
@@ -733,7 +732,7 @@ button.note-row:hover {
   white-space: pre-wrap;
 }
 
-.note-line {
+.note-file {
   color: var(--muted);
   font-family: var(--vscode-editor-font-family, monospace);
   font-size: 11px;

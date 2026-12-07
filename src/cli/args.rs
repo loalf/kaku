@@ -435,8 +435,8 @@ pub(crate) enum Command {
     },
     /// Show a drawing in the browser, redrawn whenever its file is saved:
     /// the VS Code extension's preview, for any editor. Pick its page or
-    /// board and theme, point at a layer to see its .kaku line, and see
-    /// lint's findings.
+    /// board and theme, point at a layer to see its path (right-click it
+    /// for its .kaku line), and see lint's findings.
     Serve {
         /// The .kaku drawing or .penpot file.
         input: PathBuf,

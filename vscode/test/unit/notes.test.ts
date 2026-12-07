@@ -82,10 +82,10 @@ test('targets name a board, or its page too', () => {
 
 test('a screen hover says where it is, its notes, its lines and what leads to it', () => {
   const home = hoverMarkdown(h, { kind: 'screen', name: 'Home', start: 6, end: 10 }, 2, link)!;
-  assert.match(home, /^\*\*Home\*\* · screen on page App · 390×844 · \[line 2\]\(file:\/\/\/d\/flow\.kaku#L2\)/);
+  assert.match(home, /^\*\*Home\*\* · screen on page App · 390×844 \[↗\]\(file:\/\/\/d\/flow\.kaku#L2 /);
   assert.match(home, /▶ The flow \*\*Onboarding\*\* starts here\./);
   assert.match(home, /The first screen after sign-in\./);
-  assert.match(home, /- \*Save\* · click → go to \*\*Detail\*\*: Saves the draft \(\[line 5\]/);
+  assert.match(home, /- \*Save\* · click → go to \*\*Detail\*\*: Saves the draft \[↗\]\(file:\/\/\/d\/flow\.kaku#L5 /);
   assert.match(home, /- when offline → go to \*\*Offline\*\*/);
   const menu = hoverMarkdown(h, { kind: 'target', name: 'Menu', start: 0, end: 1 }, 1, link)!;
   assert.match(menu, /\*\*Reached from\*\*\n- \*\*Detail\*\* · \*More\* · click/);
@@ -99,8 +99,8 @@ test('a screen hover says where it is, its notes, its lines and what leads to it
 test('a use hover lists the lines the copy has from its component', () => {
   const b = hoverMarkdown(h, { kind: 'component', name: 'Button', start: 0, end: 1 }, 6, link)!;
   assert.match(b, /^\*\*Button\*\* · its copies have these lines/);
-  assert.match(b, /- hover → set State=Hover \(\[line 21\]/);
-  assert.match(b, /- Every button\. \(\[line 22\]/);
+  assert.match(b, /- hover → set State=Hover \[↗\]/);
+  assert.match(b, /- Every button\. \[↗\]/);
   assert.equal(hoverMarkdown(h, { kind: 'component', name: 'Card', start: 0, end: 1 }, 6, link), undefined);
   assert.equal(hoverMarkdown(h, { kind: 'component', name: 'Lib/Button', start: 0, end: 1 }, 6, link)?.startsWith('**Button**'), true);
 });

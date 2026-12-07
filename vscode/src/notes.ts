@@ -157,10 +157,17 @@ export function md(s: string): string {
 /** A link to a line, made by the host (it knows the file); undefined for no link. */
 export type LineLink = (line: number, file?: string) => string | undefined;
 
+/**
+ * A link to where a line is, without its number (line numbers are in the
+ * preview's right-click menu only): an arrow, with a leading space; the
+ * file's name for an imported line; nothing when there is no link.
+ */
 function lineRef(e: { line: number; file?: string }, link: LineLink): string {
-  const label = e.file ? `${e.file}` : `line ${e.line}`;
   const href = link(e.line, e.file);
-  return href ? `[${md(label)}](${href})` : md(label);
+  if (e.file) {
+    return href ? ` ([${md(e.file)}](${href}))` : ` (${md(e.file)})`;
+  }
+  return href ? ` [↗](${href} "Show it in the code")` : '';
 }
 
 /** What an `on` or `when` line does, in words: `click → go to **Detail**`. */
@@ -204,7 +211,7 @@ const MAX_ITEMS = 8;
 export function screenMarkdown(h: Handoff, page: string, s: Screen, link: LineLink): string {
   const out: string[] = [];
   const size = `${Math.round(s.width)}×${Math.round(s.height)}`;
-  out.push(`**${md(s.name)}** · screen on page ${md(page)} · ${size} · ${lineRef(s, link)}`);
+  out.push(`**${md(s.name)}** · screen on page ${md(page)} · ${size}${lineRef(s, link)}`);
   if (s.start) {
     out.push(`▶ The flow **${md(s.start)}** starts here.`);
   }
@@ -214,14 +221,14 @@ export function screenMarkdown(h: Handoff, page: string, s: Screen, link: LineLi
   const acts = s.entries.filter((e) => e.kind !== 'note');
   if (acts.length) {
     out.push(
-      ['**On this screen**', ...some(acts, MAX_ITEMS, (e) => `- ${e.layer ? `*${md(e.layer)}* · ` : ''}${entryWords(e)} (${lineRef(e, link)})`)].join('\n'),
+      ['**On this screen**', ...some(acts, MAX_ITEMS, (e) => `- ${e.layer ? `*${md(e.layer)}* · ` : ''}${entryWords(e)}${lineRef(e, link)}`)].join('\n'),
     );
   }
   if (s.reachedFrom.length) {
     out.push(
       [
         '**Reached from**',
-        ...some(s.reachedFrom, MAX_ITEMS, (e) => `- **${md(e.screen)}**${e.layer ? ` · *${md(e.layer)}*` : ''} · ${md(e.kind === 'when' ? `when ${e.condition}` : (e.trigger ?? ''))} (${lineRef(e, link)})`),
+        ...some(s.reachedFrom, MAX_ITEMS, (e) => `- **${md(e.screen)}**${e.layer ? ` · *${md(e.layer)}*` : ''} · ${md(e.kind === 'when' ? `when ${e.condition}` : (e.trigger ?? ''))}${lineRef(e, link)}`),
       ].join('\n'),
     );
   } else if (!s.start && acts.length) {
@@ -237,7 +244,7 @@ export function componentMarkdown(c: Handoff['components'][number], link: LineLi
     some(c.entries, MAX_ITEMS, (e) => {
       const where = e.layer ? `*${md(e.layer)}* · ` : '';
       const what = e.kind === 'note' ? md(e.text ?? '') : entryWords(e);
-      return `- ${where}${what} (${lineRef(e, link)})`;
+      return `- ${where}${what}${lineRef(e, link)}`;
     }).join('\n'),
   );
   return out.join('\n\n');
