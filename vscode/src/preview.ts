@@ -43,6 +43,7 @@ type FromView =
   | { type: 'openSource' }
   | { type: 'showProblems' }
   | { type: 'reveal'; line: number; focus: boolean; source?: string }
+  | { type: 'select'; line: number }
   | { type: 'copy'; text: string; done: string }
   | { type: 'export'; format: ExportFormat; node?: string; name: string }
   | { type: 'revealFile'; path: string }
@@ -150,6 +151,9 @@ class Preview implements vscode.Disposable {
           await this.reveal(m.line, m.focus);
         }
         break;
+      case 'select':
+        this.select(m.line);
+        break;
       case 'showProblems':
         await vscode.commands.executeCommand('workbench.actions.view.problems');
         break;
@@ -250,6 +254,19 @@ class Preview implements vscode.Disposable {
       preserveFocus: !focus,
       selection: new vscode.Range(at, at),
     });
+    editor.revealRange(text.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  /** Select line `line` (1-based) in the drawing's code if it is on screen, without opening it. */
+  select(line: number): void {
+    const editor = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === this.uri.toString());
+    if (!editor) {
+      return;
+    }
+    const doc = editor.document;
+    const text = doc.lineAt(Math.min(Math.max(line - 1, 0), doc.lineCount - 1));
+    const at = new vscode.Position(text.lineNumber, text.firstNonWhitespaceCharacterIndex);
+    editor.selection = new vscode.Selection(at, at);
     editor.revealRange(text.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
 
@@ -630,6 +647,11 @@ export class PreviewManager
   /** Do what a click on a layer of line `line` in the preview of `uri` does. */
   async reveal(uri: vscode.Uri, line: number, focus: boolean): Promise<void> {
     await this.list(uri)[0]?.reveal(line, focus);
+  }
+
+  /** What a click on a layer does: select its line in the code, if it is open. */
+  select(uri: vscode.Uri, line: number): void {
+    this.list(uri)[0]?.select(line);
   }
 
   /** The themes the preview of `doc` applies, for the linter to use too. */

@@ -7,8 +7,8 @@ drawings in VS Code. You get:
   `{token}` references, gradients, strings and comments are highlighted, and
   folding follows indentation.
 - **Live preview.** A `.kaku` file opens as its preview. The `<>` button
-  in the preview's toolbar opens the code beside it, and so does clicking a
-  layer. To open a file as code, use *Reopen Editor With… › Text Editor*;
+  in the preview's toolbar opens the code beside it, and so does *Go to
+  line* in a layer's right-click menu. To open a file as code, use *Reopen Editor With… › Text Editor*;
   to make that the default, set `workbench.editorAssociations` to
   `{"*.kaku": "default"}`. From the code, *kaku: Open Preview to the Side*
   (<kbd>⌘K V</kbd>, or the preview button in the editor title bar) brings
@@ -30,7 +30,8 @@ drawings in VS Code. You get:
 - **Click to source.** Hover over the preview to see which layer is under
   the pointer: it is outlined and tagged with its path and line. Click it
   to outline every layer of that line with its size (each copy of a
-  component, say) and select the line in the editor. The other way round,
+  component, say) and, when the code is open, select the line there (a
+  click never opens it; *Go to line* does). The other way round,
   the layers of the line the cursor is on are outlined in amber with their
   size.
 - **Sharp at any zoom.** A large drawing is rendered smaller than its

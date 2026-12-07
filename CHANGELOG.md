@@ -7,8 +7,9 @@ version number.
 ## Unreleased
 
 - A click on a layer in the preview outlines every layer of its line with
-  its size, and selects the line in the editor, as before 0.1.14; the
-  right-click menu has the copies, exports and *Go to line*.
+  its size, as before 0.1.14, and selects the line in the code when the
+  code is open, without opening it; *Go to line* in the right-click menu
+  opens it, with the copies and exports.
 - Panning a zoomed-in preview stays sharp: the sharp parts already drawn
   stay on screen, and a new one, with room around the view, replaces only
   what it overlaps. Before, the whole view went blurry until it came.

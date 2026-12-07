@@ -848,15 +848,16 @@
     }
   });
   // A click on a layer outlines every layer of its line, with their sizes
-  // (each copy of a component, say), and selects the line in the editor;
-  // a right-click opens its menu.
+  // (each copy of a component, say), and selects the line in the code if
+  // it is open, without opening it (Go to line does); a right-click opens
+  // its menu.
   frame.addEventListener('click', (e) => {
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
       cursorLine = l.line ?? undefined;
       drawMarks();
       if (l.line !== null) {
-        vscode.postMessage({ type: 'reveal', line: l.line, focus: false });
+        vscode.postMessage({ type: 'select', line: l.line });
       }
     }
   });

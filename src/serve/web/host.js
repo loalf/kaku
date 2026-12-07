@@ -105,7 +105,7 @@
       case 'revealFile':
         act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
         break;
-      // 'reveal' and 'openSource' show the code: there is no editor here.
+      // 'reveal', 'select' and 'openSource' show the code: there is no editor here.
     }
   }
 
