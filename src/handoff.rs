@@ -152,8 +152,8 @@ pub struct Handoff {
     pub flows: Vec<Flow>,
     pub pages: Vec<PageOut>,
     pub components: Vec<ComponentOut>,
-    /// Screens no line leads to and no flow starts on, when the drawing has
-    /// lines that lead somewhere (nothing otherwise).
+    /// Screens that lead to others, but that no line leads to and no flow
+    /// starts on.
     pub unreached: Vec<String>,
 }
 
@@ -325,11 +325,17 @@ pub fn handoff(
             screens[i].reached_from.push(link);
         }
     }
+    // Screens that lead on but that nothing leads to: a way in is missing.
+    // (Screens with no lines at all are only not written up yet.)
     let unreached: Vec<String> = if leads {
         screens
             .iter()
             .zip(&ids)
-            .filter(|(s, id)| s.start.is_none() && !reached.contains(**id))
+            .filter(|(s, id)| {
+                s.start.is_none()
+                    && !reached.contains(**id)
+                    && s.entries.iter().any(|e| e.target_id.is_some())
+            })
             .map(|(s, _)| s.name.clone())
             .collect()
     } else {
@@ -517,7 +523,7 @@ pub fn markdown(h: &Handoff) -> String {
             }
             let _ = writeln!(
                 out,
-                "No line leads to these screens, and no flow starts on them: {}.",
+                "These screens lead on, but no line leads to them and no flow starts on them: {}.",
                 h.unreached.join(", ")
             );
         }
@@ -531,7 +537,10 @@ pub fn markdown(h: &Handoff) -> String {
             }
             out.push('\n');
         }
-        for s in &p.screens {
+        let (said, quiet): (Vec<&ScreenOut>, Vec<&ScreenOut>) = p.screens.iter().partition(|s| {
+            !s.entries.is_empty() || !s.reached_from.is_empty() || s.start.is_some()
+        });
+        for s in said {
             let _ = writeln!(out, "### {}\n", s.name);
             let mut head = format!("{}, line {}.", size(s.width, s.height), s.line);
             if let Some(f) = &s.start {
@@ -570,9 +579,10 @@ pub fn markdown(h: &Handoff) -> String {
                     s.components.join(", ")
                 );
             }
-            if own.is_empty() && rest.is_empty() && s.reached_from.is_empty() {
-                let _ = writeln!(out, "No lines about this screen.\n");
-            }
+        }
+        if !quiet.is_empty() {
+            let names: Vec<&str> = quiet.iter().map(|s| s.name.as_str()).collect();
+            let _ = writeln!(out, "No lines yet about: {}.\n", names.join(", "));
         }
     }
     if !h.components.is_empty() {
@@ -620,6 +630,8 @@ board Home 320x200
   use Button 16,140 Label=\"Out\"
     on click back
 board Lost 320x200
+  on click go Home
+board Draft 320x200
 ";
 
     #[test]
@@ -647,7 +659,7 @@ board Lost 320x200
         );
         assert_eq!(welcome.components, ["Button"]);
         let home = &page.screens[1];
-        assert_eq!(home.reached_from.len(), 2);
+        assert_eq!(home.reached_from.len(), 3);
         assert_eq!(home.reached_from[0].screen, "Welcome");
         assert_eq!(h.components.len(), 1);
         assert_eq!(
@@ -666,6 +678,7 @@ board Lost 320x200
             md.contains("- hover → show the variant State=Hover (line 6)"),
             "{md}"
         );
+        assert!(md.contains("No lines yet about: Draft."), "{md}");
     }
 
     #[test]

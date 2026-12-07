@@ -561,9 +561,21 @@
     if (state.notes) {
       const pins = L.pinned(map);
       if (map.pageNotes && map.pageNotes.length) {
-        addPin('page', '¶', { x: 0, y: 0, w: 0, h: 0 }, 'The page');
+        addPin('page', '¶', { x: 0, y: 0 }, 'The page');
       }
-      pins.forEach((l, i) => addPin(l.id, String(i + 1), boxOf(l), l.path));
+      // Pins that would sit on one another (a board and a scrim as big as
+      // it) move along to the left.
+      const placed = [];
+      pins.forEach((l, i) => {
+        const b = boxOf(l);
+        let x = Math.max(0, b.x + b.w - 10);
+        const y = Math.max(0, b.y - 10);
+        while (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) {
+          x -= 22;
+        }
+        placed.push({ x, y });
+        addPin(l.id, String(i + 1), { x, y }, l.path);
+      });
     }
     if (openPin && !notesLayer.querySelector(`[data-pin="${CSS.escape(openPin)}"]`)) {
       closeNoteCard();
@@ -572,14 +584,15 @@
     }
   }
 
-  function addPin(id, label, b, title) {
+  /** A pin at frame point `at`, that opens the card of `id`'s lines. */
+  function addPin(id, label, at, title) {
     const pin = document.createElement('button');
     pin.className = 'note-pin';
     pin.dataset.pin = id;
     pin.textContent = label;
     pin.title = title;
-    pin.style.left = `${Math.max(0, b.x + b.w - 10)}px`;
-    pin.style.top = `${Math.max(0, b.y - 10)}px`;
+    pin.style.left = `${at.x}px`;
+    pin.style.top = `${at.y}px`;
     pin.classList.toggle('open', openPin === id);
     pin.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -604,6 +617,7 @@
       '<marker id="flow-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>';
     svg.append(defs);
     notesLayer.append(svg);
+    const screens = map.layers.filter((l) => l.kind === 'board' && !l.path.includes('/'));
     for (const link of L.links(map)) {
       const s = boxOf(link.from);
       const label = link.note.trigger || 'when';
@@ -620,14 +634,33 @@
       if (link.to === link.from) {
         continue;
       }
-      const a = L.arrow(s, boxOf(link.to));
-      const path = document.createElementNS(SVG, 'path');
-      path.setAttribute('d', a.d);
-      path.setAttribute('class', `flow-line ${link.note.kind}${link.note.action.startsWith('open') ? ' open' : ''}`);
-      path.setAttribute('marker-end', 'url(#flow-head)');
-      svg.append(path);
-      const tag = noteTag('flow-tag', label, a.mid.x, a.mid.y - 10, link.note.source);
-      tag.style.transform = 'translateX(-50%)';
+      const t = boxOf(link.to);
+      // Over the screens in between, not through them.
+      let a = L.arrow(s, t);
+      const others = screens.filter((b) => b.id !== link.to.id && b.id !== link.from.screenId).map(boxOf);
+      if (L.crosses({ x: s.x + s.w / 2, y: s.y + s.h / 2 }, a.end, others)) {
+        // A cubic peaks at 3/4 of its control points' rise: clear the
+        // top of the screens by 32.
+        a = L.arrow(s, t, (s.y + s.h / 2 - Math.min(s.y, t.y) + 32) / 0.75);
+      }
+      const cls = `flow-line ${link.note.kind}${link.note.action.startsWith('open') ? ' open' : ''}`;
+      for (const halo of [true, false]) {
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', a.d);
+        path.setAttribute('class', halo ? 'flow-halo' : cls);
+        if (!halo) {
+          path.setAttribute('marker-end', 'url(#flow-head)');
+          const tip = document.createElementNS(SVG, 'title');
+          tip.textContent = `${link.from.path}: ${link.note.source}`;
+          path.append(tip);
+        }
+        svg.append(path);
+      }
+      // Clicks are the rule: only other triggers get a label.
+      if (label !== 'click') {
+        const tag = noteTag('flow-tag', label, a.mid.x, a.mid.y - 10, link.note.source);
+        tag.style.transform = 'translateX(-50%)';
+      }
     }
     for (const l of map.layers) {
       if (l.start) {

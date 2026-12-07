@@ -5307,8 +5307,10 @@ board "Recipes · empty · with packs" 390x844 1410,56 {olla.bg} layout=column
 
 text "Fila Explorar packs" 0,1020 "Browse packs" {olla.muted} typo={type.section}
 
-# The way in, once the library has recipes: the + button's sheet.
-board "Add a recipe (sheet) · with packs" 390x844 0,1076 {olla.bg}
+board "Add a recipe (sheet) · with packs" 390x844 0,1076 {olla.bg} start="Browse packs"
+  note "The way in, once the library has recipes: the + button's sheet."
+  on Scrim click close
+  on "Añadir un pack" click go Packs
   use "Packs/Pantalla · Recetas" 0,0 hide=Banner
   rect Scrim 0,0 390x844 #3A221399
   board Sheet 0,391.1 {olla.bg} w=390 h=hug r=28,28,0,0 layout=column gap=16 padding=10,20,34,20
@@ -5349,8 +5351,11 @@ board "Add a recipe (sheet) · with packs" 390x844 0,1076 {olla.bg}
         use "Icon/chevron-right-16" name=Chevron
     rect "Border top" 0,0 390x2 {olla.ink} absolute
 
-# Every published pack, those in the reader's language first.
 board Packs 390x844 470,1076 {olla.bg} layout=column
+  note "Every published pack, those in the reader's language first."
+  on Back click back
+  on "Cenas rápidas" click go "Pack · added" "A pack the household has: opens it"
+  on "Verde y ligero" click go Pack "A pack to add: opens it (as every card under it does)"
   use "Navegación/Status bar"
   board Viewport none w=fill h=fill
     board Scroll 0,0 none w=390 h=hug layout=column gap=16 padding=4,20,32,20
@@ -5391,8 +5396,10 @@ board Packs 390x844 470,1076 {olla.bg} layout=column
     rect "Home indicator" 128,71 134x5 {olla.ink} r=3 absolute
     rect "Border top" 0,0 390x2 {olla.ink} absolute
 
-# One pack, before adding it.
 board Pack 390x844 940,1076 {olla.bg}
+  note "One pack, before adding it."
+  on arrow-left click back
+  on "Action bar/Añadir" click go "Pack · added" "Adds the pack's recipes to the household's library"
   board Viewport 390x684 0,0 none
     board Scroll 390x1400 0,0 none
       image Hero 0,0 390x240 "images/photo-1603894483323-d85f930fa0a3.jpg"
@@ -5451,12 +5458,16 @@ board Pack 390x844 940,1076 {olla.bg}
     rect "Home indicator" 128,71 134x5 {olla.ink} r=3 absolute
     rect "Border top" 0,0 390x2 {olla.ink} absolute
 
-# Added: the button becomes its state, and one recipe the household hid shows
-# where it was, ready to come back.
 board "Pack · added" 390x844 1410,1076 {olla.bg}
+  note "Added: the button becomes its state, and one recipe the household hid shows where it was, ready to come back."
   use "Packs/Pantalla · Pack añadido" 0,0
+    on Quitar click open "Remove pack (sheet)"
 
 board "Remove pack (sheet)" 390x844 1880,1076 {olla.bg}
+  note "Lists the planned meals the pack's recipes are in, by day: they leave the menu too."
+  on Scrim click close
+  on "Sheet/Buttons/Quitar" click go Pack "Removes the pack: its recipes leave the recipe box, the cooking history stays"
+  on "Sheet/Buttons/Cancelar" click close
   use "Packs/Pantalla · Pack añadido" 0,0
   rect Scrim 0,0 390x844 #3A221399
   board Sheet 0,422.9 {olla.bg} w=390 h=hug r=28,28,0,0 layout=column gap=16 padding=10,20,34,20

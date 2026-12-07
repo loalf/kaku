@@ -503,6 +503,13 @@ body.panning * {
   stroke-width: 1.5;
 }
 
+.flow-halo {
+  fill: none;
+  stroke: var(--vscode-editor-background, #1e1e1e);
+  stroke-opacity: 0.8;
+  stroke-width: 5;
+}
+
 .flow-line.when {
   stroke-dasharray: 5 4;
 }

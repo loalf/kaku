@@ -99,9 +99,11 @@
   /**
    * An arrow from box `s` to box `t` (`{x, y, w, h}`): out of the side of
    * `s` that faces `t` and into the facing side of `t`, as an SVG cubic.
-   * Returns the path, its middle (for a label) and its end point.
+   * With `lift`, a sideways arrow arches that far up, over what lies
+   * between. Returns the path, its middle (for a label) and its end point.
    */
-  function arrow(s, t) {
+  function arrow(s, t, lift) {
+    lift = lift || 0;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     let a;
     let b;
@@ -122,8 +124,8 @@
     }
     const reach = horizontal ? Math.max(24, Math.abs(b.x - a.x) / 2) : Math.max(24, Math.abs(b.y - a.y) / 2);
     const dir = horizontal ? Math.sign(b.x - a.x) || 1 : Math.sign(b.y - a.y) || 1;
-    const c1 = horizontal ? { x: a.x + dir * reach, y: a.y } : { x: a.x, y: a.y + dir * reach };
-    const c2 = horizontal ? { x: b.x - dir * reach, y: b.y } : { x: b.x, y: b.y - dir * reach };
+    const c1 = horizontal ? { x: a.x + dir * reach, y: a.y - lift } : { x: a.x, y: a.y + dir * reach };
+    const c2 = horizontal ? { x: b.x - dir * reach, y: b.y - lift } : { x: b.x, y: b.y - dir * reach };
     const at = (k) => (1 - k) ** 3 * a.x + 3 * (1 - k) ** 2 * k * c1.x + 3 * (1 - k) * k ** 2 * c2.x + k ** 3 * b.x;
     const atY = (k) => (1 - k) ** 3 * a.y + 3 * (1 - k) ** 2 * k * c1.y + 3 * (1 - k) * k ** 2 * c2.y + k ** 3 * b.y;
     const r = (v) => Math.round(v * 10) / 10;
@@ -132,6 +134,26 @@
       mid: { x: at(0.5), y: atY(0.5) },
       end: b,
     };
+  }
+
+  /**
+   * Whether the straight line from `a` to `b` crosses any of `boxes`
+   * (`{x, y, w, h}`), besides those it starts and ends in.
+   */
+  function crosses(a, b, boxes) {
+    const minX = Math.min(a.x, b.x);
+    const maxX = Math.max(a.x, b.x);
+    return boxes.some((r) => {
+      const inside = (p) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+      if (inside(a) || inside(b) || r.x + r.w <= minX || r.x >= maxX) {
+        return false;
+      }
+      // The line's height where it passes the box's middle.
+      const mx = Math.max(minX, Math.min(maxX, r.x + r.w / 2));
+      const k = maxX === minX ? 0 : (mx - a.x) / (b.x - a.x);
+      const y = a.y + (b.y - a.y) * k;
+      return y >= r.y && y <= r.y + r.h;
+    });
   }
 
   /** What a line says, in a few words: `click → Home`, `when offline`. */
@@ -149,6 +171,7 @@
   exports.pinned = pinned;
   exports.links = links;
   exports.arrow = arrow;
+  exports.crosses = crosses;
   exports.noteSummary = noteSummary;
   exports.layerName = layerName;
   exports.reference = reference;

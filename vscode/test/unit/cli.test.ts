@@ -17,6 +17,7 @@ import {
 } from '../../src/cli';
 const {
   arrow,
+  crosses,
   layerAt,
   layerName,
   layersOnLine,
@@ -259,6 +260,19 @@ test('links lead from screens only, to the boards in the map', () => {
 
 test('arrow leaves the side that faces its target', () => {
   const right = arrow({ x: 0, y: 0, w: 100, h: 100 }, { x: 200, y: 0, w: 100, h: 100 });
+
+test('a lifted arrow arches up, and crosses finds the boards in between', () => {
+  const s = { x: 0, y: 100, w: 100, h: 100 };
+  const t = { x: 400, y: 100, w: 100, h: 100 };
+  const flat = arrow(s, t);
+  const arched = arrow(s, t, 120);
+  assert.equal(arched.end.x, flat.end.x);
+  assert.ok(arched.mid.y < flat.mid.y - 80);
+  const between = { x: 200, y: 100, w: 100, h: 100 };
+  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [between]), true);
+  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [{ x: 200, y: 300, w: 100, h: 100 }]), false);
+  assert.equal(crosses({ x: 50, y: 150 }, flat.end, [s, t]), false);
+});
   assert.match(right.d, /^M100,50 /);
   assert.deepEqual(right.end, { x: 200, y: 50 });
   const left = arrow({ x: 200, y: 0, w: 100, h: 100 }, { x: 0, y: 0, w: 100, h: 100 });
