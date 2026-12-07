@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.1.14 — 2026-12-07
+
 - The preview (VS Code, `kaku serve` and kaku-viewer) stays sharp when you
   zoom in on a large drawing: the part on screen is rendered again at the
   zoom's own resolution, where before the one image, shrunk to fit the
