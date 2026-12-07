@@ -170,7 +170,8 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
         const all = await page;
         assert.ok(all.ok, all.error);
         const pageBytes = await readFile(whole.fsPath);
-        assert.deepEqual([pageBytes.readUInt32BE(16), pageBytes.readUInt32BE(20)], [400, 400]);
+        // The page holds both boards: the pot and, beside it, Second.
+        assert.deepEqual([pageBytes.readUInt32BE(16), pageBytes.readUInt32BE(20)], [700, 400]);
 
         const penpot = vscode.Uri.file(path.join(dir, 'pot.penpot'));
         const project = exported('the Penpot export');
