@@ -754,24 +754,9 @@ body.panning * {
   stroke-dasharray: 5 4;
 }
 
-.flow-halo {
-  fill: none;
-  stroke: var(--canvas);
-  stroke-opacity: 0.7;
-  stroke-width: 5;
-}
-
 .flow-port,
 .flows marker path {
   fill: var(--flow);
-}
-
-.flows marker path.open-head {
-  fill: none;
-  stroke: var(--flow);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .flow-label rect {

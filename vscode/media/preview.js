@@ -800,10 +800,10 @@
     svg.setAttribute('width', String(Math.ceil(w * k)));
     svg.setAttribute('height', String(Math.ceil(h * k)));
     const defs = document.createElementNS(SVG, 'defs');
-    // go: a filled head; open: an open one (the board shows over the screen).
+    // A solid head, its tip on the board's edge, the same size at any zoom
+    // and line width.
     defs.innerHTML =
-      '<marker id="flow-go" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z"/></marker>' +
-      '<marker id="flow-open" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="open-head" d="M1,1 L7,4 L1,7"/></marker>';
+      '<marker id="flow-head" viewBox="0 0 10 8" refX="9.5" refY="4" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="7.2" orient="auto"><path d="M0,0 L10,4 L0,8 z"/></marker>';
     svg.append(defs);
     // Under the headers, chips and pins.
     notesLayer.prepend(svg);
@@ -864,15 +864,11 @@
         lead.setAttribute('rx', '4');
         g.append(lead);
       }
-      for (const cls of ['flow-halo', 'flow-line']) {
-        const path = document.createElementNS(SVG, 'path');
-        path.setAttribute('d', route.d);
-        path.setAttribute('class', cls);
-        if (cls === 'flow-line') {
-          path.setAttribute('marker-end', `url(#flow-${arc.kind === 'open' ? 'open' : 'go'})`);
-        }
-        g.append(path);
-      }
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', route.d);
+      path.setAttribute('class', 'flow-line');
+      path.setAttribute('marker-end', 'url(#flow-head)');
+      g.append(path);
       const port = document.createElementNS(SVG, 'circle');
       port.setAttribute('class', 'flow-port');
       port.setAttribute('cx', String(route.start.x));

@@ -357,13 +357,17 @@
         } else {
           h = 30 + so * PORT_STEP;
         }
-        // Across a narrow gap, a tall arc bows out past its ends, round
-        // rather than a spike.
+        // Out of the side and into the other one level, so that the head
+        // points into the board: up to the top, across, and down.
         const gap = b.x - a.x;
-        const c = h > 60 && gap < 80 ? -Math.min(28, h / 4) : Math.min(24, gap / 4);
+        const top = base - 0.75 * h;
+        const m = (a.x + b.x) / 2;
+        const k = Math.min(gap / 2, Math.max(16, h * 0.6));
         return {
-          d: `M${r(a.x)},${r(a.y)} C${r(a.x + c)},${r(a.y - h)} ${r(b.x - c)},${r(b.y - h)} ${r(b.x)},${r(b.y)}`,
-          mid: { x: (a.x + b.x) / 2, y: base - 0.75 * h },
+          d:
+            `M${r(a.x)},${r(a.y)} C${r(a.x + k)},${r(a.y)} ${r(a.x + k)},${r(top)} ${r(m)},${r(top)}` +
+            ` C${r(b.x - k)},${r(top)} ${r(b.x - k)},${r(b.y)} ${r(b.x)},${r(b.y)}`,
+          mid: { x: m, y: top },
           start: a,
           end: b,
         };
