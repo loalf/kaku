@@ -129,6 +129,9 @@ style fInter font={font.ui} size=15 weight=400 lh=1.2 {color.fg.default}
 style fInterDisplay font="Inter Display" size=15 weight=500 lh=1.2 {color.fg.default}
 style fFraunces font=Fraunces size=15 weight=400 lh=1.2 {color.fg.default}
 style fCaladea font=Caladea size=15 weight=400 lh=1.2 {color.fg.default}
+style fPlayfair font="Playfair Display" size=15 weight=400 lh=1.2 {color.fg.default}
+style fLora font=Lora size=15 weight=400 lh=1.2 {color.fg.default}
+style fInstrument font="Instrument Serif" size=16 weight=400 lh=1.2 {color.fg.default}
 style fDejaVuSerif font="DejaVu Serif" size=14 weight=400 lh=1.2 {color.fg.default}
 style fLibSerif font="Liberation Serif" size=15 weight=400 lh=1.2 {color.fg.default}
 style fMono font={font.mono} size=14 weight=400 lh=1.2 {color.fg.default}
@@ -511,33 +514,51 @@ board "Pick a font" 720x820 0,0 {color.bg.editor} layout=column
               text Where w=fill "Base set · landing.kaku:6 · used by type.display and type.logo" style=small
               board Search w=fill h=28 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8
                 use Icon name=Lens Glyph=Search
-                text Text w=fill "Search fonts" style=small
+                text Text w=fill "Search 1,961 fonts" style=small
+              board Kinds w=fill h=hug none layout=row gap=4
+                use Preset name=All Label="All"
+                use Preset name=Sans Label="Sans"
+                use Preset name=Serif Label="Serif" State=On
+                use Preset name=Display Label="Display"
+                use Preset name=Mono Label="Mono"
               board Fonts w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column padding=4
                 text G1 w=fill "In this drawing" style=groupLabel
-                board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
                   text Name w=fill "Plus Jakarta Sans" style=fJakarta
+                  text Meta "7 weights" style=tickLabel
                   use Icon name=Mark Glyph=Tick
-                board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
                   text Name w=fill "Inter" style=fInter
-                text G2 w=fill "Installed" style=groupLabel
-                board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-                  text Name w=fill "Inter Display" style=fInterDisplay
-                board F3 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Meta "9 weights" style=tickLabel
+                text G2 w=fill "Fonts folder · fonts/" style=groupLabel
+                board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+                  text Name w=fill "Caladea" style=fCaladea
+                  text Meta "4 weights" style=tickLabel
+                text G3 w=fill "Google Fonts · 354 serif" style=groupLabel
+                board F3 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+                  text Name w=fill "Playfair Display" style=fPlayfair
+                  text Meta "6 weights" style=tickLabel
+                  use Icon name=Mark Glyph=Cloud
+                board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+                  text Name w=fill "Lora" style=fLora
+                  text Meta "4 weights" style=tickLabel
+                  use Icon name=Mark Glyph=Cloud
+                board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+                  text Name w=fill "Instrument Serif" style=fInstrument
+                  text Meta "1 weight" style=tickLabel
+                  use Icon name=Mark Glyph=Cloud
+                board F6 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=6 padding=0,8
                   text Name w=fill "Fraunces" style=fFraunces
                   text Note "Previewing" style=linkSmall
-                board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-                  text Name w=fill "Caladea" style=fCaladea
-                board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                text G4 w=fill "On this computer only" style=groupLabel
+                board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
                   text Name w=fill "DejaVu Serif" style=fDejaVuSerif
-                board F6 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-                  text Name w=fill "Liberation Serif" style=fLibSerif
-                board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-                  text Name w=fill "JetBrains Mono" style=fMono
-              text Hint w=fill "Point at a font to see it on the canvas; click to use it. ↑↓ and Enter work too." style=small
+                  text Meta "4 weights" style=tickLabel
+              text Hint w=fill "Point at a font to preview it on the canvas, click to use it. A Google font downloads as it is previewed." style=small
           use TokenRow w=fill Kind=Font Name="font.body" Value="Inter"
           use SectionHead w=fill Label="Radius" Count="3" Open=No
           use SectionHead w=fill Label="Spacing" Count="4" Open=No
-    use Pointer 560,440
+    use Pointer 560,572
   rect BottomRule w=fill h=1 {color.line}
   use StatusBar w=fill
 
@@ -743,35 +764,53 @@ board Gallery w=1100 h=hug 0,960 {color.bg.editor} layout=column gap=20 padding=
             use ValueField w=72 Kind=Number Value="-1.2"
     board FontCard w=fill h=hug none layout=column gap=6
       text Cap "Font family" style=smallStrong
-      text Sub w=fill "Each font in its own face: the drawing's first, then the installed ones. Pointing previews." style=small
+      text Sub w=fill "Where kaku looks, in its order: the drawing's fonts, the fonts folder, Google Fonts, this computer. Each in its own face." style=small
       board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
         use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value="Plus Jakarta Sans"
         board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
           board Search w=fill h=28 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8
             use Icon name=Lens Glyph=Search
-            text Text w=fill "Search fonts" style=small
+            text Text w=fill "Search 1,961 fonts" style=small
+          board Kinds w=fill h=hug none layout=row gap=4
+            use Preset name=All Label="All"
+            use Preset name=Sans Label="Sans"
+            use Preset name=Serif Label="Serif" State=On
+            use Preset name=Display Label="Display"
+            use Preset name=Mono Label="Mono"
           board Fonts w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column padding=4
             text G1 w=fill "In this drawing" style=groupLabel
-            board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+            board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
               text Name w=fill "Plus Jakarta Sans" style=fJakarta
+              text Meta "7 weights" style=tickLabel
               use Icon name=Mark Glyph=Tick
-            board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+            board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
               text Name w=fill "Inter" style=fInter
-            text G2 w=fill "Installed" style=groupLabel
-            board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-              text Name w=fill "Inter Display" style=fInterDisplay
-            board F3 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Meta "9 weights" style=tickLabel
+            text G2 w=fill "Fonts folder · fonts/" style=groupLabel
+            board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Caladea" style=fCaladea
+              text Meta "4 weights" style=tickLabel
+            text G3 w=fill "Google Fonts · 354 serif" style=groupLabel
+            board F3 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Playfair Display" style=fPlayfair
+              text Meta "6 weights" style=tickLabel
+              use Icon name=Mark Glyph=Cloud
+            board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Lora" style=fLora
+              text Meta "4 weights" style=tickLabel
+              use Icon name=Mark Glyph=Cloud
+            board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Instrument Serif" style=fInstrument
+              text Meta "1 weight" style=tickLabel
+              use Icon name=Mark Glyph=Cloud
+            board F6 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=6 padding=0,8
               text Name w=fill "Fraunces" style=fFraunces
               text Note "Previewing" style=linkSmall
-            board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-              text Name w=fill "Caladea" style=fCaladea
-            board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+            text G4 w=fill "On this computer only" style=groupLabel
+            board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
               text Name w=fill "DejaVu Serif" style=fDejaVuSerif
-            board F6 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-              text Name w=fill "Liberation Serif" style=fLibSerif
-            board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
-              text Name w=fill "JetBrains Mono" style=fMono
-          text Hint w=fill "Point at a font to see it on the canvas; click to use it. ↑↓ and Enter work too." style=small
+              text Meta "4 weights" style=tickLabel
+          text Hint w=fill "Point at a font to preview it on the canvas, click to use it. A Google font downloads as it is previewed." style=small
     board WeightCard w=fill h=hug none layout=column gap=6
       text Cap "Font weight" style=smallStrong
       text Sub w=fill "Aa in every weight, the ones the font lacks dimmed." style=small
@@ -905,6 +944,47 @@ board Gallery w=1100 h=hug 0,960 {color.bg.editor} layout=column gap=20 padding=
               use Seg name=S0 w=fill Label="None" State=On
               use Seg name=S1 w=fill Label="Underline"
               use Seg name=S2 w=fill Label="Strike"
+    board GoogleCard w=fill h=hug none layout=column gap=6
+      text Cap "Picked from Google Fonts" style=smallStrong
+      text Sub w=fill "It works wherever kaku is online; a copy in fonts/ makes it work offline too." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value="Fraunces"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Callout w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=row gap=8 padding=8,10
+            use Icon name=Mark Glyph=Info
+            text Says w=fill "From Google Fonts: its 9 weights are in kaku's cache. Anyone who renders the drawing online gets them the same way." style=smallFg
+          board Actions w=hug h=hug none layout=row gap=6
+            use Button name=Keep Label="Copy into fonts/"
+            use Button name=Go
+    board ComputerCard w=fill h=hug none layout=column gap=6
+      text Cap "Picked from this computer" style=smallStrong
+      text Sub w=fill "Only this computer has it: say so before someone else renders the drawing in another font." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value="DejaVu Serif"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Callout w=fill h=hug {color.warn.soft} r={radius.md} layout=row gap=8 padding=8,10
+            use Icon name=Mark Glyph=Warn
+            text Says w=fill "Not in fonts/ nor on Google Fonts: on another computer this drawing falls back to Source Sans Pro. Put its files in fonts/ to share it." style=smallFg
+          board Actions w=hug h=hug none layout=row gap=6
+            use Button name=Folder Label="Open fonts/"
+            use Button name=Go
+    board OfflineCard w=fill h=hug none layout=column gap=6
+      text Cap "Offline" style=smallStrong
+      text Sub w=fill "Google Fonts lists what kaku has downloaded already, and says why the rest is missing." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value="Plus Jakarta Sans"
+        board Edit w=fill h=hug none layout=column gap=8 padding=0,8,12,32
+          board Fonts w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column padding=4
+            text G3 w=fill "Google Fonts · downloaded" style=groupLabel
+            board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Plus Jakarta Sans" style=fJakarta
+              use Icon name=Mark Glyph=Tick
+            board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+              text Name w=fill "Fraunces" style=fFraunces
+              text Meta "9 weights" style=tickLabel
+            board Off w=fill h=hug none layout=row gap=6 padding=6,8
+              use Icon name=Mark Glyph=Cloud
+              text Says w=fill "Can't reach Google Fonts: the other 1,959 come back when you are online." style=small
 
 board "Smooth editing" w=440 h=hug 1600,0 {color.bg.editor} layout=column gap=16 padding=32
   text Title "What makes it smooth" style=h
@@ -914,6 +994,10 @@ board "Smooth editing" w=440 h=hug 1600,0 {color.bg.editor} layout=column gap=16
   text S4 w=fill "**Shown where it acts.** While a spacing is edited the gaps it sets are shaded on the canvas; a radius outlines its corners; a colour the layers that use it." style=ui
   text S5 w=fill "**Numbers like a design tool.** Drag a label to scrub; ↑↓ step by 1, with ⇧ by 10 and ⌥ by 0.1; type +4, -2 or *1.5 to do the maths; spacing snaps to 4 unless ⌥ is held." style=ui
   text S6 w=fill "**The drawing's own scale.** Presets come from the drawing: the other tokens of that type, marked on the slider, and the sizes in use. Picking one makes a value, not a reference; the token list beside a colour makes a reference." style=ui
+  text F1 w=fill "**Fonts where kaku finds them.** The list follows kaku's own order: the drawing's fonts, the fonts folder (fonts/ and any --fonts-dir), Google Fonts, then this computer. A font is listed once, where kaku would take it from." style=ui
+  text F2 w=fill "**Google Fonts in the list.** The catalogue (1,961 families, with their kinds, weights and popularity) comes from fonts.google.com/metadata/fonts, without a key, and is kept in kaku's cache for a day. Rows show each family in its own face, from a small download of just its name's letters, as they scroll into view." style=ui
+  text F3 w=fill "**Previewing downloads.** Pointing at a Google font downloads the weights the drawing uses into the cache, as rendering already does, so the canvas shows it a moment later and picking it costs nothing more. Copy into fonts/ keeps the files with the drawing." style=ui
+  text F4 w=fill "**Fonts that won't travel.** A font from this computer only is marked, and picking it says what others would see instead." style=ui
   text S7 w=fill "**Help before it hurts.** A colour shows its contrast with the colours it is used with, in each theme. A font that isn't installed, or a weight the font lacks, is dimmed and says what it would fall back to." style=ui
   text S8 w=fill "**Keyboard all the way.** ↑↓ move between tokens, Enter opens one, Tab goes through its fields, Escape puts back what was there when it opened." style=ui
 
@@ -941,6 +1025,7 @@ component Icon 16x16 0,0 none
   variant Glyph=Search show=Search
   variant Glyph=Info show=Info
   variant Glyph=Tick show=TickOnly
+  variant Glyph=Cloud show=Cloud
   variant Glyph=Eyedropper show=Eyedropper
   variant Glyph=Lock show=Lock
   group Minus hidden
@@ -990,6 +1075,9 @@ component Icon 16x16 0,0 none
     circle Dot 5,11 0.9 {color.fg.default}
   group Close hidden
     path X "M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" style=icon
+  group Cloud hidden
+    path CloudShape "M4.5,11.5 A3,3 0 0 1 4.8,5.6 A4,4 0 0 1 12.2,6.6 A2.5,2.5 0 0 1 11.5,11.5" style=iconMuted
+    path Arrow "M8,7.5 V13.5 M6,11.5 L8,13.5 L10,11.5" style=iconMuted
   group TickOnly hidden
     path Tick2 "M3,8.5 L6.5,12 L13,4.5" none stroke={color.accent.text}/1.5 cap=round
   group Eyedropper hidden
