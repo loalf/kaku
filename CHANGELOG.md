@@ -40,6 +40,10 @@ version number.
 - A larger one, `docs/examples/oddclay/oddclay.kaku`: a shop's sign-up,
   search, cart and checkout, on a desktop and on a phone, in Light and
   Dark, with the same screens on two pages.
+- The preview draws the page without its background colour, so the canvas
+  shows behind the boards; exports keep it. A flow chip ("Sign up
+  (desktop)") plays the flow from its screen when clicked, and the Play
+  menu opens under its button, its right edge level with the button's.
 - With Notes or Flows on, a fitted preview leaves room for what they draw
   around the drawing: the screens' names and flow chips over the top row,
   the arcs under the bottom one, the tags beside a board shown alone.

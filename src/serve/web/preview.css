@@ -717,6 +717,7 @@ body.panning * {
   font-weight: 600;
   white-space: nowrap;
   pointer-events: auto;
+  cursor: pointer;
 }
 
 .flow-start span {
