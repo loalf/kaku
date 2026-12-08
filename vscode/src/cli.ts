@@ -8,6 +8,8 @@ export interface CommonOptions {
   themes: string[];
   /** Whether kaku may download fonts it cannot find. */
   fontDownload: boolean;
+  /** Token values to try instead of the written ones (`--token SET:NAME=VALUE`). */
+  tokens?: string[];
 }
 
 export interface RenderOptions extends CommonOptions {
@@ -32,6 +34,9 @@ function common(o: CommonOptions): string[] {
   }
   if (!o.fontDownload) {
     args.push('--no-font-download');
+  }
+  for (const t of o.tokens ?? []) {
+    args.push('--token', t);
   }
   return args;
 }
@@ -109,6 +114,45 @@ export function listArgs(o: CommonOptions): string[] {
   return ['-', ...common(o), '--list'];
 }
 
+/** The drawing's design tokens, as JSON, for the preview's Tokens drawer. */
+export function tokenListArgs(o: CommonOptions): string[] {
+  return ['token', '-', ...common(o), '--format', 'json'];
+}
+
+/** Where to write a token's new value (`SET:NAME[/PART]=VALUE`): kaku checks it and prints the change. */
+export function tokenEditArgs(o: { fileName: string; token: string }): string[] {
+  return ['token', '-', '--stdin-filename', o.fileName, '--set', o.token];
+}
+
+/**
+ * A change to make for a token's new value: the file (an imported one, as
+ * an absolute path; none for the drawing), the line (1-based) and the
+ * UTF-16 columns of the range to replace.
+ */
+export interface TokenEdit {
+  file: string | null;
+  line: number;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export function parseTokenEdit(stdout: string): TokenEdit | undefined {
+  try {
+    const e = JSON.parse(stdout);
+    const ok =
+      e &&
+      (e.file === null || typeof e.file === 'string') &&
+      [e.line, e.start, e.end].every((n) => Number.isInteger(n) && n >= 0) &&
+      e.line >= 1 &&
+      e.end >= e.start &&
+      typeof e.text === 'string';
+    return ok ? { file: e.file, line: e.line, start: e.start, end: e.end, text: e.text } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function lintArgs(o: LintOptions): string[] {
   const args = ['lint', '-', ...common(o), '--format', 'json'];
   if (!o.hints) {
@@ -169,6 +213,8 @@ export interface Layer {
   screenId?: string;
   /** On a screen: the flow that starts there. */
   start?: string;
+  /** The design tokens its values come from, when some do. */
+  tokens?: string[];
 }
 
 /** A `note`, `on` or `when` line, as `kaku --layers` gives it. */

@@ -6,6 +6,20 @@ version number.
 
 ## Unreleased
 
+- The preview has a *Tokens* drawer, in VS Code, `kaku serve` and
+  kaku-viewer: the drawing's design tokens by type, their values in the
+  theme shown and where each is written; pointing at one outlines the
+  layers that use it. Each kind of value has its editor (a colour
+  picker, a corner for a radius, a gap and the spacing scale, a dial,
+  weights, typography by part), the canvas follows as you drag or type,
+  and letting go changes that value on its line: an edit of the document
+  in VS Code, the file in `kaku serve` and kaku-viewer, with Undo. The
+  website's examples show the drawer, read-only.
+- `kaku token` lists the tokens (`--format json` with each theme's value)
+  and, with `--set [SET:]NAME[/PART]=VALUE`, changes one where it is
+  written, after checking it in every theme. `--token` with the same
+  values tries one for a run, for any command.
+
 - The website's examples open in the preview, as VS Code and `kaku serve`
   show them, with Notes, Flows and Play, instead of their source. Two new
   ones, Habits and the Oddclay shop, and a page on notes, flows and Play.

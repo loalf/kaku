@@ -1,0 +1,6 @@
+# NAME KIND X,Y WxH: box in its board's coordinates, as in the .kaku line
+# in C lL tT rR bB: C is what it sits on; L T R B are its distances to C's edges (negative: sticks out)
+# N below A / N right of B: gap to the nearest shape above it / to its left on the same surface
+# texts: "content", lines, font size/weight, colour, contrast against what is behind them
+Card board 200x120 at 0,0  #FFFFFF  content l16 t16 r16 b72  (line 12)
+  Button rect 16,16 168x32  #4338CA  in Card l16 t16 r16 b72 centred-x  (line 13)

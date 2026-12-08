@@ -13,7 +13,10 @@ import {
   parseLint,
   parseList,
   parseThemes,
+  parseTokenEdit,
   renderArgs,
+  tokenEditArgs,
+  tokenListArgs,
 } from '../../src/cli';
 const {
   afterMs,
@@ -535,4 +538,40 @@ test('noteSummary says what a line does', () => {
   assert.equal(noteSummary({ ...go, text: 'Saves' }), 'click · go → B: Saves');
   assert.equal(noteSummary({ kind: 'when', condition: 'offline', action: 'back' }), 'when offline · back');
   assert.equal(noteSummary({ kind: 'note', text: 'Hi' }), 'Hi');
+});
+
+test('tokens: listed as JSON, tried on renders, and an edit read back', () => {
+  const o = { fileName: '/w/a.kaku', themes: ['Dark'], fontDownload: false, tokens: ['Base:color.brand=#0F766E'] };
+  assert.deepEqual(tokenListArgs(o), [
+    'token',
+    '-',
+    '--stdin-filename',
+    '/w/a.kaku',
+    '--theme',
+    'Dark',
+    '--no-font-download',
+    '--token',
+    'Base:color.brand=#0F766E',
+    '--format',
+    'json',
+  ]);
+  const render = renderArgs({ ...o, scale: 2, maxSize: 4000 });
+  assert.deepEqual(render.slice(render.indexOf('--token'), render.indexOf('--token') + 2), ['--token', 'Base:color.brand=#0F766E']);
+  assert.deepEqual(tokenEditArgs({ fileName: '/w/a.kaku', token: 'Dark:color.bg=#000000' }), [
+    'token',
+    '-',
+    '--stdin-filename',
+    '/w/a.kaku',
+    '--set',
+    'Dark:color.bg=#000000',
+  ]);
+  assert.deepEqual(parseTokenEdit('{"end":25,"file":null,"line":47,"start":24,"text":"7"}'), {
+    file: null,
+    line: 47,
+    start: 24,
+    end: 25,
+    text: '7',
+  });
+  assert.equal(parseTokenEdit('{"file":null,"line":0,"start":1,"end":2,"text":""}'), undefined);
+  assert.equal(parseTokenEdit('not json'), undefined);
 });

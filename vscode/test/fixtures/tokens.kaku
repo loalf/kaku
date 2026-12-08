@@ -1,0 +1,13 @@
+# Design tokens, for the preview's Tokens drawer.
+tokens Base
+  color color brand=#4338CA # the brand
+  spacing space md=16
+tokens Light
+  color color bg=#FFFFFF
+tokens Dark
+  color color bg=#0B1220
+theme Mode/Light sets=Base,Light
+theme Mode/Dark sets=Base,Dark
+
+board Card 200x120 {color.bg} padding={space.md} layout=column
+  rect Button w=fill h=32 {color.brand}

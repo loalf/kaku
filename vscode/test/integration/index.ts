@@ -189,6 +189,32 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
     },
   ],
   [
+    'a token written from the preview changes its line in the document',
+    async (api) => {
+      const uri = fixture('tokens.kaku');
+      const rendered = nextRender(api, uri, 'the render of the preview editor');
+      await vscode.commands.executeCommand('vscode.open', uri);
+      const r = await rendered;
+      assert.ok(r.ok, r.error);
+      // The layer map names the tokens each layer uses.
+      const button = r.layers?.layers.find((l) => l.path === 'Card/Button');
+      assert.deepEqual(button?.tokens, ['color.brand']);
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const redrawn = nextRender(api, uri, 'the render after the edit');
+      assert.ok(await api.previews.setToken(uri, 'Base:color.brand=#0F766E'));
+      // Only the value changed, the comment kept; the edit is the document's, not yet saved.
+      assert.equal(doc.lineAt(2).text, '  color color brand=#0F766E # the brand');
+      assert.ok(doc.isDirty);
+      assert.ok((await redrawn).ok);
+      // A token in two sets needs its set; a value that isn't a colour is refused.
+      assert.equal(await api.previews.setToken(uri, 'color.bg=#000000'), false);
+      assert.equal(await api.previews.setToken(uri, 'Dark:color.bg=navy'), false);
+      assert.ok(await api.previews.setToken(uri, 'Dark:color.bg=#000000'));
+      assert.equal(doc.lineAt(7).text, '  color color bg=#000000');
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+    },
+  ],
+  [
     'hex colours get swatches',
     async () => {
       const uri = fixture('pot.kaku');

@@ -464,7 +464,10 @@ Pick the page or board and the theme, zoom and pan, and point at a layer to
 see its path. The problems badge lists lint's findings. Right-click a layer
 for its `.kaku` line, to copy a reference to it (for an agent), its path or
 its id, or to download it as PNG, JPEG or SVG, or the drawing for Penpot
-or Figma. It answers on 127.0.0.1 only, and only for this drawing. `--port` picks the
+or Figma. *Tokens* lists the design tokens and edits their values, with
+an editor for each kind, the canvas following as you drag; a value is
+written to the drawing, or the file it imports the token from, when you
+let go, and *Undo* puts it back. It answers on 127.0.0.1 only, and only for this drawing. `--port` picks the
 port (any free one by default), `--no-open` doesn't open a browser, and
 `--theme` chooses the theme shown first. The font options work as they do
 for rendering. Press Ctrl+C to stop it.

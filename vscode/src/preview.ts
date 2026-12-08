@@ -17,8 +17,11 @@ import {
   parseLayers,
   parseList,
   parseThemes,
+  parseTokenEdit,
   renderArgs,
   Target,
+  tokenEditArgs,
+  tokenListArgs,
 } from './cli';
 import { showMissing } from './lint';
 import { Cancelled, KakuNotFound, fontDownload, runKaku, stdinFileName, workingDir } from './runner';
@@ -47,10 +50,13 @@ type FromView =
   | { type: 'copy'; text: string; done: string }
   | { type: 'export'; format: ExportFormat; node?: string; name: string }
   | { type: 'revealFile'; path: string }
-  | { type: 'detail'; id: number; gen: number; x: number; y: number; w: number; h: number; scale: number };
+  | { type: 'detail'; id: number; gen: number; x: number; y: number; w: number; h: number; scale: number }
+  | { type: 'tokensOpen'; open: boolean }
+  | { type: 'tryTokens'; tokens: string[] }
+  | { type: 'setToken'; token: string; undo?: string; label: string; isUndo?: boolean };
 
 /** What the preview's host can do, for its menu to offer. */
-const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true };
+const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true, editTokens: true };
 
 /** The outcome of an export from the preview's menu, as tests see it. */
 export interface ExportResult {
@@ -90,6 +96,11 @@ class Preview implements vscode.Disposable {
   private listing: AbortController | undefined;
   /** Whether the last list had the drawing's pages and boards: not when it didn't compile. */
   private listed = false;
+  /** Token values the Tokens drawer is trying, not yet written (`SET:NAME=VALUE`). */
+  private trying: string[] = [];
+  /** Whether the Tokens drawer is open: its list then follows every change. */
+  private tokensOpen = false;
+  private tokening: AbortController | undefined;
   /** The files this preview exported, which its toasts may show. */
   private readonly exported = new Set<string>();
   private ready = false;
@@ -174,6 +185,19 @@ class Preview implements vscode.Disposable {
         break;
       case 'detail':
         await this.detail(m);
+        break;
+      case 'tokensOpen':
+        this.tokensOpen = !!m.open;
+        if (this.tokensOpen) {
+          void this.tokens();
+        }
+        break;
+      case 'tryTokens':
+        this.trying = Array.isArray(m.tokens) ? m.tokens.map(String) : [];
+        await Promise.all([this.render(), this.tokens()]);
+        break;
+      case 'setToken':
+        await this.setToken(m);
         break;
       case 'revealFile':
         if (this.exported.has(m.path)) {
@@ -333,9 +357,77 @@ class Preview implements vscode.Disposable {
     }, delay);
   }
 
-  /** Reload the page, board and theme lists, then render. */
+  /** Reload the page, board and theme lists and the tokens, then render. */
   async refresh(): Promise<void> {
-    await Promise.all([this.list(), this.render()]);
+    await Promise.all([this.list(), this.render(), this.tokens()]);
+  }
+
+  /** The drawing's tokens, for the Tokens drawer: a drawing that doesn't parse keeps its last list. */
+  private async tokens(): Promise<void> {
+    this.tokening?.abort();
+    const abort = (this.tokening = new AbortController());
+    const doc = await this.document();
+    try {
+      const result = await runKaku(
+        tokenListArgs({ fileName: stdinFileName(doc), themes: this.themes(), fontDownload: false, tokens: this.trying }),
+        doc.getText(),
+        workingDir(doc),
+        abort.signal,
+      );
+      if (result.code !== 0 || abort.signal.aborted) {
+        return;
+      }
+      const list = JSON.parse(result.stdout.toString('utf8'));
+      this.post({ type: 'tokens', list, file: basename(this.uri) });
+    } catch (e) {
+      if (!(e instanceof Cancelled) && !(e instanceof KakuNotFound)) {
+        this.manager.log.appendLine(`kaku token: ${e}`);
+      }
+    } finally {
+      if (this.tokening === abort) {
+        this.tokening = undefined;
+      }
+    }
+  }
+
+  /**
+   * Give a token the value the drawer asks for: kaku checks it in every
+   * theme and says which range of which line to change, and the change is
+   * made as an edit of the document, so the editor shows it and Undo
+   * takes it back. A token from an imported file is changed there, and
+   * that file saved, since the drawing reads it from disk.
+   */
+  async setToken(m: Extract<FromView, { type: 'setToken' }>): Promise<boolean> {
+    const doc = await this.document();
+    const reply = (ok: boolean, text: string) =>
+      this.post({ type: 'tokenSet', ok, text, token: m.token, undo: m.isUndo ? undefined : m.undo, label: m.label });
+    let result;
+    try {
+      result = await runKaku(tokenEditArgs({ fileName: stdinFileName(doc), token: String(m.token) }), doc.getText(), workingDir(doc));
+    } catch (e) {
+      reply(false, e instanceof Error ? e.message : String(e));
+      return false;
+    }
+    const edit = result.code === 0 ? parseTokenEdit(result.stdout.toString('utf8')) : undefined;
+    if (!edit) {
+      reply(false, errorText(result.stderr).replace(/^error: /, '') || 'kaku could not change this token');
+      return false;
+    }
+    const uri = edit.file ? vscode.Uri.file(edit.file) : this.uri;
+    const change = new vscode.WorkspaceEdit();
+    change.replace(uri, new vscode.Range(edit.line - 1, edit.start, edit.line - 1, edit.end), edit.text);
+    if (!(await vscode.workspace.applyEdit(change))) {
+      reply(false, `Could not change ${basename(uri)}`);
+      return false;
+    }
+    // Written: nothing left to try for it.
+    const key = String(m.token).split('=')[0];
+    this.trying = this.trying.filter((t) => t.split('=')[0] !== key);
+    if (edit.file) {
+      await (await vscode.workspace.openTextDocument(uri)).save();
+    }
+    reply(true, `${m.isUndo ? 'Put back' : 'Changed'} ${m.label}${edit.file ? ` in ${basename(uri)}` : ''}`);
+    return true;
   }
 
   private async document(): Promise<vscode.TextDocument> {
@@ -390,11 +482,15 @@ class Preview implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration('kaku');
     const scale = config.get<number>('preview.scale', 2);
     const mapFile = layersFile();
+    if (this.tokensOpen) {
+      void this.tokens();
+    }
     const args = renderArgs({
       layersFile: mapFile,
       fileName: stdinFileName(doc),
       themes: this.themes(),
       fontDownload: fontDownload(),
+      tokens: this.trying,
       scale,
       maxSize: config.get<number>('preview.maxSize', 4000),
       target: this.target,
@@ -477,6 +573,7 @@ class Preview implements vscode.Disposable {
       fileName: stdinFileName(doc),
       themes: this.themes(),
       fontDownload: fontDownload(),
+      tokens: this.trying,
       scale: Math.min(m.scale, 32),
       maxSize: vscode.workspace.getConfiguration('kaku').get<number>('preview.maxSize', 4000),
       target: this.target,
@@ -532,6 +629,7 @@ ${this.manager.body}
     this.rendering?.abort();
     this.detailing?.abort();
     this.listing?.abort();
+    this.tokening?.abort();
     this.manager.forget(this);
     for (const d of this.disposables) {
       d.dispose();
@@ -639,6 +737,12 @@ export class PreviewManager
   /** Export from the first preview of `uri`, as its menu does, to `output` (no dialog). */
   async exportAs(uri: vscode.Uri, format: ExportFormat, node: string | undefined, output: vscode.Uri): Promise<void> {
     await this.list(uri)[0]?.exportAs(format, node, basename(output), output);
+  }
+
+  /** Give a token a value from the preview of `uri`, as its Tokens drawer does. */
+  async setToken(uri: vscode.Uri, token: string): Promise<boolean> {
+    const p = this.list(uri)[0];
+    return p ? p.setToken({ type: 'setToken', token, label: token.split('=')[0] }) : false;
   }
 
   themeChanged(uri: vscode.Uri): void {
