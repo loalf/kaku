@@ -147,6 +147,38 @@ fn read_value(chars: &[char], i: &mut usize, line: usize) -> Result<String, Diag
 }
 
 fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
+    Ok(lex_spanned(text, line)?
+        .into_iter()
+        .map(|(t, _)| t)
+        .collect())
+}
+
+/// Where each `key=value` option's value is on a line (without its
+/// indent): its key, and the value's byte range, quotes included. The
+/// design tokens drawer rewrites one value this way and leaves the rest of
+/// the line as it was.
+pub fn option_spans(text: &str) -> Vec<(String, std::ops::Range<usize>)> {
+    let Ok(toks) = lex_spanned(text, 0) else {
+        return Vec::new();
+    };
+    let bytes: Vec<usize> = text
+        .char_indices()
+        .map(|(b, _)| b)
+        .chain([text.len()])
+        .collect();
+    toks.into_iter()
+        .filter_map(|(t, span)| match (t, span) {
+            (Tok::Kv(k, _), Some((a, b))) => Some((k, bytes[a]..bytes[b])),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The tokens of a line, each option with its value's span in chars.
+/// A token, with the char span of its value when it is an option's.
+type Spanned = (Tok, Option<(usize, usize)>);
+
+fn lex_spanned(text: &str, line: usize) -> Result<Vec<Spanned>, Diag> {
     let chars: Vec<char> = text.chars().collect();
     let mut toks = Vec::new();
     let mut i = 0;
@@ -158,15 +190,16 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
         if let Some((key, after)) = quoted_key(&chars, i) {
             i = after;
             let value = read_value(&chars, &mut i, line)?;
-            toks.push(Tok::Kv(key, value));
+            toks.push((Tok::Kv(key, value), Some((after, i))));
             continue;
         }
         if chars[i] == '"' {
-            toks.push(Tok::Str(read_quoted(&chars, &mut i, line)?));
+            toks.push((Tok::Str(read_quoted(&chars, &mut i, line)?), None));
             continue;
         }
         let mut buf = String::new();
         let mut key: Option<String> = None;
+        let mut value_at = 0;
         let mut depth = 0usize;
         while i < chars.len() {
             let c = chars[i];
@@ -179,6 +212,7 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
                 '=' if depth == 0 => {
                     key = Some(std::mem::take(&mut buf));
                     i += 1;
+                    value_at = i;
                     buf = read_value(&chars, &mut i, line)?;
                     break;
                 }
@@ -198,10 +232,10 @@ fn lex_line(text: &str, line: usize) -> Result<Vec<Tok>, Diag> {
                     ),
                 ));
             }
-            Some(k) => toks.push(Tok::Kv(k, buf)),
+            Some(k) => toks.push((Tok::Kv(k, buf), Some((value_at, i)))),
             // `#` alone or `//` starts a comment.
             None if buf == "#" || buf.starts_with("//") => break,
-            None => toks.push(Tok::Word(buf)),
+            None => toks.push((Tok::Word(buf), None)),
         }
     }
     Ok(toks)
@@ -322,6 +356,28 @@ mod tests {
                 .msg
                 .contains("quote a name with spaces right before its =")
         );
+    }
+
+    #[test]
+    fn option_spans_cover_the_written_values() {
+        let line = r#"color color.bg editor=#FFFFFF "a b"="x y" family="Plus Jakarta" # c"#;
+        let spans = option_spans(line);
+        let got: Vec<(&str, &str)> = spans
+            .iter()
+            .map(|(k, r)| (k.as_str(), &line[r.clone()]))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("editor", "#FFFFFF"),
+                ("a b", "\"x y\""),
+                ("family", "\"Plus Jakarta\"")
+            ]
+        );
+        // Bytes, not chars: what comes before may be wider than one byte.
+        let line = "font-family font café=Inter";
+        let (_, r) = &option_spans(line)[0];
+        assert_eq!(&line[r.clone()], "Inter");
     }
 
     #[test]

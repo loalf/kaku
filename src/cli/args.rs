@@ -269,6 +269,17 @@ pub(crate) struct FontArgs {
     /// active one (it replaces the active theme of its group). Repeatable.
     #[arg(long = "theme", value_name = "NAME")]
     pub(crate) theme: Vec<String>,
+
+    /// For .kaku drawings with design tokens: use this value for a token
+    /// instead of the one written, e.g. `--token color.brand=#0F766E`. Name
+    /// the set to change only its value (`Dark:color.bg=#000000`), and the
+    /// part of a typography token (`type.h1/size=48`). Repeatable.
+    #[arg(long = "token", value_name = "[SET:]NAME[/PART]=VALUE", value_parser = parse_token)]
+    pub(crate) token: Vec<::kaku::kaku::tokens::Override>,
+}
+
+fn parse_token(s: &str) -> std::result::Result<::kaku::kaku::tokens::Override, String> {
+    ::kaku::kaku::tokens::Override::parse(s)
 }
 
 impl FontArgs {
@@ -279,6 +290,7 @@ impl FontArgs {
             fonts_dirs: self.fonts_dir.clone(),
             download: !self.no_font_download,
             verbose: self.verbose,
+            tokens: self.token.clone(),
         }
     }
 

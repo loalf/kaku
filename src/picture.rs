@@ -257,6 +257,18 @@ impl Picture {
                     "width": b.width,
                     "height": b.height,
                 });
+                // The tokens its values come from, for the Tokens drawer.
+                let mut tokens: Vec<&str> = l
+                    .shape
+                    .applied_tokens
+                    .values()
+                    .filter_map(|v| v.as_str())
+                    .collect();
+                tokens.sort_unstable();
+                tokens.dedup();
+                if !tokens.is_empty() {
+                    layer["tokens"] = tokens.into();
+                }
                 let notes = self.annotations.of(&l.shape.id);
                 if !notes.is_empty() {
                     layer["notes"] = notes.iter().map(note_json).collect();

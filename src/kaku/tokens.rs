@@ -1029,9 +1029,341 @@ pub fn from_json(root: &Value) -> (Vec<TokenSet>, Vec<ThemeDef>, Vec<String>) {
     (sets, themes, skipped)
 }
 
+// ---------------------------------------------------------------- editing
+
+/// A value given for one token in place of the one written: `--token` on
+/// the command line, and what the preview shows while a value is edited.
+/// Written `[SET:]NAME[/PART]=VALUE`: the set it changes (every set that
+/// defines the token when none is given), and for a typography token the
+/// part (`size`, `font`...).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Override {
+    pub set: Option<String>,
+    pub name: String,
+    pub part: Option<String>,
+    pub value: String,
+}
+
+impl Override {
+    pub fn parse(spec: &str) -> Result<Override, String> {
+        let (target, value) = spec
+            .split_once('=')
+            .ok_or_else(|| format!("'{spec}': give NAME=VALUE, or SET:NAME=VALUE"))?;
+        let (set, rest) = match target.split_once(':') {
+            Some((set, rest)) => (Some(set.trim().to_string()), rest),
+            None => (None, target),
+        };
+        let (name, part) = match rest.split_once('/') {
+            Some((name, part)) => (name.trim(), Some(part.trim().to_string())),
+            None => (rest.trim(), None),
+        };
+        if !valid_name(name) {
+            return Err(format!("'{name}' is not a token name"));
+        }
+        if let Some(p) = &part
+            && !TYPO_PARTS.iter().any(|(k, _, _)| k == p)
+        {
+            let parts: Vec<&str> = TYPO_PARTS.iter().map(|(k, _, _)| *k).collect();
+            return Err(format!(
+                "a typography token has no part '{p}' (parts: {})",
+                parts.join(", ")
+            ));
+        }
+        Ok(Override {
+            set,
+            name: name.to_string(),
+            part,
+            value: value.trim().to_string(),
+        })
+    }
+}
+
+/// Put the overrides' values in place of the written ones. Returns a
+/// message for each override that matches no token.
+pub fn apply(sets: &mut [TokenSet], overrides: &[Override]) -> Vec<String> {
+    let mut unmatched = Vec::new();
+    for o in overrides {
+        let mut found = false;
+        for set in sets
+            .iter_mut()
+            .filter(|s| o.set.as_deref().is_none_or(|n| n == s.name))
+        {
+            for t in set.tokens.iter_mut().filter(|t| t.name == o.name) {
+                match (&mut t.value, &o.part) {
+                    (TValue::Str(v), None) => {
+                        *v = o.value.clone();
+                        found = true;
+                    }
+                    (TValue::Typo(parts), Some(p)) => {
+                        match parts.iter_mut().find(|(k, _)| k == p) {
+                            Some(part) => part.1 = o.value.clone(),
+                            None => parts.push((p.clone(), o.value.clone())),
+                        }
+                        found = true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if !found {
+            let place = o
+                .set
+                .as_ref()
+                .map_or(String::new(), |s| format!(" in set '{s}'"));
+            let what = match &o.part {
+                Some(p) => format!("typography token '{}' (for its {p})", o.name),
+                None => format!("token '{}'", o.name),
+            };
+            unmatched.push(format!("no {what}{place}"));
+        }
+    }
+    unmatched
+}
+
+/// Whether the drawing's tokens still work with `o`'s value: `Err` with
+/// what goes wrong (a value that isn't one, or a token that refers to this
+/// one and no longer resolves), in any theme.
+pub fn check(sets: &[TokenSet], themes: &[ThemeDef], o: &Override) -> Result<(), String> {
+    let mut changed = sets.to_vec();
+    if let Some(e) = apply(&mut changed, std::slice::from_ref(o)).pop() {
+        return Err(e);
+    }
+    let before: HashSet<String> = resolve(sets, themes, &[])
+        .1
+        .into_iter()
+        .map(|d| d.msg)
+        .collect();
+    match resolve(&changed, themes, &[])
+        .1
+        .into_iter()
+        .find(|d| !before.contains(&d.msg))
+    {
+        Some(d) => Err(d.msg),
+        None => Ok(()),
+    }
+}
+
+/// A value as a .kaku line takes it: quoted when it has spaces or quotes.
+pub fn format_value(value: &str) -> String {
+    if !value.is_empty() && !value.contains(|c: char| c.is_whitespace() || c == '"') {
+        return value.to_string();
+    }
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
+/// Where on `line` (the source line that defines `def`, indent included)
+/// to write `value`, and what to write: the byte range of the value now
+/// written, and the new value, quoted if need be. A typography part the
+/// line doesn't have yet is added after its last option (an empty range).
+pub fn edit_line(
+    line: &str,
+    def: &TokenDef,
+    part: Option<&str>,
+    value: &str,
+) -> Result<(std::ops::Range<usize>, String), String> {
+    let body = line.trim_start();
+    let indent = line.len() - body.len();
+    let spans = super::lex::option_spans(body);
+    let key = match (&def.value, part) {
+        (TValue::Typo(_), Some(p)) => p.to_string(),
+        (TValue::Typo(_), None) => {
+            return Err(format!("'{}' is typography: say which part", def.name));
+        }
+        (TValue::Str(_), Some(_)) => {
+            return Err(format!("'{}' is not typography: it has no parts", def.name));
+        }
+        (TValue::Str(_), None) => {
+            // `TYPE [GROUP] name=value ...`: the group is put in front of
+            // each name.
+            let group = body
+                .split_whitespace()
+                .nth(1)
+                .filter(|w| !w.contains('='))
+                .map(|g| format!("{g}."));
+            match group {
+                Some(g) => def.name.strip_prefix(&g).unwrap_or(&def.name).to_string(),
+                None => def.name.clone(),
+            }
+        }
+    };
+    let new = format_value(value);
+    if let Some((_, r)) = spans.iter().find(|(k, _)| *k == key) {
+        return Ok((indent + r.start..indent + r.end, new));
+    }
+    match (&def.value, spans.last()) {
+        (TValue::Typo(_), Some((_, r))) => {
+            let at = indent + r.end;
+            Ok((at..at, format!(" {key}={new}")))
+        }
+        (TValue::Typo(_), None) => {
+            let at = indent + body.trim_end().len();
+            Ok((at..at, format!(" {key}={new}")))
+        }
+        _ => Err(format!(
+            "can't find '{key}=' on the line that defines '{}'",
+            def.name
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const EDITABLE: &str = "tokens Base
+  color color brand=#4338CA ink={color.brand}
+  font-family font display=\"Plus Jakarta Sans\"
+  spacing space sm=8 lg=\"{space.sm} * 5\"
+  typography type.h font={font.display} size=52 weight=800
+tokens Light
+  color color.bg page=#FFFFFF
+tokens Dark
+  color color.bg page=#0B1220
+theme Mode/Light sets=Base,Light
+theme Mode/Dark sets=Base,Dark
+board B 10x10 {color.bg.page}
+";
+
+    fn editable() -> crate::kaku::Doc {
+        crate::kaku::parse(EDITABLE).unwrap()
+    }
+
+    fn def_in<'a>(doc: &'a crate::kaku::Doc, set: &str, name: &str) -> &'a TokenDef {
+        doc.token_sets
+            .iter()
+            .find(|s| s.name == set)
+            .and_then(|s| s.tokens.iter().find(|t| t.name == name))
+            .unwrap()
+    }
+
+    #[test]
+    fn overrides_name_a_set_a_token_and_a_part() {
+        let o = Override::parse("Dark:color.bg.page=#000000").unwrap();
+        assert_eq!(o.set.as_deref(), Some("Dark"));
+        assert_eq!(
+            (o.name.as_str(), o.value.as_str()),
+            ("color.bg.page", "#000000")
+        );
+        let o = Override::parse("type.h/size= 48").unwrap();
+        assert_eq!(
+            (o.set, o.part.as_deref(), o.value.as_str()),
+            (None, Some("size"), "48")
+        );
+        assert!(
+            Override::parse("type.h/colour=1")
+                .unwrap_err()
+                .contains("parts: font")
+        );
+        assert!(Override::parse("color.brand").is_err());
+    }
+
+    #[test]
+    fn an_override_changes_the_resolved_value_in_its_set_only() {
+        let doc = editable();
+        let mut sets = doc.token_sets.clone();
+        let unmatched = apply(
+            &mut sets,
+            &[
+                Override::parse("Dark:color.bg.page=#111111").unwrap(),
+                Override::parse("color.brand=#0F766E").unwrap(),
+                Override::parse("type.h/ls=-1").unwrap(),
+                Override::parse("Light:color.brand=#000000").unwrap(),
+            ],
+        );
+        assert_eq!(unmatched, ["no token 'color.brand' in set 'Light'"]);
+        let light = resolve(&sets, &doc.themes, &["Mode/Light".into()]).0;
+        let dark = resolve(&sets, &doc.themes, &["Mode/Dark".into()]).0;
+        let color = |t: &Tokens, n: &str| match &t.get(n).unwrap().1 {
+            Resolved::Color(h, _) => h.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(color(&light, "color.bg.page"), "#FFFFFF");
+        assert_eq!(color(&dark, "color.bg.page"), "#111111");
+        // A reference follows the token it refers to.
+        assert_eq!(color(&light, "color.ink"), "#0F766E");
+        let Resolved::Typo(t) = &light.get("type.h").unwrap().1 else {
+            panic!()
+        };
+        assert_eq!(t.ls, Some(-1.0));
+    }
+
+    #[test]
+    fn a_value_is_checked_with_everything_that_refers_to_it() {
+        let doc = editable();
+        let check = |spec: &str| {
+            check(
+                &doc.token_sets,
+                &doc.themes,
+                &Override::parse(spec).unwrap(),
+            )
+        };
+        assert!(check("color.brand=#0F766E").is_ok());
+        assert!(
+            check("color.brand=#0F766")
+                .unwrap_err()
+                .contains("is not a colour")
+        );
+        // space.lg works out its value from space.sm.
+        assert!(check("space.sm=wide").unwrap_err().contains("space"));
+        assert!(check("space.lg={space.sm}*4").is_ok());
+        assert!(
+            check("type.h/weight=heavy")
+                .unwrap_err()
+                .contains("font weight")
+        );
+        assert!(
+            check("color.nope=#000000")
+                .unwrap_err()
+                .contains("no token 'color.nope'")
+        );
+    }
+
+    #[test]
+    fn a_line_is_edited_where_the_value_is_written() {
+        let doc = editable();
+        let lines: Vec<&str> = EDITABLE.lines().collect();
+        let edit = |set: &str, name: &str, part: Option<&str>, value: &str| {
+            let d = def_in(&doc, set, name);
+            let line = lines[d.line - 1];
+            let (r, new) = edit_line(line, d, part, value).unwrap();
+            format!("{}{new}{}", &line[..r.start], &line[r.end..])
+        };
+        assert_eq!(
+            edit("Base", "color.ink", None, "#222222"),
+            "  color color brand=#4338CA ink=#222222"
+        );
+        assert_eq!(
+            edit("Base", "font.display", None, "Fraunces 9pt"),
+            "  font-family font display=\"Fraunces 9pt\""
+        );
+        assert_eq!(
+            edit("Base", "space.lg", None, "{space.sm} * 6"),
+            "  spacing space sm=8 lg=\"{space.sm} * 6\""
+        );
+        assert_eq!(
+            edit("Base", "type.h", Some("size"), "48"),
+            "  typography type.h font={font.display} size=48 weight=800"
+        );
+        assert_eq!(
+            edit("Base", "type.h", Some("lh"), "1.1"),
+            "  typography type.h font={font.display} size=52 weight=800 lh=1.1"
+        );
+        assert_eq!(
+            edit("Dark", "color.bg.page", None, "#000"),
+            "  color color.bg page=#000"
+        );
+        let d = def_in(&doc, "Base", "type.h");
+        assert!(edit_line(lines[d.line - 1], d, None, "1").is_err());
+    }
+
+    #[test]
+    fn values_are_quoted_when_they_must_be() {
+        assert_eq!(format_value("#FFFFFF"), "#FFFFFF");
+        assert_eq!(format_value("Plus Jakarta Sans"), "\"Plus Jakarta Sans\"");
+        assert_eq!(format_value(r#"a"b"#), r#""a\"b""#);
+        assert_eq!(format_value(""), "\"\"");
+    }
 
     #[test]
     fn theme_names_in_order_with_the_active_one() {

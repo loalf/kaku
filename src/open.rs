@@ -150,6 +150,9 @@ pub struct Options {
     pub download: bool,
     /// Print progress information.
     pub verbose: bool,
+    /// Values to use in place of design tokens' written ones (`--token`,
+    /// and the preview while a value is edited).
+    pub tokens: Vec<kaku::tokens::Override>,
 }
 
 /// Whether two paths name the same folder.
@@ -301,10 +304,21 @@ pub type Compiled = std::result::Result<Drawing, Vec<Diag>>;
 
 /// Compile a .kaku drawing. Its font warnings go to `warn`.
 pub fn compile(input: &Input, opts: &Options, warn: &mut dyn FnMut(&str)) -> Result<Compiled> {
-    let doc = match input.load()? {
+    let mut doc = match input.load()? {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
     };
+    let unmatched: Vec<Diag> = kaku::tokens::apply(&mut doc.token_sets, &opts.tokens)
+        .into_iter()
+        .map(|msg| {
+            let mut d = Diag::error(0, format!("--token: {msg}"));
+            d.line = None;
+            d
+        })
+        .collect();
+    if !unmatched.is_empty() {
+        return Ok(Err(unmatched));
+    }
     let (used, texts) = kaku::text_fonts(&doc, &opts.themes);
     let mut fallbacks: Vec<&'static str> = Vec::new();
     for t in &texts {
