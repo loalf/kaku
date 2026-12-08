@@ -217,6 +217,7 @@ Everything here works the same on `.penpot` files (see
 | `--outline-text` | SVG output: draw text as outlines, so the SVG looks the same where its fonts are not installed. The text can then no longer be selected, and the file is larger |
 | `-l, --list` | List pages and top-level boards with their ids, then the themes (imported ones included; the default marked `active`), then exit |
 | `--theme <NAME>` | `.kaku` with design tokens: use this theme instead of the active one (repeatable) |
+| `--token <[SET:]NAME[/PART]=VALUE>` | `.kaku` with design tokens: give a token this value for this run only (`--token color.brand=#0F766E`, `--token Dark:color.bg=#000000`, `--token type.h/size=48`). Repeatable |
 | `--fonts-dir <DIR>` | Extra font directory, searched first, besides the drawing's `fonts` folder (repeatable) |
 | `--no-font-download` | Use only the font folders, the font cache and system fonts |
 | `-v, --verbose` | Progress information |
@@ -240,6 +241,8 @@ kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no er
 kaku drawing.kaku -e drawing.png          # render directly
 kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
 kaku stats drawing.kaku                   # how it is built: tokens, components, layouts
+kaku token drawing.kaku                   # its design tokens, their values and lines
+kaku token drawing.kaku --set color.brand=#0F766E --write  # change one where it is written
 kaku handoff drawing.kaku                 # its notes and interactions, screen by screen
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 kaku build drawing.kaku -o drawing.penpot # a Penpot file

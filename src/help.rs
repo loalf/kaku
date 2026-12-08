@@ -382,7 +382,7 @@ pub static TOPICS: &[Topic] = &[
             "references",
             "math",
         ],
-        commands: &[],
+        commands: &["token"],
     },
     Topic {
         name: "themes",

@@ -68,6 +68,12 @@ impl Input {
         self.kaku
     }
 
+    /// Whether the drawing came on standard input: its path, if any, is
+    /// only the name `--stdin-filename` gave it.
+    pub fn is_stdin(&self) -> bool {
+        self.bytes.is_some()
+    }
+
     /// The name findings are reported under.
     pub fn label(&self) -> String {
         match &self.path {

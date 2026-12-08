@@ -29,6 +29,7 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku describe drawing.kaku              (the drawing as text: boxes, gaps, contrast)\n  \
         kaku handoff drawing.kaku               (its screens' notes and interactions, to build them)\n  \
         kaku stats drawing.kaku                 (how it is built: tokens, components, layouts)\n  \
+        kaku token drawing.kaku                 (its design tokens; --set NAME=VALUE changes one)\n  \
         kaku serve drawing.kaku                 (a live preview in the browser)\n  \
         kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
         kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
@@ -108,6 +109,16 @@ pub(crate) enum StatsFormat {
     /// A few lines for people.
     Text,
     /// One JSON object with every count.
+    Json,
+}
+
+/// How `token` prints the tokens.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TokensFormat {
+    /// One line per token: its type, value and where it is written.
+    Text,
+    /// One JSON object: the themes, and each token with its value in each
+    /// theme and the lines that define it.
     Json,
 }
 
@@ -419,6 +430,30 @@ pub(crate) enum Command {
         /// Output format.
         #[arg(long, value_enum, default_value_t = StatsFormat::Text)]
         format: StatsFormat,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
+    /// List a .kaku drawing's design tokens: their values in the theme
+    /// shown (--theme) and in each theme, and the lines that define them.
+    /// With --set, change one token's value where it is written, in the
+    /// drawing or the file it imports it from, after checking it in every
+    /// theme: printed as the change to make, or made with --write.
+    Token {
+        /// The .kaku drawing, or `-` for standard input.
+        input: PathBuf,
+        /// The value to give a token: `[SET:]NAME[/PART]=VALUE` (the set
+        /// when several define it; the part of a typography token).
+        #[arg(long = "set", value_name = "[SET:]NAME[/PART]=VALUE", value_parser = parse_token)]
+        set: Option<::kaku::kaku::tokens::Override>,
+        /// With --set: write the change to the file, instead of printing it
+        /// as JSON (file, line, UTF-16 columns, text).
+        #[arg(long, requires = "set")]
+        write: bool,
+        /// Output format of the list.
+        #[arg(long, value_enum, default_value_t = TokensFormat::Text)]
+        format: TokensFormat,
         #[command(flatten)]
         stdin: StdinArgs,
         #[command(flatten)]

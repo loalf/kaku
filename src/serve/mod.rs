@@ -27,8 +27,10 @@ use base64::Engine;
 use crate::diag::{self, Diag, Level};
 use crate::export::Format;
 use crate::geom::Rect;
+use crate::kaku::tokens::Override;
 use crate::lint::{self, Linted};
 use crate::open::{self, Input};
+use crate::token_list;
 use crate::{figma, penpot, picture};
 use http::{Request, Response};
 
@@ -318,19 +320,21 @@ impl Shared {
             return match req.path.as_str() {
                 "/api/export" => Response::json(&self.export(req)),
                 "/api/reveal" => Response::json(&self.reveal(req.param("path"))),
+                "/api/tokens/edit" => Response::json(&self.edit_token(req)),
                 _ => Response::error(404, "not found"),
             };
         }
         if req.method != "GET" {
             return Response::error(405, "only GET and POST");
         }
-        let theme = req.param("theme");
+        let opts = self.opts(req);
         match req.path.as_str() {
             "/" => Response::ok("text/html; charset=utf-8", self.page()),
-            "/api/render" => Response::json(&self.render(req.param("target"), theme, None)),
-            "/api/detail" => Response::json(&self.detail(req, theme)),
-            "/api/lists" => Response::json(&self.lists(theme)),
-            "/api/lint" => Response::json(&self.lint(theme)),
+            "/api/render" => Response::json(&self.render(req.param("target"), &opts, None)),
+            "/api/detail" => Response::json(&self.detail(req, &opts)),
+            "/api/lists" => Response::json(&self.lists(&opts)),
+            "/api/lint" => Response::json(&self.lint(&opts)),
+            "/api/tokens" => Response::json(&self.tokens(&opts)),
             path => match path
                 .strip_prefix("/media/")
                 .and_then(|name| ASSETS.iter().find(|(n, _, _)| *n == name))
@@ -386,10 +390,15 @@ impl Shared {
         Input::file(&self.path)
     }
 
-    /// How to open the file, with the page's theme in place of `--theme`.
-    fn opts(&self, theme: Option<&str>) -> open::Options {
+    /// How to open the file for a request: its `theme` in place of
+    /// `--theme`, and its `token` values (`[SET:]NAME[/PART]=VALUE`, as the
+    /// Tokens drawer tries them) after `--token`'s.
+    fn opts(&self, req: &Request) -> open::Options {
+        let mut tokens = self.opts.tokens.clone();
+        tokens.extend(req.params("token").filter_map(|t| Override::parse(t).ok()));
         open::Options {
-            themes: theme.map(String::from).into_iter().collect(),
+            themes: req.param("theme").map(String::from).into_iter().collect(),
+            tokens,
             ..self.opts.clone()
         }
     }
@@ -407,10 +416,9 @@ impl Shared {
     fn render(
         &self,
         target: Option<&str>,
-        theme: Option<&str>,
+        opts: &open::Options,
         look: Option<(Rect, f64)>,
     ) -> serde_json::Value {
-        let opts = self.opts(theme);
         let picture = picture::Options {
             scale: look.map_or(SCALE, |(_, scale)| scale),
             preview: Some(MAX_SIZE),
@@ -421,14 +429,13 @@ impl Shared {
             ..picture::Options::default()
         };
         let input = self.input();
-        let drawn = open::open(&input, &opts).and_then(|opened| {
+        let drawn = open::open(&input, opts).and_then(|opened| {
             let opened = match opened {
                 Ok(o) => o,
                 Err(diags) => return Ok(Err(diags)),
             };
-            let drawn = picture::draw(&input, opened, &picture, &opts, false, &mut |w| {
-                self.warn(w)
-            })?;
+            let drawn =
+                picture::draw(&input, opened, &picture, opts, false, &mut |w| self.warn(w))?;
             Ok(Ok(drawn))
         });
         match drawn {
@@ -458,7 +465,7 @@ impl Shared {
 
     /// A closer look: the area `x`, `y`, `w`, `h` (canvas units) at `scale`
     /// pixels per unit, for the page to lay over the picture it has zoomed in on.
-    fn detail(&self, req: &Request, theme: Option<&str>) -> serde_json::Value {
+    fn detail(&self, req: &Request, opts: &open::Options) -> serde_json::Value {
         let num = |name: &str| {
             req.param(name)
                 .and_then(|v| v.parse::<f64>().ok())
@@ -481,7 +488,7 @@ impl Shared {
         }
         self.render(
             req.param("target"),
-            theme,
+            opts,
             Some((Rect::new(x, y, w, h), scale.min(32.0))),
         )
     }
@@ -505,10 +512,10 @@ impl Shared {
 
     /// The pages and boards when the drawing compiles, and its themes when
     /// it parses: `null` otherwise, for the page to keep the last ones.
-    fn lists(&self, theme: Option<&str>) -> serde_json::Value {
+    fn lists(&self, opts: &open::Options) -> serde_json::Value {
         let input = self.input();
         let (themes, active) = open::theme_names(&input).unzip();
-        let targets = match open::open(&input, &self.opts(theme)) {
+        let targets = match open::open(&input, opts) {
             Ok(Ok(opened)) => picture::choices(&opened.doc).ok().map(|choices| {
                 choices
                     .into_iter()
@@ -546,7 +553,7 @@ impl Shared {
             }
             None => None,
         };
-        let bytes = match self.export_bytes(what, req.param("node"), req.param("theme")) {
+        let bytes = match self.export_bytes(what, req.param("node"), &self.opts(req)) {
             Ok(Ok(b)) => b,
             Ok(Err(diags)) => return self.compile_error(diags),
             Err(e) => return serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
@@ -578,20 +585,19 @@ impl Shared {
         &self,
         what: Export,
         node: Option<&str>,
-        theme: Option<&str>,
+        opts: &open::Options,
     ) -> Result<std::result::Result<Vec<u8>, Vec<Diag>>> {
         let input = self.input();
-        let opts = self.opts(theme);
         if what == Export::Penpot {
             if !input.is_kaku() {
                 bail!("{} is a Penpot file already", input.label());
             }
-            return Ok(match open::compile(&input, &opts, &mut |w| self.warn(w))? {
+            return Ok(match open::compile(&input, opts, &mut |w| self.warn(w))? {
                 Ok(drawing) => Ok(penpot::to_zip(&drawing.built)?),
                 Err(diags) => Err(diags),
             });
         }
-        let opened = match open::open(&input, &opts)? {
+        let opened = match open::open(&input, opts)? {
             Ok(o) => o,
             Err(diags) => return Ok(Err(diags)),
         };
@@ -602,13 +608,10 @@ impl Shared {
                     node: node.map(String::from),
                     ..picture::Options::default()
                 };
-                picture::draw(&input, opened, &picture, &opts, false, &mut |w| {
-                    self.warn(w)
-                })?
-                .bytes
+                picture::draw(&input, opened, &picture, opts, false, &mut |w| self.warn(w))?.bytes
             }
             _ => {
-                let converted = figma::convert_opened(opened, &input, &opts)?;
+                let converted = figma::convert_opened(opened, &input, opts)?;
                 for w in &converted.warnings {
                     self.warn(w);
                 }
@@ -616,6 +619,61 @@ impl Shared {
             }
         };
         Ok(Ok(bytes))
+    }
+
+    /// The drawing's tokens for the Tokens drawer, with the request's
+    /// values tried in place of the written ones.
+    fn tokens(&self, opts: &open::Options) -> serde_json::Value {
+        let mut doc = match self.input().load() {
+            Ok(Ok(doc)) => doc,
+            Ok(Err(diags)) => return self.compile_error(diags),
+            Err(e) => return serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
+        };
+        // A value tried for a token that is gone (the file changed under the
+        // drawer) is left out, not an error.
+        crate::kaku::tokens::apply(&mut doc.token_sets, &opts.tokens);
+        let mut list = token_list::list(&doc, &opts.themes);
+        list["ok"] = true.into();
+        list
+    }
+
+    /// Give a token the value `token` (`[SET:]NAME[/PART]=VALUE`) where it
+    /// is written: the drawing, or the file it imports the token from.
+    /// Checked in every theme first; the watcher then redraws the page.
+    fn edit_token(&self, req: &Request) -> serde_json::Value {
+        let fail = |text: String| serde_json::json!({ "ok": false, "text": text });
+        let o = match req.param("token").map(Override::parse) {
+            Some(Ok(o)) => o,
+            Some(Err(e)) => return fail(e),
+            None => return fail("which token? (token=NAME=VALUE)".into()),
+        };
+        let input = self.input();
+        let doc = match input.load() {
+            Ok(Ok(doc)) => doc,
+            Ok(Err(_)) => return fail("the drawing has errors: fix them first".into()),
+            Err(e) => return fail(format!("{e:#}")),
+        };
+        let path_of = |file: Option<&str>| file.map_or_else(|| self.path.clone(), PathBuf::from);
+        let read = |file: Option<&str>| {
+            let path = path_of(file);
+            std::fs::read_to_string(&path)
+                .map_err(|e| format!("cannot read {}: {e}", path.display()))
+        };
+        let edit = match token_list::plan_edit(&doc, &o, &read) {
+            Ok(e) => e,
+            Err(e) => return fail(e),
+        };
+        let path = path_of(edit.file.as_deref());
+        let written = read(edit.file.as_deref())
+            .and_then(|source| edit.apply(&source))
+            .and_then(|changed| {
+                std::fs::write(&path, changed)
+                    .map_err(|e| format!("cannot write {}: {e}", path.display()))
+            });
+        match written {
+            Ok(()) => serde_json::json!({ "ok": true, "file": edit.file, "line": edit.line }),
+            Err(e) => fail(e),
+        }
     }
 
     /// Show a file this server saved, in the file manager.
@@ -631,10 +689,8 @@ impl Shared {
     }
 
     /// Lint's findings and their counts.
-    fn lint(&self, theme: Option<&str>) -> serde_json::Value {
-        let linted = lint::lint_file(&self.input(), &self.opts(theme), false, &mut |w| {
-            self.warn(w)
-        });
+    fn lint(&self, opts: &open::Options) -> serde_json::Value {
+        let linted = lint::lint_file(&self.input(), opts, false, &mut |w| self.warn(w));
         match linted {
             Ok(Linted { diags, opened }) => {
                 let count = |l: Level| diags.iter().filter(|d| d.level == l).count();
@@ -828,6 +884,63 @@ mod tests {
         fn reveal(&self, path: &Path) {
             self.1.lock().unwrap().push(path.to_path_buf());
         }
+    }
+
+    #[test]
+    fn lists_tries_and_writes_token_values() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-tokens-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.kaku");
+        let src = "tokens Base\n  color color brand=#4338CA # the brand\n  border-radius radius r=4\nboard Card 200x100 #FFFFFF\n  rect Dot 10,10 20x30 {color.brand} r={radius.r}\n";
+        std::fs::write(&path, src).unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+
+        let list = body(&get(&url, "/api/tokens", &host));
+        assert_eq!(list["ok"], true, "{list}");
+        assert_eq!(list["tokens"][0]["value"], "#4338CA");
+        // A value tried, not written: the list and the picture show it.
+        let tried = body(&get(
+            &url,
+            "/api/tokens?token=color.brand%3D%23FF0000",
+            &host,
+        ));
+        assert_eq!(tried["tokens"][0]["value"], "#FF0000");
+        let drawn = body(&get(&url, "/api/render?token=radius.r%3D9", &host));
+        assert_eq!(drawn["ok"], true, "{drawn}");
+        let layers = drawn["layers"]["layers"].as_array().unwrap();
+        let dot = layers.iter().find(|l| l["path"] == "Card/Dot").unwrap();
+        assert_eq!(
+            dot["tokens"],
+            serde_json::json!(["color.brand", "radius.r"])
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), src);
+
+        // Written, where it is, the comment kept.
+        let edit = body(&post(
+            &url,
+            "/api/tokens/edit?token=color.brand%3D%230F766E",
+            true,
+        ));
+        assert_eq!(edit["ok"], true, "{edit}");
+        assert_eq!(edit["line"], 2);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("brand=#0F766E # the brand\n"), "{written}");
+        // A value that doesn't work out is refused, and nothing is written.
+        let bad = body(&post(&url, "/api/tokens/edit?token=radius.r%3Dblue", true));
+        assert_eq!(bad["ok"], false);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), written);
+        // Another page can't write.
+        assert!(
+            post(&url, "/api/tokens/edit?token=radius.r%3D2", false).starts_with("HTTP/1.1 403")
+        );
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

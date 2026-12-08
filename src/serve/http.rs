@@ -74,6 +74,14 @@ impl Request {
             .filter(|v| !v.is_empty())
     }
 
+    /// Every value of a query parameter that may repeat, empty ones left out.
+    pub(super) fn params<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+        self.query
+            .iter()
+            .filter(move |(k, v)| k == name && !v.is_empty())
+            .map(|(_, v)| v.as_str())
+    }
+
     /// A header, by its name in any case.
     pub(super) fn header(&self, name: &str) -> Option<&str> {
         self.headers
