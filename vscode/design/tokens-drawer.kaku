@@ -1,0 +1,533 @@
+# A Tokens drawer for the Kaku preview: in VS Code, in kaku-viewer and in
+# kaku serve, which all show the same page (src/serve/web). Builds on
+# preview-redesign.kaku and context-menu.kaku: same tokens, toolbar,
+# status bar and sample drawing, copied here so this file stands alone.
+#
+#   kaku check tokens-drawer.kaku -e tokens.png
+#   kaku check tokens-drawer.kaku --theme Dark -e tokens-dark.png
+#   kaku tokens-drawer.kaku -n Components -e tokens-parts.png
+#
+# What it adds:
+# - A Tokens button (a swatch book) in the toolbar, before the checkerboard
+#   and source buttons. It shows only when the drawing has tokens, its own
+#   or imported, as Notes and Flows show only when there are notes.
+# - It opens a drawer on the right of the canvas, over it: the zoom bar
+#   moves left to stay clear of it, and the drawing does not reflow.
+# - The drawer lists the drawing's tokens by type (colour, typography,
+#   font family, radius, spacing, stroke width ...), each section folding,
+#   with a filter on top. Values are those of the theme the toolbar shows;
+#   a colour that changes with the theme has a split swatch.
+# - Pointing at a token outlines the layers that use it on the canvas;
+#   clicking it keeps them outlined and opens its details: where it is
+#   defined, how many layers use it, which tokens refer to it, and buttons
+#   to copy its reference and to show it in the code.
+#
+# Drawer: 320 wide (1 px edge + 319), full canvas height. Header 44,
+# filter 28 (12 in from the sides, 8 under it), a line on the theme, a
+# rule, then the list with 4 padding. Section heads 28; rows 28, with a
+# 16 px preview, the name in mono and the value on the right; typography
+# rows 40, with an "Aa" sample in the token's font. In a window narrower
+# than 560 the drawer takes the whole canvas width.
+# Lint warns that the drawer is drawn over the drawing's texts: it floats
+# over it on purpose, so check without --strict.
+file "Kaku preview tokens drawer"
+
+tokens Core
+  radius radius sm=4 md=6 lg=8
+  font-family font ui=Inter mono="JetBrains Mono" art="Plus Jakarta Sans"
+  typography type.ui font={font.ui} size=13 weight=400 lh=1.4
+  typography type.uiStrong font={font.ui} size=13 weight=600 lh=1.4
+  typography type.small font={font.ui} size=12 weight=400 lh=1.4
+  typography type.smallStrong font={font.ui} size=12 weight=600 lh=1.4
+  typography type.tag font={font.ui} size=11 weight=600 lh=1.3
+  typography type.mono font={font.mono} size=12 weight=400 lh=1.4
+  typography type.monoStrong font={font.mono} size=12 weight=600 lh=1.4
+  typography type.monoTag font={font.mono} size=11 weight=500 lh=1.3
+  typography type.h font={font.ui} size=20 weight=700 lh=1.3
+  color color.mark base=#E8A33D on=#1F1400
+  # The drawing being previewed keeps its own colours whatever the theme.
+  color color.art bg=#FFFFFF ink=#0E1324 muted=#525B70 accent=#4338CA on=#FFFFFF line=#E3E6EE term=#0E1324 termFg=#E6E9F4 green=#4ADE80 dim=#8C94AE
+  # The drawing's own tokens, in its Light and Dark themes, for the
+  # swatches in the drawer.
+  color color.sw brand=#4338CA onBrand=#FFFFFF bgL=#FFFFFF bgD=#0B1220 inkL=#0E1324 inkD=#E6E9F4 mutedL=#525B70 mutedD=#8C94AE lineL=#E3E6EE lineD=#232B3D term=#0E1324 termFg=#E6E9F4 ok=#4ADE80
+tokens Light
+  color color.bg editor=#FFFFFF chrome=#F8F8F8 canvas=#EBEBEB raised=#FFFFFF well=#E4E4E4 seg=#FFFFFF mini=#D9D9D9 hover=#F0F0F0
+  color color.fg default=#3B3B3B muted=#616161
+  color color line=#E5E5E5 divider=#E0E0E0
+  color color.accent base=#005FB8 on=#FFFFFF soft=#DCEBFA text=#005FB8 wash=#005FB814
+  color color.danger base=#C72E0F soft=#FDECEA
+  color color.warn base=#8A6100
+  color color.ok base=#2E7D32
+tokens Dark
+  color color.bg editor=#1F1F1F chrome=#181818 canvas=#121212 raised=#252526 well=#313131 seg=#3C3C3C mini=#2A2A2A hover=#2E2E30
+  color color.fg default=#CCCCCC muted=#9D9D9D
+  color color line=#2B2B2B divider=#454545
+  color color.accent base=#0078D4 on=#FFFFFF soft=#0E2A44 text=#4DAAFC wash=#0078D41F
+  color color.danger base=#F48771 soft=#3A1D1D
+  color color.warn base=#CCA700
+  color color.ok base=#89D185
+theme Mode/Light sets=Core,Light
+theme Mode/Dark sets=Core,Dark
+
+style ui typo={type.ui} {color.fg.default}
+style uiStrong typo={type.uiStrong} {color.fg.default}
+style small typo={type.small} {color.fg.muted}
+style smallFg typo={type.small} {color.fg.default}
+style smallStrong typo={type.smallStrong} {color.fg.default}
+style mono typo={type.mono} {color.fg.default}
+style monoStrong typo={type.monoStrong} {color.fg.default}
+style monoMuted typo={type.mono} {color.fg.muted}
+style tag typo={type.tag} {color.accent.on}
+style tagMono typo={type.monoTag} {color.accent.on}
+style btn typo={type.smallStrong} {color.accent.on}
+style btn2 typo={type.smallStrong} {color.fg.default}
+style segOn typo={type.smallStrong} {color.fg.default}
+style segOff typo={type.small} {color.fg.muted}
+style link typo={type.smallStrong} {color.accent.text}
+style h typo={type.h} {color.fg.default}
+style icon none stroke={color.fg.default}/1.25 cap=round join=round
+style iconMuted none stroke={color.fg.muted}/1.25 cap=round join=round
+
+# The "Aa" samples, in each typography token's font and weight.
+style aaDisplay font={font.art} size=15 weight=800 lh=1 {color.fg.default}
+style aaLogo font={font.art} size=15 weight=700 lh=1 {color.fg.default}
+style aaBody font={font.ui} size=15 weight=400 lh=1 {color.fg.default}
+style aaMedium font={font.ui} size=15 weight=500 lh=1 {color.fg.default}
+style aaSmall font={font.ui} size=11 weight=500 lh=1.1 {color.fg.default}
+style aaBold font={font.ui} size=15 weight=700 lh=1 {color.fg.default}
+
+# The sample drawing's own text styles.
+style artLogo font={font.art} size=20 weight=800 lh=1.2 {color.art.ink}
+style artNav font={font.ui} size=15 weight=500 lh=1.3 {color.art.ink}
+style artEyebrow font={font.ui} size=13 weight=700 lh=1.3 ls=0.8 {color.art.accent}
+style artDisplay font={font.art} size=52 weight=800 lh=1.1 ls=-1.2 {color.art.ink}
+style artLead font={font.ui} size=18 weight=400 lh=1.5 {color.art.muted}
+style artBtn font={font.ui} size=15 weight=600 lh=1.3 {color.art.on}
+style artBtn2 font={font.ui} size=15 weight=600 lh=1.3 {color.art.ink}
+style artMono font={font.mono} size=13 weight=400 lh=1.5 {color.art.termFg}
+style artOk font={font.mono} size=13 weight=400 lh=1.5 {color.art.green}
+
+# The outline of a layer that uses the token pointed at or picked.
+style uses {color.accent.wash} stroke={color.accent.base}/1.5
+
+page Screens
+
+# VS Code, Light. The drawer is open on Colour, and color.brand is picked:
+# its details are open, and the three layers that use it (the logo mark,
+# the eyebrow and the Deploy button) are outlined on the canvas.
+# Outlines 3 px outside each layer, as the hover outline: Mark 136,92
+# 28x28, Eyebrow 136,174 about 98x17, Deploy 136,448 176x48.
+board "VS Code" 720x820 0,0 {color.bg.editor} layout=column
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect UseMark 133,89 34x34 style=uses r=3
+    rect UseEyebrow 133,171 104x23 style=uses r=3
+    rect UseDeploy 133,445 182x54 style=uses r=3
+    use Minimap 16,646
+    # 400 - 16 - 200: clear of the drawer.
+    use ZoomBar 184,702
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#0000001F layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10"
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TokenRow w=fill State=Selected Name="color.brand" Value="#4338CA"
+            use TokenDetail w=fill
+          use TokenRow w=fill Name="color.onBrand" Value="#FFFFFF" Mark/Solid={color.sw.onBrand}
+          use TokenRow w=fill Name="color.bg" Value="#FFFFFF" Kind=Split Mark/Split/L={color.sw.bgL} Mark/Split/R={color.sw.bgD}
+          use TokenRow w=fill Name="color.ink" Value="#0E1324" Kind=Split Mark/Split/L={color.sw.inkL} Mark/Split/R={color.sw.inkD}
+          use TokenRow w=fill Name="color.muted" Value="#525B70" Kind=Split Mark/Split/L={color.sw.mutedL} Mark/Split/R={color.sw.mutedD}
+          use TokenRow w=fill Name="color.line" Value="#E3E6EE" Kind=Split Mark/Split/L={color.sw.lineL} Mark/Split/R={color.sw.lineD}
+          use TokenRow w=fill Name="color.term" Value="#0E1324" Mark/Solid={color.sw.term}
+          use TokenRow w=fill Name="color.termFg" Value="#E6E9F4" Mark/Solid={color.sw.termFg}
+          use TokenRow w=fill Name="color.ok" Value="#4ADE80" Mark/Solid={color.sw.ok}
+          use TokenRow w=fill Name="color.focus" Value="{color.brand}"
+          use SectionHead w=fill Label="Typography" Count="5"
+          use TypeRow w=fill Name="type.logo" Spec="Plus Jakarta Sans 20/1.2 · 800" Font=Display
+          use TypeRow w=fill Name="type.nav" Spec="Inter 15/1.3 · 500" Font=Medium
+          use TypeRow w=fill Name="type.eyebrow" Spec="Inter 13/1.3 · 700 · +0.8" Font=Bold
+          use TypeRow w=fill Name="type.display" Spec="Plus Jakarta Sans 52/1.1 · 800 · −1.2" Font=Display
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku-viewer, Dark: Colour folded, the pointer on type.display, which
+# outlines the headline (136,217.8 421x122.7, the drawing's glyphs).
+# The rows under it run on past the drawer's foot: the list scrolls.
+board "kaku-viewer" 720x848 800,0 {color.bg.editor} layout=column
+  use TitleBar w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect UseHeadline 133,215 427x128 style=uses r=3
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#00000066 layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10" Open=No
+          use SectionHead w=fill Label="Typography" Count="5"
+          use TypeRow w=fill Name="type.logo" Spec="Plus Jakarta Sans 20/1.2 · 800" Font=Display
+          use TypeRow w=fill Name="type.nav" Spec="Inter 15/1.3 · 500" Font=Medium
+          use TypeRow w=fill Name="type.eyebrow" Spec="Inter 13/1.3 · 700 · +0.8" Font=Bold
+          use TypeRow w=fill Name="type.display" Spec="Plus Jakarta Sans 52/1.1 · 800 · −1.2" Font=Display State=Hover
+          use TypeRow w=fill Name="type.lead" Spec="Inter 18/1.5 · 400" Font=Body
+          use SectionHead w=fill Label="Font family" Count="2"
+          use TokenRow w=fill Name="font.display" Value="Plus Jakarta Sans" Kind=Font
+          use TokenRow w=fill Name="font.body" Value="Inter" Kind=Font
+          use SectionHead w=fill Label="Radius" Count="3"
+          use TokenRow w=fill Name="radius.sm" Value="6" Kind=Radius
+          use TokenRow w=fill Name="radius.md" Value="10" Kind=Radius
+          use TokenRow w=fill Name="radius.lg" Value="12" Kind=Radius
+          use SectionHead w=fill Label="Spacing" Count="4"
+          use TokenRow w=fill Name="space.xs" Value="8" Kind=Space
+          use TokenRow w=fill Name="space.sm" Value="16" Kind=Space
+          use TokenRow w=fill Name="space.md" Value="24" Kind=Space
+          use TokenRow w=fill Name="space.lg" Value="40" Kind=Space
+    use Pointer 560,328
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku serve, in a browser, Light: the filter keeps the tokens whose name
+# or value has "line" in it, and says how many it hides. The pointer is
+# on color.line: the drawing's rule and the outlined button use it.
+# Rule 96,150 624x1 (cut by the drawer), Pricing 324,448 about 125x48.
+board "kaku serve" 720x860 1600,0 {color.bg.editor} layout=column
+  use Browser w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect UseRule 93,147 627x7 style=uses r=2
+    rect UsePricing 321,445 131x54 style=uses r=3
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x750 {color.bg.raised} shadow=-8,0,24,0,#0000001F layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill Query=Yes
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="1 of 10"
+          use TokenRow w=fill State=Hover Name="color.line" Value="#E3E6EE" Kind=Split Mark/Split/L={color.sw.lineL} Mark/Split/R={color.sw.lineD}
+          use SectionHead w=fill Label="Stroke width" Count="1 of 1"
+          use TokenRow w=fill Name="border.hairline" Value="1" Kind=Width
+          board Hidden w=fill h=36 none layout=row align-items=center gap=4 padding=0,8
+            text More "23 more don't match." style=small
+            text Clear "Clear the filter" style=link
+    use Pointer 560,176
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+board Notes w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 padding=32
+  text Title "How the drawer works" style=h
+  text N1 w=fill "**The button.** A swatch book after Notes, Flows and Play, before the checkerboard. It shows only when the drawing has tokens, its own or imported, and stays pressed while the drawer is open. Escape or × closes it; the preview remembers whether it was open." style=ui
+  text N2 w=fill "**Over the canvas.** The drawer covers the right of the canvas rather than squeezing it, so the zoom stays where it was; the zoom bar moves left to stay clear. Under 560 wide the drawer takes the whole canvas." style=ui
+  text N3 w=fill "**By type.** Sections in the order of the format's types (colour, typography, font family, radius, spacing, sizing, stroke width ...), each with its count, each folding. Tokens keep the order they are written in." style=ui
+  text N4 w=fill "**The theme shown.** Values are those of the theme the toolbar shows, and change with it. A colour that differs between themes has a split swatch: this theme on the left, the next one on the right. An alias shows the token it refers to, {color.brand}, and that token's swatch." style=ui
+  text N5 w=fill "**Where it is used.** Pointing at a token outlines every layer on the page that uses it, in the accent with a light wash, so a colour can be traced across the page. Clicking keeps the outlines and opens the details." style=ui
+  text N6 w=fill "**Details.** The set it comes from and its line (or the imported file), each theme's value when they differ, how many layers use it and which tokens refer to it. Copy puts the reference, {color.brand}, on the clipboard; Show in the code goes to its line, in VS Code's editor or in the viewer's source view." style=ui
+  text N7 w=fill "**Filter.** Matches names and values, so #E3 or 12 finds tokens too. Sections with no match fold away, and a line says how many tokens are hidden." style=ui
+  text N8 w=fill "**Unused tokens.** The details say Not used on this page; lint already warns about tokens used nowhere." style=ui
+
+page Components
+# Glyphs and rows on the left, bars on the right.
+
+# 16x16 glyphs on a 1.25 stroke, each a hidden group that its variant shows.
+component Icon 16x16 0,0 none
+  variant Glyph=Minus show=Minus
+  variant Glyph=Plus show=Plus
+  variant Glyph=Checker show=Checker
+  variant Glyph=Code show=Code
+  variant Glyph=Chevron show=Chevron
+  variant Glyph=ChevronRight show=ChevronRight
+  variant Glyph=Board show=Board
+  variant Glyph=Check show=Check
+  variant Glyph=Warn show=Warn
+  variant Glyph=Error show=Error
+  variant Glyph=Spinner show=Spinner
+  variant Glyph=Note show=Note
+  variant Glyph=Flow show=Flow
+  variant Glyph=Play show=Play
+  variant Glyph=Tokens show=Tokens
+  variant Glyph=Close show=Close
+  variant Glyph=Search show=Search
+  group Minus hidden
+    path MinusLine "M3.5,8 H12.5" style=icon
+  group Plus hidden
+    path PlusLines "M3.5,8 H12.5 M8,3.5 V12.5" style=icon
+  group Checker hidden
+    rect CheckerFrame 2.5,2.5 11x11 none stroke={color.fg.default}/1.25 r=1.5
+    rect CheckerA 2.5,2.5 5.5x5.5 {color.fg.default}
+    rect CheckerB 8,8 5.5x5.5 {color.fg.default}
+  group Code hidden
+    path Brackets "M5.5,4.5 L2,8 L5.5,11.5 M10.5,4.5 L14,8 L10.5,11.5" style=icon
+  group Chevron hidden
+    path Vee "M4.5,6.5 L8,10 L11.5,6.5" style=icon
+  group ChevronRight hidden
+    path Gt "M6.5,4.5 L10,8 L6.5,11.5" style=icon
+  group Board hidden
+    rect BoardFrame 2.5,2.5 11x11 none stroke={color.fg.default}/1.25 r=2
+    path BoardBar "M2.5,6.5 H13.5" style=icon
+  group Check hidden
+    path Tick "M3,8.5 L6.5,12 L13,4.5" none stroke={color.ok.base}/1.5 cap=round
+  group Warn hidden
+    path Triangle "M8,2.5 L14,13 L2,13 Z" none stroke={color.warn.base}/1.25
+    path WarnBar "M8,6.5 V9.2" none stroke={color.warn.base}/1.25 cap=round
+    circle WarnDot 8,11.2 0.8 {color.warn.base}
+  group Error hidden
+    circle Ring 8,8 6 none stroke={color.danger.base}/1.25
+    path ErrorBar "M8,4.8 V8.6" none stroke={color.danger.base}/1.25 cap=round
+    circle ErrorDot 8,10.9 0.8 {color.danger.base}
+  group Spinner hidden
+    circle Track 8,8 5.5 none stroke={color.line}/1.5
+    path Arc "M8,2.5 A5.5,5.5 0 0 1 13.5,8" none stroke={color.accent.base}/1.5 cap=round
+  # The preview's own note, flow and play icons (preview.js).
+  group Note hidden
+    path Bubble "M2.5,3.5 H13.5 V11 H7.2 L4.5,13.5 V11 H2.5 Z M5,6 H11 M5,8.5 H9" style=icon
+  group Flow hidden
+    rect FlowA 1.5,3 4x4 none stroke={color.fg.default}/1.25 r=1
+    rect FlowB 10.5,9 4x4 none stroke={color.fg.default}/1.25 r=1
+    path FlowLine "M5.5,5 C8.5,5 8,11 10.5,11 M9,9.6 L10.6,11 L9,12.4" style=icon
+  group Play hidden
+    path Tri "M5,3.2 V12.8 L12.8,8 Z" style=icon
+  # New: a swatch book, a leaf fanned out over two others.
+  group Tokens hidden
+    path Leaf "M2.5,3.5 A1,1 0 0 1 3.5,2.5 H6.5 A1,1 0 0 1 7.5,3.5 V11 A2.5,2.5 0 0 1 2.5,11 Z" style=icon
+    path Fan "M7.5,5.6 L9.4,3.7 A1,1 0 0 1 10.8,3.7 L12.3,5.2 A1,1 0 0 1 12.3,6.6 L6.4,12.5" style=icon
+    path Base "M7.5,9.5 H12.5 A1,1 0 0 1 13.5,10.5 V12.5 A1,1 0 0 1 12.5,13.5 H5" style=icon
+    circle Dot 5,11 0.9 {color.fg.default}
+  group Close hidden
+    path X "M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" style=icon
+  group Search hidden
+    circle Lens 7,7 4 none stroke={color.fg.muted}/1.25
+    path Handle "M10,10 L13.5,13.5" style=iconMuted
+
+component IconButton 28x28 0,140 none r={radius.sm} layout=row justify-content=center align-items=center
+  variant Icon=Minus State=Off Sym.Glyph=Minus
+  variant Icon=Plus State=Off Sym.Glyph=Plus
+  variant Icon=Checker State=Off Sym.Glyph=Checker
+  variant Icon=Code State=Off Sym.Glyph=Code
+  variant Icon=Note State=Off Sym.Glyph=Note
+  variant Icon=Flow State=Off Sym.Glyph=Flow
+  variant Icon=Play State=Off Sym.Glyph=Play
+  variant Icon=Tokens State=Off Sym.Glyph=Tokens
+  variant Icon=Tokens State=On {color.accent.soft} Sym.Glyph=Tokens
+  variant Icon=Close State=Off Sym.Glyph=Close
+  use Icon name=Sym
+
+# Page / board, as a breadcrumb that opens the list.
+component Picker w=hug h=24 0,280 none r={radius.sm} layout=row align-items=center gap=6 padding=0,6
+  use Icon name=Kind Glyph=Board
+  text Page "Landing" style=small
+  text Slash "/" style=small
+  text Target "Desktop" style=smallStrong
+  use Icon name=Caret Glyph=Chevron
+
+component ThemeSwitch w=hug h=24 0,340 {color.bg.well} r={radius.md} layout=row align-items=center gap=2 padding=2
+  board SegA w=hug h=20 {color.bg.seg} r={radius.sm} layout=row align-items=center padding=0,10
+    text LabelA "Light" style=segOn
+  board SegB w=hug h=20 none r={radius.sm} layout=row align-items=center padding=0,10
+    text LabelB "Dark" style=segOff
+
+component Problems w=hug h=24 0,400 none r={radius.sm} layout=row align-items=center gap=6 padding=0,6
+  use Icon name=Mark Glyph=Warn
+  text Count "2 hints" style=smallFg
+
+component Button w=hug h=24 0,460 {color.bg.well} r={radius.sm} layout=row align-items=center gap=6 padding=0,8
+  variant Kind=Secondary
+  variant Kind=Primary {color.accent.base} Label.style=btn
+  text Label "Show in the code" style=btn2
+
+# The page in small, the view as a box (drag it to move).
+component Minimap 140x92 0,560 {color.bg.mini} r={radius.lg} shadow=0,4,12,0,#00000026
+  rect PageA 12,12 72x68 {color.art.bg} r=2
+  rect PageB 92,12 36x68 {color.art.bg} r=2
+  rect View 12,12 38x30 none stroke={color.accent.base}/1.5 r=1
+
+component ZoomBar w=hug h=36 0,680 {color.bg.raised} r={radius.lg} shadow=0,4,12,0,#00000026 layout=row align-items=center gap=2 padding=4
+  use IconButton name=Out Icon=Minus
+  board Level w=48 h=28 none layout=row justify-content=center align-items=center
+    text Pct "150%" style=smallStrong
+  use IconButton name=In Icon=Plus
+  rect Sep w=1 h=16 {color.divider}
+  board FitBtn w=hug h=28 none r={radius.sm} layout=row align-items=center padding=0,8
+    text FitLabel "Fit" style=smallFg
+  board OneBtn w=hug h=28 none r={radius.sm} layout=row align-items=center padding=0,8
+    text OneLabel "1:1" style=smallFg
+
+# The toolbar with the Tokens button pressed. Notes, Flows and Play show
+# only when the drawing has notes; the sample has none, so the screens
+# use Views=None.
+component Toolbar w=720 h=40 700,0 {color.bg.chrome} layout=row justify-content=space-between align-items=center padding=0,8
+  variant Views=All
+  variant Views=None hide=Notes,Flows,Play,ViewsSep
+  board Left w=hug h=hug none layout=row align-items=center gap=8
+    use Picker
+    use ThemeSwitch name=Themes
+  board Right w=hug h=hug none layout=row align-items=center gap=4
+    use Problems name=Lint
+    rect Sep w=1 h=16 {color.line}
+    use IconButton name=Notes Icon=Note
+    use IconButton name=Flows Icon=Flow
+    use IconButton name=Play Icon=Play
+    rect ViewsSep w=1 h=16 {color.line}
+    use IconButton name=Tokens Icon=Tokens State=On
+    use IconButton name=Checker Icon=Checker
+    use IconButton name=Source Icon=Code
+
+component StatusBar w=720 h=24 700,160 {color.bg.chrome} layout=row justify-content=space-between align-items=center padding=0,12
+  board Left w=hug h=hug none layout=row align-items=center gap=6
+    use Icon name=Status Glyph=Check
+    text Msg "Rendered in 120 ms" style=small
+    text Dims "· 1930 × 6061" style=small
+  board Right w=hug h=hug none layout=row align-items=center gap=12
+    text Pointer "x 812  y 244" style=monoMuted
+    text Hint "Space + drag to pan" style=small
+
+# kaku-viewer's window title: the drawing's name between the window
+# buttons, in the chrome colour.
+component TitleBar w=720 h=28 700,240 {color.bg.chrome} layout=row justify-content=center align-items=center
+  circle Close 18,14 6 #FF5F57 absolute
+  circle Minimise 38,14 6 #FEBC2E absolute
+  circle Zoom 58,14 6 #28C840 absolute
+  text Name "landing.kaku" style=smallStrong
+
+# A browser's tab strip and address bar, for kaku serve.
+component Browser w=720 h=44 700,320 {color.bg.chrome} layout=row align-items=center gap=12 padding=0,12
+  board Dots 52x12 none
+    circle Close 6,6 6 #FF5F57
+    circle Minimise 26,6 6 #FEBC2E
+    circle Zoom 46,6 6 #28C840
+  board Address w=fill h=28 {color.bg.well} r=14 layout=row align-items=center gap=6 padding=0,12
+    text Url "127.0.0.1:52817" style=smallFg
+    text Title "· landing.kaku" style=small
+
+# The sample drawing: a landing page hero at 150%, in its own colours.
+component Drawing 624x600 700,420 {color.art.bg} shadow=0,1,3,0,#00000026
+  rect Mark 40,30 28x28 {color.art.accent} r=8
+  text Brand 80,32 "Basalt" style=artLogo
+  text NavProduct 352,34.25 "Product" style=artNav
+  text NavPricing 438,34.25 "Pricing" style=artNav
+  text NavDocs 520,34.25 "Docs" style=artNav
+  rect Rule 0,88 624x1 {color.art.line}
+  text Eyebrow 40,112 "VPS HOSTING" style=artEyebrow
+  text Headline 40,160 "Servers that boot\nin 30 seconds" style=artDisplay
+  text Lead 40,300 w=460 "NVMe storage, dedicated vCPUs and a private network in 14 regions." style=artLead
+  board Deploy 40,386 176x48 {color.art.accent} r=10 layout=row justify-content=center align-items=center
+    text DeployLabel "Deploy a server" style=artBtn
+  board Pricing 228,386 w=hug h=48 {color.art.bg} r=10 stroke={color.art.line}/1 layout=row align-items=center padding=0,20
+    text PricingLabel "See pricing" style=artBtn2
+  board Terminal 40,466 584x110 {color.art.term} r=12,0,0,12 layout=column gap=0 padding=16,20
+    text T1 "$ basalt deploy --region fra1" style=artMono
+    text T2 "> fra1-07 is up, booted in 28 s" style=artOk
+    text T3 "$ ssh root@203.0.113.7" style=artMono
+
+# The mouse pointer, an arrow 12x18.
+component Pointer 12x18 0,800 none
+  path Arrow "M1,1 L1,15 L4.6,11.6 L7.2,17 L9.4,16 L6.9,10.7 L11.5,10.7 Z" black stroke=white/1/center
+
+# ---- The drawer's parts ------------------------------------------------
+
+# Title, count, close.
+component DrawerHead w=319 h=44 0,900 none layout=row justify-content=space-between align-items=center padding=0,8,0,12
+  board Title w=hug h=hug none layout=row align-items=center gap=8
+    text Label "Tokens" style=uiStrong
+    text Count "25" style=small
+  use IconButton name=Close Icon=Close
+
+component Filter w=319 h=hug 0,980 none layout=column padding=0,12,8,12
+  variant Query=No
+  variant Query=Yes Field/Text="line" Field/Text.style=smallFg show=Field/Clear
+  board Field w=fill h=28 {color.bg.well} r={radius.md} layout=row align-items=center gap=6 padding=0,4,0,8
+    use Icon name=Lens Glyph=Search
+    text Text w=fill "Filter by name or value" style=small
+    board Clear 20x20 none r={radius.sm} layout=row justify-content=center align-items=center hidden
+      path X "M6.5,6.5 L13.5,13.5 M13.5,6.5 L6.5,13.5" style=iconMuted
+
+# Which theme the values are in.
+component ThemeLine w=319 h=hug 0,1080 none layout=row align-items=center gap=6 padding=0,12,10,12
+  use Swatch name=Key Kind=Split Split/L={color.bg.editor} Split/R={color.fg.default}
+  text Text w=fill "Values in Light; a split swatch differs in Dark." style=small
+
+component SectionHead w=312 h=28 0,1140 none layout=row align-items=center gap=6 padding=0,8,0,4
+  variant Open=Yes
+  variant Open=No Caret.Glyph=ChevronRight
+  use Icon name=Caret Glyph=Chevron
+  text Label "Colour" style=smallStrong
+  text Count "10" style=small
+
+# The 16 px preview at the start of a row: a swatch, a split swatch (this
+# theme left, the next right), a sample of a font, a corner of a radius,
+# a span for spacing and sizing, a line for a stroke width.
+component Swatch 16x16 0,1220 none
+  variant Kind=Solid show=Solid
+  variant Kind=Split show=Split
+  variant Kind=Font show=Font
+  variant Kind=Radius show=Corner
+  variant Kind=Space show=Span
+  variant Kind=Width show=Hair
+  rect Solid 0,0 16x16 {color.sw.brand} r=4 stroke={color.divider}/1/inner hidden
+  group Split hidden
+    rect L 0,0 8x16 {color.sw.bgL} r=4,0,0,4
+    rect R 8,0 8x16 {color.sw.bgD} r=0,4,4,0
+    rect Frame 0,0 16x16 none r=4 stroke={color.divider}/1/inner
+  group Font hidden
+    text Ag 0,2 w=16 "Ag" style=aaSmall align=center
+  group Corner hidden
+    path Arc "M2.5,13.5 V8.5 A6,6 0 0 1 8.5,2.5 H13.5" style=iconMuted
+  group Span hidden
+    path Ends "M2.5,4.5 V11.5 M13.5,4.5 V11.5" style=iconMuted
+    rect Fill 4,6.5 8x3 {color.accent.base} r=1
+  group Hair hidden
+    path Line "M2.5,8 H13.5" none stroke={color.fg.default}/1 cap=round
+
+# A token: preview, name, value in the current theme.
+component TokenRow w=312 h=28 0,1300 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant Kind=Solid State=Rest
+  variant Kind=Solid State=Selected Name.style=monoStrong Value.style=mono
+  variant Kind=Split State=Rest Mark.Kind=Split
+  variant Kind=Split State=Hover {color.bg.hover} Mark.Kind=Split
+  variant Kind=Font State=Rest Mark.Kind=Font
+  variant Kind=Radius State=Rest Mark.Kind=Radius
+  variant Kind=Space State=Rest Mark.Kind=Space
+  variant Kind=Width State=Rest Mark.Kind=Width
+  use Swatch name=Mark Kind=Solid
+  text Name w=fill "color.brand" style=mono
+  text Value "#4338CA" style=monoMuted
+
+# A typography token: "Aa" in its font, its name, and what it sets.
+component TypeRow w=312 h=40 0,1460 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant Font=Body State=Rest
+  variant Font=Medium State=Rest Sample.style=aaMedium
+  variant Font=Bold State=Rest Sample.style=aaBold
+  variant Font=Display State=Rest Sample.style=aaDisplay
+  variant Font=Display State=Hover {color.bg.hover} Sample.style=aaDisplay
+  board Box 24x24 {color.bg.well} r={radius.sm} layout=row justify-content=center align-items=center
+    text Sample "Aa" style=aaBody
+  board Words w=fill h=hug none layout=column
+    text Name w=fill "type.display" style=mono
+    text Spec w=fill "Plus Jakarta Sans 52/1.1 · 800" style=small
+
+# Under a picked token: where it comes from, its use, and actions.
+# Indented to line up with the name above it (8 + 16 + 8).
+component TokenDetail w=312 h=hug 0,1600 none layout=column gap=4 padding=0,8,10,32
+  text Where w=fill "Base set · landing.kaku:12 · the same in every theme" style=small
+  text Used w=fill "Used by 3 layers on this page. color.focus refers to it." style=small
+  board Actions w=hug h=hug none layout=row gap=6 padding=4,0,0,0
+    use Button name=Copy Label="Copy {color.brand}"
+    use Button name=Go
