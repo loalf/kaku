@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-08
+
 - Notes and interactions: `note` lines say what a screen, a part or a
   component is for; `on` lines say what a click, hover, press, key or
   timer does (`go`, `open`, `close`, `back`, `url`, `set`); `when` lines
