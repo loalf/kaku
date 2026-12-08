@@ -714,7 +714,11 @@
         const label = document.createElement('span');
         label.textContent = s.start;
         chip.append(label);
-        chip.title = `The flow "${s.start}" starts here`;
+        chip.title = `Play the flow "${s.start}" from here`;
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          startPlay(s);
+        });
         notesLayer.append(chip);
       }
     }
@@ -1165,7 +1169,7 @@
     }
     closeMenus();
     const r = $('play').getBoundingClientRect();
-    playMenu = openMenu(items, r.left, r.bottom + 4, { title: 'Play', sub: 'Where to start' });
+    playMenu = openMenu(items, r.left, r.bottom + 4, { title: 'Play', sub: 'Where to start' }, undefined, r);
     playMenu.querySelector('.menu-item')?.focus();
   }
 
@@ -2283,7 +2287,7 @@
   }
 
   /** Build a menu of `items` with its top left at (x, y), kept in the window. */
-  function openMenu(items, x, y, head, beside) {
+  function openMenu(items, x, y, head, beside, under) {
     const el = document.createElement('div');
     el.className = 'menu';
     el.setAttribute('role', 'menu');
@@ -2359,7 +2363,8 @@
     const H = window.innerHeight;
     let left = x;
     if (left + r.width > W - 4) {
-      left = beside ? beside.left - r.width + 4 : x - r.width;
+      // Under a button: right edges level. Beside an item: on its other side.
+      left = under ? under.right - r.width : beside ? beside.left - r.width + 4 : x - r.width;
     }
     let top = y;
     if (top + r.height > H - 4) {
