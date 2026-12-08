@@ -11,6 +11,13 @@
 # for each kind of token, a colour picker, a value per theme, errors, and
 # how an edit reaches the file in each host (its notes board says how).
 #
+# The Editors page gives each kind of token its own editor: a colour
+# picker with contrast, a corner to drag for a radius, a gap to drag for
+# a spacing, fonts in their own faces, weights as Aa's, sliders, a dial,
+# segments; and two screens with the canvas following the edit.
+#
+#   kaku tokens-drawer.kaku -n Gallery -e editors.png -s 2
+#
 # What it adds:
 # - A Tokens button (a swatch book) in the toolbar, before the checkerboard
 #   and source buttons. It shows only when the drawing has tokens, its own
@@ -49,6 +56,8 @@ tokens Core
   typography type.monoTag font={font.mono} size=11 weight=500 lh=1.3
   typography type.h font={font.ui} size=20 weight=700 lh=1.3
   color color.mark base=#E8A33D on=#1F1400
+  # Spaces a spacing token sets, shaded on the canvas as a design tool does.
+  color color.gap base=#E5489B soft=#E5489B33
   # The drawing being previewed keeps its own colours whatever the theme.
   color color.art bg=#FFFFFF ink=#0E1324 muted=#525B70 accent=#4338CA on=#FFFFFF line=#E3E6EE term=#0E1324 termFg=#E6E9F4 green=#4ADE80 dim=#8C94AE
   # The drawing's own tokens, in its Light and Dark themes, for the
@@ -60,16 +69,16 @@ tokens Light
   color color line=#E5E5E5 divider=#E0E0E0
   color color.accent base=#005FB8 on=#FFFFFF soft=#DCEBFA text=#005FB8 wash=#005FB814
   color color.danger base=#C72E0F soft=#FDECEA
-  color color.warn base=#8A6100
-  color color.ok base=#2E7D32
+  color color.warn base=#8A6100 soft=#FBF0D2
+  color color.ok base=#2E7D32 soft=#E3F1E4
 tokens Dark
   color color.bg editor=#1F1F1F chrome=#181818 canvas=#121212 raised=#252526 well=#313131 seg=#3C3C3C mini=#2A2A2A hover=#2E2E30 field=#1F1F1F
   color color.fg default=#CCCCCC muted=#9D9D9D
   color color line=#2B2B2B divider=#454545
   color color.accent base=#0078D4 on=#FFFFFF soft=#0E2A44 text=#4DAAFC wash=#0078D41F
   color color.danger base=#F48771 soft=#3A1D1D
-  color color.warn base=#CCA700
-  color color.ok base=#89D185
+  color color.warn base=#CCA700 soft=#3A3216
+  color color.ok base=#89D185 soft=#1E3A23
 theme Mode/Light sets=Core,Light
 theme Mode/Dark sets=Core,Dark
 
@@ -92,8 +101,8 @@ style monoDanger typo={type.mono} {color.danger.base}
 style dangerSmall typo={type.small} {color.danger.base}
 style link typo={type.smallStrong} {color.accent.text}
 style h typo={type.h} {color.fg.default}
-style icon none stroke={color.fg.default}/1.25 cap=round join=round
-style iconMuted none stroke={color.fg.muted}/1.25 cap=round join=round
+style icon none stroke={color.fg.default}/1.25 cap=round
+style iconMuted none stroke={color.fg.muted}/1.25 cap=round
 
 # The "Aa" samples, in each typography token's font and weight.
 style aaDisplay font={font.art} size=15 weight=800 lh=1 {color.fg.default}
@@ -102,6 +111,38 @@ style aaBody font={font.ui} size=15 weight=400 lh=1 {color.fg.default}
 style aaMedium font={font.ui} size=15 weight=500 lh=1 {color.fg.default}
 style aaSmall font={font.ui} size=11 weight=500 lh=1.1 {color.fg.default}
 style aaBold font={font.ui} size=15 weight=700 lh=1 {color.fg.default}
+
+# The editors' own styles.
+style big font={font.ui} size=22 weight=600 lh=1.2 {color.fg.default}
+style tickLabel typo={type.monoTag} {color.fg.muted}
+style monoSmall typo={type.monoTag} {color.fg.default}
+style groupLabel font={font.ui} size=11 weight=600 lh=1.3 {color.fg.muted}
+style linkSmall typo={type.tag} {color.accent.text}
+style scrub typo={type.small} {color.fg.muted}
+style okSmall typo={type.tag} {color.ok.base}
+style warnSmall typo={type.tag} {color.warn.base}
+style gapLabel typo={type.monoTag} {color.gap.base}
+style gapTag typo={type.monoTag} white
+style sampleDisplay font={font.art} size=26 weight=800 lh=1.1 ls=-0.6 {color.fg.default}
+style fJakarta font={font.art} size=15 weight=500 lh=1.2 {color.fg.default}
+style fInter font={font.ui} size=15 weight=400 lh=1.2 {color.fg.default}
+style fInterDisplay font="Inter Display" size=15 weight=500 lh=1.2 {color.fg.default}
+style fFraunces font=Fraunces size=15 weight=400 lh=1.2 {color.fg.default}
+style fCaladea font=Caladea size=15 weight=400 lh=1.2 {color.fg.default}
+style fDejaVuSerif font="DejaVu Serif" size=14 weight=400 lh=1.2 {color.fg.default}
+style fLibSerif font="Liberation Serif" size=15 weight=400 lh=1.2 {color.fg.default}
+style fMono font={font.mono} size=14 weight=400 lh=1.2 {color.fg.default}
+style w100 font={font.art} size=15 weight=200 lh=1 {color.fg.default}
+style w200 font={font.art} size=15 weight=200 lh=1 {color.fg.default}
+style w300 font={font.art} size=15 weight=300 lh=1 {color.fg.default}
+style w400 font={font.art} size=15 weight=400 lh=1 {color.fg.default}
+style w500 font={font.art} size=15 weight=500 lh=1 {color.fg.default}
+style w600 font={font.art} size=15 weight=600 lh=1 {color.fg.default}
+style w700 font={font.art} size=15 weight=700 lh=1 {color.fg.default}
+style w800 font={font.art} size=15 weight=800 lh=1 {color.fg.default}
+style w900 font={font.art} size=15 weight=800 lh=1 {color.fg.default}
+style artDisplaySerif font=Fraunces size=52 weight=700 lh=1.1 ls=-1.2 {color.art.ink}
+style artLogoSerif font=Fraunces size=20 weight=700 lh=1.2 {color.art.ink}
 
 # The sample drawing's own text styles.
 style artLogo font={font.art} size=20 weight=800 lh=1.2 {color.art.ink}
@@ -439,6 +480,443 @@ board "Editing notes" w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 
   text E7 w=fill "**Imports.** A token from an imported file says which file an edit changes, since other drawings may import it." style=ui
   text E8 w=fill "**Checked first.** A value the format doesn't take is marked red with the reason, and nothing is written. Renaming, adding and removing tokens stay in the code for now." style=ui
 
+page Editors
+
+# VS Code, Light: font.display is picked and its font list is open. The
+# pointer is on Fraunces: the canvas renders the drawing with it,
+# without writing anything; a click uses it.
+board "Pick a font" 720x820 0,0 {color.bg.editor} layout=column
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62 Face=Fraunces
+    rect UseHeadline 133,215 400x128 style=uses r=3
+    rect UseBrand 173,89 70x32 style=uses r=3
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#0000001F layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10" Open=No
+          use SectionHead w=fill Label="Typography" Count="5" Open=No
+          use SectionHead w=fill Label="Font family" Count="2"
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value=Fraunces
+            board Edit w=fill h=hug none layout=column gap=8 padding=0,8,12,32
+              text Where w=fill "Base set · landing.kaku:6 · used by type.display and type.logo" style=small
+              board Search w=fill h=28 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8
+                use Icon name=Lens Glyph=Search
+                text Text w=fill "Search fonts" style=small
+              board Fonts w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column padding=4
+                text G1 w=fill "In this drawing" style=groupLabel
+                board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Plus Jakarta Sans" style=fJakarta
+                  use Icon name=Mark Glyph=Tick
+                board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Inter" style=fInter
+                text G2 w=fill "Installed" style=groupLabel
+                board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Inter Display" style=fInterDisplay
+                board F3 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Fraunces" style=fFraunces
+                  text Note "Previewing" style=linkSmall
+                board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Caladea" style=fCaladea
+                board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "DejaVu Serif" style=fDejaVuSerif
+                board F6 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "Liberation Serif" style=fLibSerif
+                board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+                  text Name w=fill "JetBrains Mono" style=fMono
+              text Hint w=fill "Point at a font to see it on the canvas; click to use it. ↑↓ and Enter work too." style=small
+          use TokenRow w=fill Kind=Font Name="font.body" Value="Inter"
+          use SectionHead w=fill Label="Radius" Count="3" Open=No
+          use SectionHead w=fill Label="Spacing" Count="4" Open=No
+    use Pointer 560,440
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku-viewer, Dark: space.lg is picked; the pointer has the gap's edge.
+# On the canvas the spaces it sets are shaded, as a design tool shows
+# padding: here the hero's left margin, 40 wide.
+board "Drag a spacing" 720x848 800,0 {color.bg.editor} layout=column
+  use TitleBar w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect Margin 96,151 40x511 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    use GapTag 100,128
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#00000066 layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10" Open=No
+          use SectionHead w=fill Label="Typography" Count="5" Open=No
+          use SectionHead w=fill Label="Font family" Count="2" Open=No
+          use SectionHead w=fill Label="Radius" Count="3" Open=No
+          use SectionHead w=fill Label="Spacing" Count="4"
+          use TokenRow w=fill Kind=Space Name="space.xs" Value="8"
+          use TokenRow w=fill Kind=Space Name="space.sm" Value="16"
+          use TokenRow w=fill Kind=Space Name="space.md" Value="24"
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TokenRow w=fill Kind=Space State=Selected Name="space.lg" Value="40"
+            board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+              text Where w=fill "Base set · landing.kaku:18 · used in 3 places on this page" style=small
+              board Visual w=fill h=80 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+                rect A 20,20 40x40 {color.bg.well} r=4
+                rect Gap 60,20 40x40 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+                text Size 60,32 w=40 "40" style=gapLabel align=center
+                rect B 100,20 40x40 {color.bg.well} r=4
+                rect Handle 98,30 4x20 {color.gap.base} r=2
+                text Hint 156,24 w=104 "Drag the edge; it snaps to 4" style=small
+              board Scale 272x34 none clip=no
+                rect Track 7,7 258x4 {color.bg.well} r=2
+                rect Done 7,7 161.2x4 {color.accent.base} r=2
+                rect Tick0 38.7,4 1x10 {color.fg.muted}
+                text TickLabel0 15.200000000000003,18 w=48 "xs" style=tickLabel align=center
+                rect Tick1 71.0,4 1x10 {color.fg.muted}
+                text TickLabel1 47.5,18 w=48 "sm" style=tickLabel align=center
+                rect Tick2 103.3,4 1x10 {color.fg.muted}
+                text TickLabel2 79.8,18 w=48 "md" style=tickLabel align=center
+                rect Tick3 167.7,4 1x10 {color.fg.muted}
+                text TickLabel3 144.2,18 w=48 "lg" style=tickLabel align=center
+                rect Tick4 264.5,4 1x10 {color.fg.muted}
+                text TickLabel4 241.0,18 w=48 "64" style=tickLabel align=center
+                circle Knob 168.2,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+              board Field w=fill h=hug none layout=row align-items=center gap=8
+                use ValueField w=96 Kind=Number Value="40"
+                text Hint w=fill "⇧ steps by 10, ⌥ drags freely" style=small
+          use SectionHead w=fill Label="Stroke width" Count="1" Open=No
+    use Pointer 536,446
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# Every kind of token, its editor open under its row.
+board Gallery w=1100 h=hug 0,960 {color.bg.editor} layout=column gap=20 padding=32
+  text Title "An editor for each kind of token" style=h
+  board Grid w=fill h=hug none layout=grid cols=3 gap=28
+    board ColourCard w=fill h=hug none layout=column gap=6
+      text Cap "Colour" style=smallStrong
+      text Sub w=fill "Picker and hex, the eyedropper, a token to refer to, and contrast against what it sits on in each theme." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill State=Selected Name="color.brand" Value="#0F766E" Mark/Solid={color.sw.teal}
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          use ColorPicker w=fill
+          board Link w=fill h=hug none layout=column gap=4
+            text L "Or refer to a colour token" style=small
+            board Swatches w=fill h=hug none layout=row gap=6
+              rect T1 20x20 {color.sw.brand} r=4 stroke={color.accent.base}/2/outer
+              rect T2 20x20 {color.sw.inkL} r=4 stroke={color.divider}/1/inner
+              rect T3 20x20 {color.sw.mutedL} r=4
+              rect T4 20x20 {color.sw.lineL} r=4 stroke={color.divider}/1/inner
+              rect T5 20x20 {color.sw.term} r=4
+              rect T6 20x20 {color.sw.ok} r=4
+              rect T7 20x20 {color.sw.onBrand} r=4 stroke={color.divider}/1/inner
+          board Contrast w=fill h=hug none layout=column gap=4
+            text L "Contrast where it is used" style=small
+            board C1 w=fill h=hug none layout=row align-items=center gap=8
+              text What w=fill "color.onBrand text on it" style=smallFg
+              use Badge Label="5.5:1 · AA"
+            board C2 w=fill h=hug none layout=row align-items=center gap=8
+              text What w=fill "On color.bg, Dark theme" style=smallFg
+              use Badge Label="3.4:1 · large text" Level=Warn
+    board RadiusCard w=fill h=hug none layout=column gap=6
+      text Cap "Radius" style=smallStrong
+      text Sub w=fill "A corner to drag, the values in use as presets, the other radius tokens marked on the scale." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Radius State=Selected Name="radius.md" Value="10"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Visual w=fill h=hug none layout=row align-items=center gap=12
+            board Tile 96x80 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+              rect Shape 20,20 96x80 {color.accent.wash} stroke={color.accent.base}/1.5 r=20
+              path Guide "M40,40 L25.9,25.9" none stroke={color.accent.base}/1 dash=dashed
+              circle Handle 25.9,25.9 5 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+            board Words w=fill h=hug none layout=column gap=2
+              text Big "10" style=big
+              text Hint w=fill "Drag the corner (drawn at 2×), or pick one" style=small
+          board Presets w=fill h=hug none layout=row gap=4
+            use Preset name=P0 Label="0"
+            use Preset name=P1 Label="4"
+            use Preset name=P2 Label="6"
+            use Preset name=P3 Label="10" State=On
+            use Preset name=P4 Label="12"
+            use Preset name=P5 Label="16"
+            use Preset name=P6 Label="Full"
+          board Scale 272x34 none clip=no
+            rect Track 7,7 258x4 {color.bg.well} r=2
+            rect Done 7,7 80.6x4 {color.accent.base} r=2
+            rect Tick0 54.9,4 1x10 {color.fg.muted}
+            text TickLabel0 31.4,18 w=48 "sm 6" style=tickLabel align=center
+            rect Tick1 103.3,4 1x10 {color.fg.muted}
+            text TickLabel1 79.8,18 w=48 "lg 12" style=tickLabel align=center
+            rect Tick2 264.5,4 1x10 {color.fg.muted}
+            text TickLabel2 241.0,18 w=48 "32" style=tickLabel align=center
+            circle Knob 87.6,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    board SpacingCard w=fill h=hug none layout=column gap=6
+      text Cap "Spacing, sizing, dimension" style=smallStrong
+      text Sub w=fill "A gap to drag wider, the spacing scale with its tokens, and the 4 px grid." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Space State=Selected Name="space.lg" Value="40"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Visual w=fill h=80 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+            rect A 20,20 40x40 {color.bg.well} r=4
+            rect Gap 60,20 40x40 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+            text Size 60,32 w=40 "40" style=gapLabel align=center
+            rect B 100,20 40x40 {color.bg.well} r=4
+            rect Handle 98,30 4x20 {color.gap.base} r=2
+            text Hint 156,24 w=104 "Drag the edge; it snaps to 4" style=small
+          board Scale 272x34 none clip=no
+            rect Track 7,7 258x4 {color.bg.well} r=2
+            rect Done 7,7 161.2x4 {color.accent.base} r=2
+            rect Tick0 38.7,4 1x10 {color.fg.muted}
+            text TickLabel0 15.200000000000003,18 w=48 "xs" style=tickLabel align=center
+            rect Tick1 71.0,4 1x10 {color.fg.muted}
+            text TickLabel1 47.5,18 w=48 "sm" style=tickLabel align=center
+            rect Tick2 103.3,4 1x10 {color.fg.muted}
+            text TickLabel2 79.8,18 w=48 "md" style=tickLabel align=center
+            rect Tick3 167.7,4 1x10 {color.fg.muted}
+            text TickLabel3 144.2,18 w=48 "lg" style=tickLabel align=center
+            rect Tick4 264.5,4 1x10 {color.fg.muted}
+            text TickLabel4 241.0,18 w=48 "64" style=tickLabel align=center
+            circle Knob 168.2,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+          board Field w=fill h=hug none layout=row align-items=center gap=8
+            use ValueField w=96 Kind=Number Value="40"
+            text Hint w=fill "⇧ steps by 10, ⌥ drags freely" style=small
+    board TypeCard w=fill h=hug none layout=column gap=6
+      text Cap "Typography" style=smallStrong
+      text Sub w=fill "A sample in the style, then each part: the font as a reference, sizes from the drawing's scale, its weights." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TypeRow w=fill Font=Display State=Picked Name="type.display" Spec="Plus Jakarta Sans 52/1.1 · 800 · −1.2"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Sample w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column gap=2 padding=10,12
+            text Text w=fill "Servers that boot" style=sampleDisplay
+            text Scale "At half size: 52 → 26" style=small
+          board Font w=fill h=hug none layout=column gap=4
+            text L "Font" style=small
+            use ValueField w=fill Kind=Ref
+          board Size w=fill h=hug none layout=column gap=4
+            text L "Size" style=small
+            board Row w=fill h=hug none layout=row align-items=center gap=6
+              use ValueField w=64 Kind=Number Value="52"
+              board Scale w=fill h=hug none layout=row gap=4
+                use Preset name=P0 Label="13"
+                use Preset name=P1 Label="15"
+                use Preset name=P2 Label="18"
+                use Preset name=P3 Label="20"
+                use Preset name=P4 Label="52" State=On
+          board Weight w=fill h=hug none layout=column gap=4
+            text L "Weight" style=small
+            board Weights w=fill h=28 {color.bg.well} r={radius.md} layout=row align-items=center gap=2 padding=2
+              use Seg name=S0 w=fill Label="400"
+              use Seg name=S1 w=fill Label="500"
+              use Seg name=S2 w=fill Label="600"
+              use Seg name=S3 w=fill Label="700"
+              use Seg name=S4 w=fill Label="800" State=On
+          board LineHeight w=fill h=hug none layout=column gap=4
+            board Head w=fill h=hug none layout=row
+              text L w=fill "Line height" style=small
+              text V "1.1" style=mono
+            board Slider 272x34 none clip=no
+              rect Track 7,7 258x4 {color.bg.well} r=2
+              rect Done 7,7 64.5x4 {color.accent.base} r=2
+              rect Tick0 6.5,4 1x10 {color.fg.muted}
+              text TickLabel0 0,18 w=48 "0.8" style=tickLabel align=left
+              rect Tick1 135.5,4 1x10 {color.fg.muted}
+              text TickLabel1 112.0,18 w=48 "1.4" style=tickLabel align=center
+              rect Tick2 264.5,4 1x10 {color.fg.muted}
+              text TickLabel2 224,18 w=48 "2.0" style=tickLabel align=right
+              circle Knob 71.5,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+          board LetterSpacing w=fill h=hug none layout=row align-items=center gap=8
+            text L w=fill "↔ Letter spacing" style=scrub
+            use ValueField w=72 Kind=Number Value="-1.2"
+    board FontCard w=fill h=hug none layout=column gap=6
+      text Cap "Font family" style=smallStrong
+      text Sub w=fill "Each font in its own face: the drawing's first, then the installed ones. Pointing previews." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="font.display" Value="Plus Jakarta Sans"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Search w=fill h=28 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8
+            use Icon name=Lens Glyph=Search
+            text Text w=fill "Search fonts" style=small
+          board Fonts w=fill h=hug {color.bg.field} r={radius.md} stroke={color.divider}/1/inner layout=column padding=4
+            text G1 w=fill "In this drawing" style=groupLabel
+            board F0 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Plus Jakarta Sans" style=fJakarta
+              use Icon name=Mark Glyph=Tick
+            board F1 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Inter" style=fInter
+            text G2 w=fill "Installed" style=groupLabel
+            board F2 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Inter Display" style=fInterDisplay
+            board F3 w=fill h=30 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Fraunces" style=fFraunces
+              text Note "Previewing" style=linkSmall
+            board F4 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Caladea" style=fCaladea
+            board F5 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "DejaVu Serif" style=fDejaVuSerif
+            board F6 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "Liberation Serif" style=fLibSerif
+            board F7 w=fill h=30 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+              text Name w=fill "JetBrains Mono" style=fMono
+          text Hint w=fill "Point at a font to see it on the canvas; click to use it. ↑↓ and Enter work too." style=small
+    board WeightCard w=fill h=hug none layout=column gap=6
+      text Cap "Font weight" style=smallStrong
+      text Sub w=fill "Aa in every weight, the ones the font lacks dimmed." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="weight.heading" Value="800"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Weights w=fill h=hug none layout=row gap=2
+            board W100 w=fill h=48 none r={radius.sm} opacity=0.4 layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w100
+              text N "100" style=tickLabel
+            board W200 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w200
+              text N "200" style=tickLabel
+            board W300 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w300
+              text N "300" style=tickLabel
+            board W400 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w400
+              text N "400" style=tickLabel
+            board W500 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w500
+              text N "500" style=tickLabel
+            board W600 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w600
+              text N "600" style=tickLabel
+            board W700 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w700
+              text N "700" style=tickLabel
+            board W800 w=fill h=48 {color.bg.field} r={radius.sm} stroke={color.accent.base}/1.5/inner layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w800
+              text N "800" style=tickLabel
+            board W900 w=fill h=48 none r={radius.sm} opacity=0.4 layout=column justify-content=center align-items=center gap=2
+              text Aa "Aa" style=w900
+              text N "900" style=tickLabel
+          text Hint w=fill "Plus Jakarta Sans comes in 200 to 800: 100 and 900 are dimmed, as they would fall back." style=small
+    board OpacityCard w=fill h=hug none layout=column gap=6
+      text Cap "Opacity" style=smallStrong
+      text Sub w=fill "The token's colour over a checkerboard, and a slider." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill State=Selected Name="opacity.muted" Value="40%"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Visual w=fill h=hug none layout=row align-items=center gap=12
+            board Tile 64x48 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+              rect C00 8,8 8x8 {color.bg.well}
+              rect C02 24,8 8x8 {color.bg.well}
+              rect C04 40,8 8x8 {color.bg.well}
+              rect C11 16,16 8x8 {color.bg.well}
+              rect C13 32,16 8x8 {color.bg.well}
+              rect C15 48,16 8x8 {color.bg.well}
+              rect C20 8,24 8x8 {color.bg.well}
+              rect C22 24,24 8x8 {color.bg.well}
+              rect C24 40,24 8x8 {color.bg.well}
+              rect C31 16,32 8x8 {color.bg.well}
+              rect C33 32,32 8x8 {color.bg.well}
+              rect C35 48,32 8x8 {color.bg.well}
+              rect Over 16,12 32x24 {color.sw.brand} r=4 opacity=0.4
+            board Slider 196x34 none clip=no
+              rect Track 7,7 182x4 {color.bg.well} r=2
+              rect Done 7,7 72.8x4 {color.accent.base} r=2
+              rect Tick0 6.5,4 1x10 {color.fg.muted}
+              text TickLabel0 -17,18 w=48 "0" style=tickLabel align=center
+              rect Tick1 97.5,4 1x10 {color.fg.muted}
+              text TickLabel1 74.0,18 w=48 "50" style=tickLabel align=center
+              rect Tick2 188.5,4 1x10 {color.fg.muted}
+              text TickLabel2 165,18 w=48 "100%" style=tickLabel align=center
+              circle Knob 79.8,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+          board Field w=fill h=hug none layout=row align-items=center gap=8
+            use ValueField w=72 Kind=Number Value="40%"
+            text Hint w=fill "Shown over a checkerboard" style=small
+    board StrokeCard w=fill h=hug none layout=column gap=6
+      text Cap "Stroke width" style=smallStrong
+      text Sub w=fill "Lines at each common width, then any value." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Width State=Selected Name="border.hairline" Value="1"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Widths w=fill h=hug {color.bg.well} r={radius.md} layout=row gap=2 padding=2
+            board S0 w=fill h=40 none r={radius.sm} layout=column justify-content=center align-items=center gap=4
+              rect Line 28x0.5 {color.fg.default}
+              text N "0.5" style=segOff
+            board S1 w=fill h=40 {color.bg.seg} r={radius.sm} layout=column justify-content=center align-items=center gap=4
+              rect Line 28x1 {color.fg.default}
+              text N "1" style=segOn
+            board S2 w=fill h=40 none r={radius.sm} layout=column justify-content=center align-items=center gap=4
+              rect Line 28x1.5 {color.fg.default}
+              text N "1.5" style=segOff
+            board S3 w=fill h=40 none r={radius.sm} layout=column justify-content=center align-items=center gap=4
+              rect Line 28x2 {color.fg.default}
+              text N "2" style=segOff
+            board S4 w=fill h=40 none r={radius.sm} layout=column justify-content=center align-items=center gap=4
+              rect Line 28x3 {color.fg.default}
+              text N "3" style=segOff
+          board Field w=fill h=hug none layout=row align-items=center gap=8
+            use ValueField w=72 Kind=Number Value="1"
+            text Hint w=fill "Or type any width" style=small
+    board RotationCard w=fill h=hug none layout=column gap=6
+      text Cap "Rotation" style=smallStrong
+      text Sub w=fill "A dial and the right angles." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Rotate State=Selected Name="tilt.badge" Value="15°"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Visual w=fill h=hug none layout=row align-items=center gap=12
+            board Dial 64x64 none
+              circle Face 32,32 28 {color.bg.field} stroke={color.divider}/1
+              path Zero "M32,8 V14" none stroke={color.fg.muted}/1 cap=round
+              path Hand "M32,32 L39.2,5.0" none stroke={color.accent.base}/1.5 cap=round
+              circle Grip 39.2,5.0 4.5 {color.bg.field} stroke={color.accent.base}/1.5
+            board Words w=fill h=hug none layout=column gap=6
+              text Big "15°" style=big
+              board Presets w=fill h=hug none layout=row gap=4
+                use Preset name=P0 Label="0"
+                use Preset name=P1 Label="45"
+                use Preset name=P2 Label="90"
+                use Preset name=P3 Label="180"
+          text Hint w=fill "Drag the hand; ⇧ snaps to 15°." style=small
+    board CaseCard w=fill h=hug none layout=column gap=6
+      text Cap "Text case and decoration" style=smallStrong
+      text Sub w=fill "A choice of a few: segments, one click each." style=small
+      board Card w=312 h=hug {color.accent.soft} r={radius.md} layout=column
+        use TokenRow w=fill Kind=Font State=Selected Name="case.eyebrow" Value="uppercase"
+        board Edit w=fill h=hug none layout=column gap=10 padding=0,8,12,32
+          board Textcase w=fill h=hug none layout=column gap=4
+            text L "Text case" style=small
+            board Case w=fill h=28 {color.bg.well} r={radius.md} layout=row align-items=center gap=2 padding=2
+              use Seg name=S0 w=fill Label="None"
+              use Seg name=S1 w=fill Label="AA" State=On
+              use Seg name=S2 w=fill Label="aa"
+              use Seg name=S3 w=fill Label="Aa"
+          board Decoration w=fill h=hug none layout=column gap=4
+            text L "Decoration" style=small
+            board Decoration w=fill h=28 {color.bg.well} r={radius.md} layout=row align-items=center gap=2 padding=2
+              use Seg name=S0 w=fill Label="None" State=On
+              use Seg name=S1 w=fill Label="Underline"
+              use Seg name=S2 w=fill Label="Strike"
+
+board "Smooth editing" w=440 h=hug 1600,0 {color.bg.editor} layout=column gap=16 padding=32
+  text Title "What makes it smooth" style=h
+  text S1 w=fill "**The right control for the kind.** A colour gets a picker, a radius a corner to drag, a spacing a gap to drag, a font a list in its own faces, a weight its Aa's, a choice segments. The number field is always there too, for typing." style=ui
+  text S2 w=fill "**Live on the canvas.** Every drag, hover and keystroke re-renders the preview with the new value, at most once a frame, before anything is written. Pointing at a font or a preset previews it; moving away puts it back." style=ui
+  text S3 w=fill "**One step to undo.** A whole drag is one edit, written when the pointer lets go: one ⌘Z, one Undo in the toast, one line in the diff." style=ui
+  text S4 w=fill "**Shown where it acts.** While a spacing is edited the gaps it sets are shaded on the canvas; a radius outlines its corners; a colour the layers that use it." style=ui
+  text S5 w=fill "**Numbers like a design tool.** Drag a label to scrub; ↑↓ step by 1, with ⇧ by 10 and ⌥ by 0.1; type +4, -2 or *1.5 to do the maths; spacing snaps to 4 unless ⌥ is held." style=ui
+  text S6 w=fill "**The drawing's own scale.** Presets come from the drawing: the other tokens of that type, marked on the slider, and the sizes in use. Picking one makes a value, not a reference; the token list beside a colour makes a reference." style=ui
+  text S7 w=fill "**Help before it hurts.** A colour shows its contrast with the colours it is used with, in each theme. A font that isn't installed, or a weight the font lacks, is dimmed and says what it would fall back to." style=ui
+  text S8 w=fill "**Keyboard all the way.** ↑↓ move between tokens, Enter opens one, Tab goes through its fields, Escape puts back what was there when it opened." style=ui
+
 page Components
 # Glyphs and rows on the left, bars on the right.
 
@@ -462,6 +940,8 @@ component Icon 16x16 0,0 none
   variant Glyph=Close show=Close
   variant Glyph=Search show=Search
   variant Glyph=Info show=Info
+  variant Glyph=Tick show=TickOnly
+  variant Glyph=Eyedropper show=Eyedropper
   variant Glyph=Lock show=Lock
   group Minus hidden
     path MinusLine "M3.5,8 H12.5" style=icon
@@ -510,6 +990,11 @@ component Icon 16x16 0,0 none
     circle Dot 5,11 0.9 {color.fg.default}
   group Close hidden
     path X "M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" style=icon
+  group TickOnly hidden
+    path Tick2 "M3,8.5 L6.5,12 L13,4.5" none stroke={color.accent.text}/1.5 cap=round
+  group Eyedropper hidden
+    path Bulb "M10.8,2.7 A1.6,1.6 0 0 1 13.3,5.2 L11.6,6.9 L9.1,4.4 Z" style=icon
+    path Stem "M8.6,5.4 L10.6,7.4 M9.6,6.4 L4.2,11.8 L3,13" style=icon
   group Info hidden
     circle InfoRing 8,8 6 none stroke={color.fg.muted}/1.25
     path InfoBar "M8,7.2 V11" style=iconMuted
@@ -532,6 +1017,7 @@ component IconButton 28x28 0,140 none r={radius.sm} layout=row justify-content=c
   variant Icon=Tokens State=Off Sym.Glyph=Tokens
   variant Icon=Tokens State=On {color.accent.soft} Sym.Glyph=Tokens
   variant Icon=Close State=Off Sym.Glyph=Close
+  variant Icon=Eyedropper State=Off Sym.Glyph=Eyedropper
   use Icon name=Sym
 
 # Page / board, as a breadcrumb that opens the list.
@@ -623,6 +1109,8 @@ component Browser w=720 h=44 700,320 {color.bg.chrome} layout=row align-items=ce
 
 # The sample drawing: a landing page hero at 150%, in its own colours.
 component Drawing 624x600 700,420 {color.art.bg} shadow=0,1,3,0,#00000026
+  variant Face=Jakarta
+  variant Face=Fraunces Headline.style=artDisplaySerif Brand.style=artLogoSerif
   rect Mark 40,30 28x28 {color.art.accent} r=8
   text Brand 80,32 "Basalt" style=artLogo
   text NavProduct 352,34.25 "Product" style=artNav
@@ -685,6 +1173,7 @@ component Swatch 16x16 0,1220 none
   variant Kind=Radius show=Corner
   variant Kind=Space show=Span
   variant Kind=Width show=Hair
+  variant Kind=Rotate show=Turn
   rect Solid 0,0 16x16 {color.sw.brand} r=4 stroke={color.divider}/1/inner hidden
   group Split hidden
     rect L 0,0 8x16 {color.sw.bgL} r=4,0,0,4
@@ -697,6 +1186,8 @@ component Swatch 16x16 0,1220 none
   group Span hidden
     path Ends "M2.5,4.5 V11.5 M13.5,4.5 V11.5" style=iconMuted
     rect Fill 4,6.5 8x3 {color.accent.base} r=1
+  group Turn hidden
+    path TurnArc "M13,8 A5,5 0 1 1 8,3 L10,1.6 M8,3 L10,4.6" style=iconMuted
   group Hair hidden
     path Line "M2.5,8 H13.5" none stroke={color.fg.default}/1 cap=round
 
@@ -711,6 +1202,11 @@ component TokenRow w=312 h=28 0,1300 none r={radius.sm} layout=row align-items=c
   variant Kind=Radius State=Rest Mark.Kind=Radius
   variant Kind=Space State=Rest Mark.Kind=Space
   variant Kind=Width State=Rest Mark.Kind=Width
+  variant Kind=Font State=Selected Mark.Kind=Font Name.style=monoStrong Value.style=mono
+  variant Kind=Radius State=Selected Mark.Kind=Radius Name.style=monoStrong Value.style=mono
+  variant Kind=Space State=Selected Mark.Kind=Space Name.style=monoStrong Value.style=mono
+  variant Kind=Width State=Selected Mark.Kind=Width Name.style=monoStrong Value.style=mono
+  variant Kind=Rotate State=Selected Mark.Kind=Rotate Name.style=monoStrong Value.style=mono
   use Swatch name=Mark Kind=Solid
   text Name w=fill "color.brand" style=mono
   text Value "#4338CA" style=monoMuted
@@ -722,6 +1218,7 @@ component TypeRow w=312 h=40 0,1460 none r={radius.sm} layout=row align-items=ce
   variant Font=Bold State=Rest Sample.style=aaBold
   variant Font=Display State=Rest Sample.style=aaDisplay
   variant Font=Display State=Hover {color.bg.hover} Sample.style=aaDisplay
+  variant Font=Display State=Picked Sample.style=aaDisplay Name.style=monoStrong
   board Box 24x24 {color.bg.well} r={radius.sm} layout=row justify-content=center align-items=center
     text Sample "Aa" style=aaBody
   board Words w=fill h=hug none layout=column
@@ -772,6 +1269,7 @@ component ColorPicker w=272 h=hug 300,1800 none layout=column gap=8
   board Fields w=fill h=hug none layout=row gap=6
     use ValueField name=Hex w=fill State=Focus Value="#0F766E" Mark/Solid={color.sw.teal}
     use ValueField name=Alpha w=64 Kind=Number Value="100%"
+    use IconButton name=Pick Icon=Eyedropper h=24 w=24
 
 # What the last edit wrote, with Undo (kaku-viewer, kaku serve).
 component Toast w=hug h=36 300,2000 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,4,12,0,#00000026 layout=row align-items=center gap=8 padding=0,6,0,12
@@ -779,3 +1277,27 @@ component Toast w=hug h=36 300,2000 {color.bg.raised} r={radius.lg} stroke={colo
   text Msg "Wrote type.display to landing.kaku" style=smallFg
   board Undo w=hug h=24 none r={radius.sm} layout=row align-items=center padding=0,6
     text UndoLabel "Undo" style=link
+
+# ---- The editors' parts ---------------------------------------------------
+
+# One segment of a segmented control.
+component Seg w=hug h=24 600,2200 none r={radius.sm} layout=row justify-content=center align-items=center padding=0,8
+  variant State=Off
+  variant State=On {color.bg.seg} Label.style=segOn
+  text Label "Aa" style=segOff
+
+# A preset value: one click sets it.
+component Preset w=hug h=22 600,2300 {color.bg.field} r=11 stroke={color.divider}/1/inner layout=row align-items=center padding=0,8
+  variant State=Off
+  variant State=On {color.accent.base} stroke={color.accent.base}/1/inner Label.style=btn
+  text Label "10" style=monoSmall
+
+# A contrast ratio and what it passes.
+component Badge w=hug h=20 600,2400 {color.ok.soft} r=10 layout=row align-items=center padding=0,8
+  variant Level=Pass
+  variant Level=Warn {color.warn.soft} Label.style=warnSmall
+  text Label "5.5:1 · AA" style=okSmall
+
+# The shaded space's name and size, on the canvas.
+component GapTag w=hug h=20 600,2500 {color.gap.base} r=3 layout=row align-items=center padding=0,6
+  text Label "space.lg · 40" style=gapTag
