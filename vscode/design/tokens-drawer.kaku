@@ -7,6 +7,10 @@
 #   kaku check tokens-drawer.kaku --theme Dark -e tokens-dark.png
 #   kaku tokens-drawer.kaku -n Components -e tokens-parts.png
 #
+# The Editing page adds editing a token's value in the drawer: fields
+# for each kind of token, a colour picker, a value per theme, errors, and
+# how an edit reaches the file in each host (its notes board says how).
+#
 # What it adds:
 # - A Tokens button (a swatch book) in the toolbar, before the checkerboard
 #   and source buttons. It shows only when the drawing has tokens, its own
@@ -49,9 +53,9 @@ tokens Core
   color color.art bg=#FFFFFF ink=#0E1324 muted=#525B70 accent=#4338CA on=#FFFFFF line=#E3E6EE term=#0E1324 termFg=#E6E9F4 green=#4ADE80 dim=#8C94AE
   # The drawing's own tokens, in its Light and Dark themes, for the
   # swatches in the drawer.
-  color color.sw brand=#4338CA onBrand=#FFFFFF bgL=#FFFFFF bgD=#0B1220 inkL=#0E1324 inkD=#E6E9F4 mutedL=#525B70 mutedD=#8C94AE lineL=#E3E6EE lineD=#232B3D term=#0E1324 termFg=#E6E9F4 ok=#4ADE80
+  color color.sw brand=#4338CA onBrand=#FFFFFF bgL=#FFFFFF bgD=#0B1220 inkL=#0E1324 inkD=#E6E9F4 mutedL=#525B70 mutedD=#8C94AE lineL=#E3E6EE lineD=#232B3D term=#0E1324 termFg=#E6E9F4 ok=#4ADE80 teal=#0F766E
 tokens Light
-  color color.bg editor=#FFFFFF chrome=#F8F8F8 canvas=#EBEBEB raised=#FFFFFF well=#E4E4E4 seg=#FFFFFF mini=#D9D9D9 hover=#F0F0F0
+  color color.bg editor=#FFFFFF chrome=#F8F8F8 canvas=#EBEBEB raised=#FFFFFF well=#E4E4E4 seg=#FFFFFF mini=#D9D9D9 hover=#F0F0F0 field=#FFFFFF
   color color.fg default=#3B3B3B muted=#616161
   color color line=#E5E5E5 divider=#E0E0E0
   color color.accent base=#005FB8 on=#FFFFFF soft=#DCEBFA text=#005FB8 wash=#005FB814
@@ -59,7 +63,7 @@ tokens Light
   color color.warn base=#8A6100
   color color.ok base=#2E7D32
 tokens Dark
-  color color.bg editor=#1F1F1F chrome=#181818 canvas=#121212 raised=#252526 well=#313131 seg=#3C3C3C mini=#2A2A2A hover=#2E2E30
+  color color.bg editor=#1F1F1F chrome=#181818 canvas=#121212 raised=#252526 well=#313131 seg=#3C3C3C mini=#2A2A2A hover=#2E2E30 field=#1F1F1F
   color color.fg default=#CCCCCC muted=#9D9D9D
   color color line=#2B2B2B divider=#454545
   color color.accent base=#0078D4 on=#FFFFFF soft=#0E2A44 text=#4DAAFC wash=#0078D41F
@@ -83,6 +87,9 @@ style btn typo={type.smallStrong} {color.accent.on}
 style btn2 typo={type.smallStrong} {color.fg.default}
 style segOn typo={type.smallStrong} {color.fg.default}
 style segOff typo={type.small} {color.fg.muted}
+style monoLink typo={type.monoTag} {color.accent.text}
+style monoDanger typo={type.mono} {color.danger.base}
+style dangerSmall typo={type.small} {color.danger.base}
 style link typo={type.smallStrong} {color.accent.text}
 style h typo={type.h} {color.fg.default}
 style icon none stroke={color.fg.default}/1.25 cap=round join=round
@@ -244,6 +251,194 @@ board Notes w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 padding=32
   text N7 w=fill "**Filter.** Matches names and values, so #E3 or 12 finds tokens too. Sections with no match fold away, and a line says how many tokens are hidden." style=ui
   text N8 w=fill "**Unused tokens.** The details say Not used on this page; lint already warns about tokens used nowhere." style=ui
 
+page Editing
+
+# VS Code, Light: color.brand picked, its value field focused, and the
+# colour picker open under it, in the drawer, so the canvas stays in
+# view. The pointer is dragging in the picker: the drawing re-renders
+# with the new value as it moves (#0F766E, teal), without writing yet.
+board "Edit a colour" 720x820 0,0 {color.bg.editor} layout=column
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62 Mark={color.sw.teal} Deploy={color.sw.teal} Eyebrow.color={color.sw.teal}
+    rect UseMark 133,89 34x34 style=uses r=3
+    rect UseEyebrow 133,171 104x23 style=uses r=3
+    rect UseDeploy 133,445 182x54 style=uses r=3
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#0000001F layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10"
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TokenRow w=fill State=Selected Name="color.brand" Value="#0F766E" Mark/Solid={color.sw.teal}
+            board Edit w=fill h=hug none layout=column gap=8 padding=0,8,10,32
+              text Where w=fill "Base set · landing.kaku:12 · the same in every theme" style=small
+              use ColorPicker w=fill
+              text Used w=fill "Used by 3 layers on this page. color.focus refers to it." style=small
+              board Actions w=hug h=hug none layout=row gap=6
+                use Button name=Copy Label="Copy {color.brand}"
+                use Button name=Go
+          use TokenRow w=fill Name="color.onBrand" Value="#FFFFFF" Mark/Solid={color.sw.onBrand}
+          use TokenRow w=fill Name="color.bg" Value="#FFFFFF" Kind=Split Mark/Split/L={color.sw.bgL} Mark/Split/R={color.sw.bgD}
+          use TokenRow w=fill Name="color.ink" Value="#0E1324" Kind=Split Mark/Split/L={color.sw.inkL} Mark/Split/R={color.sw.inkD}
+          use TokenRow w=fill Name="color.muted" Value="#525B70" Kind=Split Mark/Split/L={color.sw.mutedL} Mark/Split/R={color.sw.mutedD}
+          use TokenRow w=fill Name="color.line" Value="#E3E6EE" Kind=Split Mark/Split/L={color.sw.lineL} Mark/Split/R={color.sw.lineD}
+          use TokenRow w=fill Name="color.term" Value="#0E1324" Mark/Solid={color.sw.term}
+          use TokenRow w=fill Name="color.termFg" Value="#E6E9F4" Mark/Solid={color.sw.termFg}
+    use Pointer 663,270
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku-viewer, Dark: a typography token is a set of fields, each a value
+# or a reference to another token. The size field is focused; Font
+# refers to font.display (a click on the chip goes to its row). A toast
+# says what the last edit wrote, with Undo.
+board "Edit typography" 720x848 800,0 {color.bg.editor} layout=column
+  use TitleBar w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    rect UseHeadline 133,215 427x128 style=uses r=3
+    use Minimap 16,646
+    use ZoomBar 184,702
+    use Toast 48,590
+    board Drawer 400,0 320x754 {color.bg.raised} shadow=-8,0,24,0,#00000066 layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10" Open=No
+          use SectionHead w=fill Label="Typography" Count="5"
+          use TypeRow w=fill Name="type.logo" Spec="Plus Jakarta Sans 20/1.2 · 800" Font=Display
+          use TypeRow w=fill Name="type.nav" Spec="Inter 15/1.3 · 500" Font=Medium
+          use TypeRow w=fill Name="type.eyebrow" Spec="Inter 13/1.3 · 700 · +0.8" Font=Bold
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TypeRow w=fill Name="type.display" Spec="Plus Jakarta Sans 52/1.1 · 800 · −1.2" Font=Display
+            board Edit w=fill h=hug none layout=column gap=8 padding=0,8,10,40
+              text Where w=fill "Base set · landing.kaku:9" style=small
+              board FontRow w=fill h=hug none layout=column gap=2
+                text L "Font" style=small
+                use ValueField w=fill Kind=Ref Value="{font.display}"
+              board R2 w=fill h=hug none layout=row gap=8
+                board Size w=fill h=hug none layout=column gap=2
+                  text L "Size" style=small
+                  use ValueField w=fill Kind=Number State=Focus Value="52"
+                board Weight w=fill h=hug none layout=column gap=2
+                  text L "Weight" style=small
+                  use ValueField w=fill Kind=Choice Value="800"
+              board R3 w=fill h=hug none layout=row gap=8
+                board Lh w=fill h=hug none layout=column gap=2
+                  text L "Line height" style=small
+                  use ValueField w=fill Kind=Number Value="1.1"
+                board Ls w=fill h=hug none layout=column gap=2
+                  text L "Letter spacing" style=small
+                  use ValueField w=fill Kind=Number Value="-1.2"
+              text Used w=fill "Used by 1 layer on this page." style=small
+              board Actions w=hug h=hug none layout=row gap=6
+                use Button name=Copy Label="Copy {type.display}"
+                use Button name=Go
+          use TypeRow w=fill Name="type.lead" Spec="Inter 18/1.5 · 400" Font=Body
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# kaku serve, Light: a colour that changes with the theme has a field for
+# each theme, the one shown first. The Dark value was typed wrong: the
+# field says why and nothing is written. color.ink comes from an import,
+# so the drawer says which file an edit changes.
+board "Edit per theme" 720x860 1600,0 {color.bg.editor} layout=column
+  use Browser w=fill
+  use Toolbar w=fill
+  rect TopRule w=fill h=1 {color.line}
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Drawing 96,62
+    use Minimap 16,646
+    use ZoomBar 184,702
+    board Drawer 400,0 320x750 {color.bg.raised} shadow=-8,0,24,0,#0000001F layout=row
+      rect Edge w=1 h=fill {color.divider}
+      board Body w=fill h=fill none layout=column
+        use DrawerHead w=fill
+        use Filter w=fill
+        use ThemeLine w=fill
+        rect Rule w=fill h=1 {color.divider}
+        board List w=fill h=fill none layout=column padding=4
+          use SectionHead w=fill Label="Colour" Count="10"
+          use TokenRow w=fill Name="color.brand" Value="#4338CA"
+          use TokenRow w=fill Name="color.onBrand" Value="#FFFFFF" Mark/Solid={color.sw.onBrand}
+          use TokenRow w=fill Name="color.bg" Value="#FFFFFF" Kind=Split Mark/Split/L={color.sw.bgL} Mark/Split/R={color.sw.bgD}
+          board Picked w=fill h=hug {color.accent.soft} r={radius.md} layout=column
+            use TokenRow w=fill State=Selected Name="color.ink" Value="#0E1324" Kind=Split Mark/Split/L={color.sw.inkL} Mark/Split/R={color.sw.inkD}
+            board Edit w=fill h=hug none layout=column gap=8 padding=0,8,10,32
+              board Import w=fill h=hug none layout=row gap=6 align-items=start
+                use Icon name=Mark Glyph=Info
+                text Where w=fill "From ds/tokens.kaku:21, which this drawing imports: other drawings that import it change too." style=smallFg
+              board Light w=fill h=hug none layout=row align-items=center gap=8
+                text L w=44 "Light" style=small
+                use ValueField w=fill Value="#0E1324" Mark/Solid={color.sw.inkL}
+              board Dark w=fill h=hug none layout=row align-items=center gap=8
+                text L w=44 "Dark" style=small
+                use ValueField w=fill State=Error Value="#E6E9F" Mark/Solid={color.sw.inkD}
+              text Error w=fill "Not a colour: give #RGB, #RRGGBB or #RRGGBBAA, or a token such as {color.line}." style=dangerSmall
+              text Used w=fill "Used by 6 layers on this page." style=small
+              board Actions w=hug h=hug none layout=row gap=6
+                use Button name=Copy Label="Copy {color.ink}"
+                use Button name=Go
+          use TokenRow w=fill Name="color.muted" Value="#525B70" Kind=Split Mark/Split/L={color.sw.mutedL} Mark/Split/R={color.sw.mutedD}
+          use TokenRow w=fill Name="color.line" Value="#E3E6EE" Kind=Split Mark/Split/L={color.sw.lineL} Mark/Split/R={color.sw.lineD}
+          use TokenRow w=fill Name="color.term" Value="#0E1324" Mark/Solid={color.sw.term}
+  rect BottomRule w=fill h=1 {color.line}
+  use StatusBar w=fill
+
+# Every state of a value field, for each kind of token.
+board Fields w=720 h=hug 0,960 {color.bg.editor} layout=column gap=12 padding=32
+  text Title "Value fields" style=h
+  board Grid w=fill h=hug none layout=grid cols=2 gap=16
+    board A w=fill h=hug none layout=column gap=4
+      text C "Colour, at rest: the swatch opens the picker" style=small
+      use ValueField w=fill
+    board B w=fill h=hug none layout=column gap=4
+      text C "Colour, focused: typed or picked" style=small
+      use ValueField w=fill State=Focus Value="#0F766E" Mark/Solid={color.sw.teal}
+    board Cc w=fill h=hug none layout=column gap=4
+      text C "Number: arrows or ↑↓ step by 1, ⇧ by 10" style=small
+      use ValueField w=fill Kind=Number Value="10"
+    board D w=fill h=hug none layout=column gap=4
+      text C "An expression keeps its text; the result is beside it" style=small
+      use ValueField w=fill Kind=Expr Value="{space.sm} * 1.5"
+    board E w=fill h=hug none layout=column gap=4
+      text C "A reference: typing { lists the tokens of that type" style=small
+      use ValueField w=fill Kind=Ref Chip/Ref="{color.brand}"
+    board F w=fill h=hug none layout=column gap=4
+      text C "A choice: weights, text case, decoration" style=small
+      use ValueField w=fill Kind=Choice Value="600 · Semibold"
+    board G w=fill h=hug none layout=column gap=4
+      text C "Wrong: red, with the reason under it; nothing is written" style=small
+      use ValueField w=fill State=Error Value="#E6E9F" Mark/Solid={color.sw.inkD}
+    board H w=fill h=hug none layout=column gap=4
+      text C "Read-only: a .penpot file, or the website's examples" style=small
+      use ValueField w=fill Kind=Locked Value="#4338CA"
+
+board "Editing notes" w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 padding=32
+  text Title "How editing works" style=h
+  text E1 w=fill "**In place.** A picked token's value becomes fields: a colour a swatch and hex, a number a field with arrows, typography one field for each of its parts, a font family a name with the installed fonts. The picker opens inside the drawer, under the field, so the canvas stays in view." style=ui
+  text E2 w=fill "**Live, then written.** While a value is dragged or typed, the preview renders with it, without touching the file. Enter, leaving the field or letting go of the picker writes it; Escape puts the old value back." style=ui
+  text E3 w=fill "**One line changes.** An edit rewrites the value after name= on the token's line and nothing else, so comments, order and spacing stay. A value with spaces gets quotes." style=ui
+  text E4 w=fill "**VS Code** applies it as an edit to the document, so it shows in the editor, ⌘Z undoes it and the file is saved as usual. **kaku-viewer and kaku serve** write the file, and the toast offers Undo. The website's examples are read-only, as are .penpot files." style=ui
+  text E5 w=fill "**The theme's set.** A token that has a value in Light and in Dark shows a field for each, the theme shown first; an edit goes to that theme's set. A token in a shared set has one field." style=ui
+  text E6 w=fill "**References and maths.** A value that refers to another token shows it as a chip: clicking it goes to that token, and typing { lists tokens of the same type. An expression keeps its text, with the result beside it." style=ui
+  text E7 w=fill "**Imports.** A token from an imported file says which file an edit changes, since other drawings may import it." style=ui
+  text E8 w=fill "**Checked first.** A value the format doesn't take is marked red with the reason, and nothing is written. Renaming, adding and removing tokens stay in the code for now." style=ui
+
 page Components
 # Glyphs and rows on the left, bars on the right.
 
@@ -266,6 +461,8 @@ component Icon 16x16 0,0 none
   variant Glyph=Tokens show=Tokens
   variant Glyph=Close show=Close
   variant Glyph=Search show=Search
+  variant Glyph=Info show=Info
+  variant Glyph=Lock show=Lock
   group Minus hidden
     path MinusLine "M3.5,8 H12.5" style=icon
   group Plus hidden
@@ -313,6 +510,13 @@ component Icon 16x16 0,0 none
     circle Dot 5,11 0.9 {color.fg.default}
   group Close hidden
     path X "M4.5,4.5 L11.5,11.5 M11.5,4.5 L4.5,11.5" style=icon
+  group Info hidden
+    circle InfoRing 8,8 6 none stroke={color.fg.muted}/1.25
+    path InfoBar "M8,7.2 V11" style=iconMuted
+    circle InfoDot 8,5 0.8 {color.fg.muted}
+  group Lock hidden
+    rect Shackle 5,2.5 6x7 none stroke={color.fg.muted}/1.25 r=3
+    rect LockBody 3.5,7 9x6.5 {color.bg.chrome} stroke={color.fg.muted}/1.25 r=1.5
   group Search hidden
     circle Lens 7,7 4 none stroke={color.fg.muted}/1.25
     path Handle "M10,10 L13.5,13.5" style=iconMuted
@@ -502,6 +706,7 @@ component TokenRow w=312 h=28 0,1300 none r={radius.sm} layout=row align-items=c
   variant Kind=Solid State=Selected Name.style=monoStrong Value.style=mono
   variant Kind=Split State=Rest Mark.Kind=Split
   variant Kind=Split State=Hover {color.bg.hover} Mark.Kind=Split
+  variant Kind=Split State=Selected Mark.Kind=Split Name.style=monoStrong Value.style=mono
   variant Kind=Font State=Rest Mark.Kind=Font
   variant Kind=Radius State=Rest Mark.Kind=Radius
   variant Kind=Space State=Rest Mark.Kind=Space
@@ -531,3 +736,46 @@ component TokenDetail w=312 h=hug 0,1600 none layout=column gap=4 padding=0,8,10
   board Actions w=hug h=hug none layout=row gap=6 padding=4,0,0,0
     use Button name=Copy Label="Copy {color.brand}"
     use Button name=Go
+
+# ---- Editing -------------------------------------------------------------
+
+# A value: a swatch for a colour, arrows for a number, a chip for a
+# reference, a caret for a choice, a lock when the file can't be edited.
+component ValueField w=240 h=24 0,1800 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,4,0,4
+  variant Kind=Color State=Rest
+  variant Kind=Color State=Focus stroke={color.accent.base}/1.5/inner
+  variant Kind=Color State=Error stroke={color.danger.base}/1.5/inner Value.style=monoDanger
+  variant Kind=Number State=Rest hide=Mark show=Steps
+  variant Kind=Number State=Focus stroke={color.accent.base}/1.5/inner hide=Mark show=Steps
+  variant Kind=Expr State=Rest hide=Mark show=Result
+  variant Kind=Ref State=Rest hide=Mark,Value show=Chip
+  variant Kind=Choice State=Rest hide=Mark show=Caret
+  variant Kind=Locked State=Rest {color.bg.chrome} hide=Mark show=Lock Value.style=monoMuted
+  use Swatch name=Mark Kind=Solid
+  text Value w=fill "#4338CA" style=mono
+  board Chip w=hug h=18 {color.accent.soft} r=3 layout=row align-items=center padding=0,6 hidden
+    text Ref "{font.display}" style=monoLink
+  board Spacer w=fill h=1 none hidden
+  text Result "= 24" style=monoMuted hidden
+  board Steps 14x20 none hidden
+    path Up "M4,8 L7,5 L10,8" style=iconMuted
+    path Down "M4,12 L7,15 L10,12" style=iconMuted
+  use Icon name=Caret Glyph=Chevron hidden
+  use Icon name=Lock Glyph=Lock hidden
+
+# Saturation and brightness, hue, then the hex and the opacity.
+component ColorPicker w=272 h=hug 300,1800 none layout=column gap=8
+  board SV w=fill h=120 fill=linear(#FFFFFF,#00FFDD,90) fill=linear(#00000000,#000000) r={radius.sm}
+    circle Knob 230,65 6 none stroke=white/2 shadow=0,1,3,0,#00000066
+  board Hue w=fill h=10 fill=linear(#FF0000,#FFFF00,#00FF00,#00FFFF,#0000FF,#FF00FF,#FF0000,90) r=5
+    circle HueKnob 131,5 6 none stroke=white/2 shadow=0,1,3,0,#00000066
+  board Fields w=fill h=hug none layout=row gap=6
+    use ValueField name=Hex w=fill State=Focus Value="#0F766E" Mark/Solid={color.sw.teal}
+    use ValueField name=Alpha w=64 Kind=Number Value="100%"
+
+# What the last edit wrote, with Undo (kaku-viewer, kaku serve).
+component Toast w=hug h=36 300,2000 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,4,12,0,#00000026 layout=row align-items=center gap=8 padding=0,6,0,12
+  use Icon name=Mark Glyph=Check
+  text Msg "Wrote type.display to landing.kaku" style=smallFg
+  board Undo w=hug h=24 none r={radius.sm} layout=row align-items=center padding=0,6
+    text UndoLabel "Undo" style=link
