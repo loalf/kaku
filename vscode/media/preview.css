@@ -1101,6 +1101,16 @@ body.busy .status-main .ico svg {
   white-space: nowrap;
 }
 
+.menu-tick {
+  flex: none;
+  width: 14px;
+  margin-right: -4px;
+}
+
+.menu-item.indent .menu-label {
+  padding-left: 12px;
+}
+
 .menu-detail {
   flex: 1;
   min-width: 0;

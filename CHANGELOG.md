@@ -9,6 +9,10 @@ version number.
 - The website's examples open in the preview, as VS Code and `kaku serve`
   show them, with Notes, Flows and Play, instead of their source. Two new
   ones, Habits and the Oddclay shop, and a page on notes, flows and Play.
+- The preview's page and theme pickers open its own menu, under the
+  picker, with a tick on the one shown and each page's boards under it,
+  instead of the browser's list, which some browsers put far from the
+  picker. A long list scrolls.
 
 ## 0.2.0 — 2026-12-08
 

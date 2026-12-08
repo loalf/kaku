@@ -1953,6 +1953,48 @@
 
   // ---- Controls ------------------------------------------------------------
 
+  /**
+   * The pickers open the preview's own menu, under them, rather than the
+   * browser's list: a browser can place that anywhere (on the website, far
+   * from the picker), and the menu looks like the rest. The select stays,
+   * for its value, its change event and the keys that step through it.
+   */
+  function pickerMenu(select) {
+    const r = select.parentElement.getBoundingClientRect();
+    const items = [...select.options].map((o) => ({
+      label: o.text.trim(),
+      // A page's boards under it (the option's own indent is lost: browsers trim it).
+      indent: select === targetSelect && targets.some((t) => t.kind === 'board' && t.id === o.value),
+      checked: o.value === select.value,
+      run: () => {
+        if (select.value !== o.value) {
+          select.value = o.value;
+          select.dispatchEvent(new Event('change'));
+        }
+      },
+    }));
+    closeMenus();
+    pickerOpen = select;
+    const menu = openMenu(items, r.left, r.bottom + 4, undefined, undefined, r);
+    (menu.querySelector('[aria-checked="true"]') || menu.querySelector('.menu-item'))?.focus();
+  }
+  for (const select of [targetSelect, themeSelect]) {
+    select.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      // The press closed this picker's menu already (outside the menus): leave it closed.
+      if (pickerOpen === select && performance.now() - menusClosedAt < 400) {
+        return;
+      }
+      pickerMenu(select);
+    });
+    select.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown')) {
+        e.preventDefault();
+        pickerMenu(select);
+      }
+    });
+  }
+
   targetSelect.addEventListener('change', () => {
     stopPlay();
     // Another page or board: show it whole when it arrives.
@@ -2180,6 +2222,10 @@
   // the layer as an image, or the whole drawing for Penpot or Figma.
 
   const menuRoot = $('menus');
+  /** When the menus last closed: a press on a picker that closed its own menu doesn't open it again. */
+  let menusClosedAt = -Infinity;
+  /** The picker whose menu is open, or was last. */
+  let pickerOpen;
   /** The drawing's file name, as references give it. */
   function fileName() {
     const uri = state.uri || '';
@@ -2323,6 +2369,18 @@
       b.className = 'menu-item';
       b.tabIndex = -1;
       b.setAttribute('role', 'menuitem');
+      if (item.checked !== undefined) {
+        // A choice, as a picker lists them: a tick on the one shown.
+        const tick = document.createElement('span');
+        tick.className = 'ico menu-tick';
+        tick.innerHTML = item.checked ? icon('check') : '';
+        b.append(tick);
+        b.setAttribute('role', 'menuitemradio');
+        b.setAttribute('aria-checked', String(item.checked));
+      }
+      if (item.indent) {
+        b.classList.add('indent');
+      }
       const label = document.createElement('span');
       label.className = 'menu-label';
       label.textContent = item.label;
@@ -2375,7 +2433,12 @@
       left = under ? under.right - r.width : beside ? beside.left - r.width + 4 : x - r.width;
     }
     let top = y;
-    if (top + r.height > H - 4) {
+    if (under && top + r.height > H - 4 && H - 4 - y >= 120) {
+      // A long list under a button (a page's boards): it scrolls, and
+      // stays clear of the button.
+      el.style.maxHeight = `${H - 4 - y}px`;
+      el.style.overflowY = 'auto';
+    } else if (top + r.height > H - 4) {
       top = beside ? H - 4 - r.height : y - r.height;
     }
     el.style.left = `${Math.max(4, left)}px`;
@@ -2418,6 +2481,7 @@
       }
     }
     if (level === 0 && closing.length > 0) {
+      menusClosedAt = performance.now();
       showHover(undefined);
     }
   }
