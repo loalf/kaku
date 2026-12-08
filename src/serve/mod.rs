@@ -416,6 +416,8 @@ impl Shared {
             preview: Some(MAX_SIZE),
             node: target.map(String::from),
             crop: look.map(|(area, _)| area),
+            // The page's own colour is left out: the canvas shows through.
+            background: Some("none".into()),
             ..picture::Options::default()
         };
         let input = self.input();

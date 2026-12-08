@@ -38,7 +38,7 @@ function common(o: CommonOptions): string[] {
 
 /** Render the text on stdin to a PNG on stdout. */
 export function renderArgs(o: RenderOptions): string[] {
-  const args = ['-', ...common(o), '-e', '-', '-t', 'png', '-s', String(o.scale)];
+  const args = ['-', ...common(o), '-e', '-', '-t', 'png', '-s', String(o.scale), '-b', 'none'];
   // --preview caps the longest side and compresses fast: right for a preview.
   args.push(`--preview=${Math.max(16, Math.round(o.maxSize))}`);
   if (o.target) {

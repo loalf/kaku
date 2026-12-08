@@ -49,7 +49,7 @@ test('render reads stdin and writes a capped PNG to stdout', () => {
   });
   assert.deepEqual(args, [
     '-', '--stdin-filename', '/d/pot.kaku', '--theme', 'Dark', '--no-font-download',
-    '-e', '-', '-t', 'png', '-s', '2', '--preview=4000', '-n', 'abc',
+    '-e', '-', '-t', 'png', '-s', '2', '-b', 'none', '--preview=4000', '-n', 'abc',
   ]);
 });
 
