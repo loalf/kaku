@@ -41,6 +41,8 @@
   let openPin;
   /** Play: `{screen, overlays, history}` by board id while playing, else undefined. */
   let play;
+  /** The layers that use the token pointed at in the Tokens drawer. */
+  let tokenLayers = [];
   /** The page and board lists, and the drawing's themes. */
   let targets = [];
   let themes = [];
@@ -55,7 +57,7 @@
    * from a .penpot file), and export at all (not on the website, where
    * nothing renders).
    */
-  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false, exports: true };
+  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false, exports: true, editTokens: false };
   /** The menus open: the right-click menu, then its submenu. */
   let menus = [];
   let toastTimer;
@@ -79,6 +81,8 @@
     play: '<path d="M5 3.2v9.6L12.8 8z"/>',
     back: '<path d="M13 8H3.5M7.5 4 3.5 8l4 4"/>',
     restart: '<path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.8v2.6h2.6"/>',
+    tokens:
+      '<rect x="2.5" y="2.5" width="5" height="11" rx="1.5"/><path d="M7.5 5.2 10 3.4a1.5 1.5 0 0 1 2.1.4l.5.7a1.5 1.5 0 0 1-.4 2.1L7.5 10M7.5 13.5h4.5a1.5 1.5 0 0 0 1.5-1.5v-1a1.5 1.5 0 0 0-1.5-1.5h-1"/><circle cx="5" cy="11" r=".8" fill="currentColor" stroke="none"/>',
     flow: '<rect x="1.5" y="3" width="4" height="4" rx="1"/><rect x="10.5" y="9" width="4" height="4" rx="1"/><path d="M5.5 5c3 0 2.5 6 5 6"/><path d="m9 9.6 1.6 1.4L9 12.4"/>',
   };
 
@@ -148,11 +152,18 @@
     }
     const { w, h } = size();
     if (zoom === 'fit') {
-      view = V.fit(w, h, stage.clientWidth, stage.clientHeight, FIT_MARGIN, overhang);
+      // Fitted, the drawing stays clear of the Tokens drawer.
+      view = V.fit(w, h, stage.clientWidth - drawerWidth(), stage.clientHeight, FIT_MARGIN, overhang);
     } else {
       view = { ...view, factor: zoom };
     }
     apply();
+  }
+
+  /** The width the Tokens drawer covers on the right of the stage: none when it covers it all. */
+  function drawerWidth() {
+    const d = $('tokens-drawer');
+    return d && !d.hidden && d.offsetWidth < stage.clientWidth ? d.offsetWidth : 0;
   }
 
   /** The zoom the frame's contents were last laid out for. */
@@ -456,7 +467,17 @@
   function drawMarks() {
     drawNotes();
     marks.replaceChildren();
-    if (!map || !image.naturalWidth || cursorLine === undefined) {
+    if (!map || !image.naturalWidth) {
+      return;
+    }
+    // The layers that use the token pointed at in the Tokens drawer.
+    for (const l of tokenLayers) {
+      const outline = document.createElement('div');
+      outline.className = 'outline token-use';
+      place(outline, boxOf(l));
+      marks.append(outline);
+    }
+    if (cursorLine === undefined) {
       return;
     }
     const layers = L.layersOnLine(map, cursorLine);
@@ -1883,6 +1904,7 @@
           layout();
           schedulePatch(true);
           drawDims();
+          drawer.mapChanged();
           setStatus('check', `Rendered in ${renderMs} ms`);
           if (play) {
             drawPlay();
@@ -1931,6 +1953,12 @@
         break;
       case 'toast':
         showToast(m);
+        break;
+      case 'tokens':
+        drawer.take(m);
+        break;
+      case 'tokenSet':
+        drawer.written(m);
         break;
       case 'lists':
         adopt(m.state);
@@ -2170,7 +2198,7 @@
   window.addEventListener('keydown', (e) => {
     // Over the canvas, Space grabs it: even with a menu open, or with the
     // focus left on a picker in the toolbar, where it would open the picker.
-    const grab = e.code === 'Space' && overStage && !(e.target instanceof HTMLInputElement);
+    const grab = e.code === 'Space' && overStage && !(e.target instanceof HTMLInputElement) && !drawerEl.contains(/** @type {Node} */ (e.target));
     if (grab && menus.length > 0 && !menus.some((m) => m.matches(':hover'))) {
       closeMenus();
     }
@@ -2586,8 +2614,19 @@
     $('toast-text').textContent = m.text;
     toast.classList.toggle('failed', m.kind === 'error');
     const action = $('toast-action');
-    action.hidden = !(m.path && caps.revealFile);
-    action.onclick = m.path ? () => vscode.postMessage({ type: 'revealFile', path: m.path }) : null;
+    if (m.action) {
+      // The page's own: Undo after a token was written.
+      action.hidden = false;
+      action.textContent = m.action.label;
+      action.onclick = () => {
+        $('toast').hidden = true;
+        m.action.run();
+      };
+    } else {
+      action.hidden = !(m.path && caps.revealFile);
+      action.textContent = 'Reveal';
+      action.onclick = m.path ? () => vscode.postMessage({ type: 'revealFile', path: m.path }) : null;
+    }
     toast.hidden = false;
     if (m.kind !== 'busy') {
       toastTimer = setTimeout(() => (toast.hidden = true), m.kind === 'error' ? 8000 : 4000);
@@ -2613,6 +2652,55 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && openPin && menus.length === 0) {
       closeNoteCard();
+    }
+  });
+
+  // ---- Tokens ----------------------------------------------------------------
+
+  const drawerEl = $('tokens-drawer');
+  // The drawer is over the canvas, not part of it: its pointer, wheel and
+  // menu events don't pan, zoom or point at layers.
+  for (const type of ['pointerdown', 'pointermove', 'wheel', 'click', 'dblclick', 'contextmenu', 'mousemove']) {
+    drawerEl.addEventListener(type, (e) => e.stopPropagation());
+  }
+  const drawer = kakuTokens.mount(drawerEl, {
+    post: (m) => vscode.postMessage(m),
+    caps: () => caps,
+    map: () => map,
+    state: () => state,
+    save,
+    point: (layers) => {
+      tokenLayers = layers;
+      drawMarks();
+    },
+    toast: showToast,
+    opened: (open) => {
+      body.classList.toggle('drawer-open', open);
+      if (zoom === 'fit') {
+        layout();
+      }
+      $('tokens').setAttribute('aria-pressed', String(open));
+      vscode.postMessage({ type: 'tokensOpen', open });
+    },
+    available: (has) => {
+      const button = $('tokens');
+      const was = !button.hidden;
+      button.hidden = !has;
+      if (!has && drawer?.isOpen()) {
+        drawer.close();
+        // Still wanted when tokens come back.
+        save({ tokens: true });
+      } else if (has && !was && state.tokens && !drawer.isOpen()) {
+        drawer.open();
+      }
+    },
+  });
+  $('tokens').addEventListener('click', () => drawer.toggle());
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menus.length === 0 && !openPin && !play && drawer.isOpen() && !e.defaultPrevented) {
+      if (drawerEl.contains(/** @type {Node} */ (e.target)) || !typing(e)) {
+        drawer.escape();
+      }
     }
   });
 

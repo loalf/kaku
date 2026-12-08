@@ -24,7 +24,7 @@ PAIRS=(
   "LICENSE vscode/LICENSE"
   "docs/logo/kaku-icon-180.png viewer/welcome/icon.png"
 )
-for f in preview.html preview.css preview.js viewport.js layers.js; do
+for f in preview.html preview.css preview.js viewport.js layers.js tokens.js; do
   PAIRS+=("vscode/media/$f src/serve/web/$f")
 done
 

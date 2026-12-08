@@ -24,6 +24,7 @@ const COPIES: &[(&str, &str)] = &[
     ("vscode/media/preview.js", "src/serve/web/preview.js"),
     ("vscode/media/viewport.js", "src/serve/web/viewport.js"),
     ("vscode/media/layers.js", "src/serve/web/layers.js"),
+    ("vscode/media/tokens.js", "src/serve/web/tokens.js"),
     ("docs/logo/kaku-icon-180.png", "viewer/welcome/icon.png"),
 ];
 

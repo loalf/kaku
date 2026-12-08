@@ -521,6 +521,7 @@ class Preview implements vscode.Disposable {
 ${this.manager.body}
 <script nonce="${nonce}" src="${media('layers.js')}"></script>
 <script nonce="${nonce}" src="${media('viewport.js')}"></script>
+<script nonce="${nonce}" src="${media('tokens.js')}"></script>
 <script nonce="${nonce}" src="${media('preview.js')}"></script>
 </body>
 </html>`;

@@ -50,6 +50,7 @@ const ASSETS: &[(&str, &str, &str)] = &[
     ("host.css", CSS, include_str!("web/host.css")),
     ("layers.js", JS, include_str!("web/layers.js")),
     ("viewport.js", JS, include_str!("web/viewport.js")),
+    ("tokens.js", JS, include_str!("web/tokens.js")),
     ("preview.js", JS, include_str!("web/preview.js")),
     ("preview.css", CSS, include_str!("web/preview.css")),
 ];
@@ -378,6 +379,7 @@ impl Shared {
 {BODY}<script src="/media/host.js"></script>
 <script src="/media/layers.js"></script>
 <script src="/media/viewport.js"></script>
+<script src="/media/tokens.js"></script>
 <script src="/media/preview.js"></script>
 </body>
 </html>

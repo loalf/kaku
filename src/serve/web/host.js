@@ -1,7 +1,8 @@
 // kaku serve's stand-in for VS Code. The preview (preview.js) talks to its
 // host in messages, as in the extension's webview; here the host is this
 // script, which asks the server for what the extension asks the CLI:
-// renders, the page and theme lists, and lint's findings. It redraws when
+// renders, the page and theme lists, lint's findings and the design tokens
+// (and writes a token's new value). It redraws when
 // the server says the file changed, and lists the findings when the
 // problems badge is clicked. It copies and exports what the right-click
 // menu asks for: the server saves an export where the app says, or sends
@@ -25,6 +26,8 @@
   let listed = false;
   let themes = [];
   let activeTheme;
+  /** Token values the Tokens drawer is trying, not yet written: `SET:NAME=VALUE`. */
+  let trying = [];
   /** The requests under way, so that a newer one replaces them. */
   const pending = {};
 
@@ -88,7 +91,7 @@
           state: state(),
           capabilities: fixed
             ? { goToLine: false, revealFile: false, penpot: false, detail: false, exports: false }
-            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true },
+            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true, editTokens: config.kaku },
         });
         refresh();
         break;
@@ -102,6 +105,7 @@
         send({ type: 'state', state: state() });
         render();
         lint();
+        void tokens();
         break;
       case 'showProblems':
         toggleFindings();
@@ -111,6 +115,14 @@
         break;
       case 'detail':
         void detail(m);
+        break;
+      case 'tryTokens':
+        trying = Array.isArray(m.tokens) ? m.tokens.map(String) : [];
+        void render();
+        void tokens();
+        break;
+      case 'setToken':
+        void setToken(m);
         break;
       case 'revealFile':
         act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
@@ -205,7 +217,10 @@
 
   // ---- Asking the server ---------------------------------------------------
 
-  /** GET `path` with `params` as JSON; undefined when a newer `path` replaced it. */
+  /**
+   * GET `path` with `params` as JSON; undefined when a newer `path` replaced
+   * it. The token values being tried go with every request.
+   */
   async function ask(path, params) {
     if (fixed) {
       return answer(path, params);
@@ -217,6 +232,9 @@
       if (v !== undefined && v !== null && v !== '') {
         url.searchParams.set(k, v);
       }
+    }
+    for (const t of trying) {
+      url.searchParams.append('token', t);
     }
     try {
       const response = await fetch(url, { signal: abort.signal, cache: 'no-store' });
@@ -245,7 +263,12 @@
     };
     index ??= await get('index.json');
     const key = `${params.target ?? ''}|${params.theme ?? ''}`;
-    const file = { '/api/lists': index.lists, '/api/lint': index.lint[params.theme ?? ''], '/api/render': index.render[key] }[path];
+    const file = {
+      '/api/lists': index.lists,
+      '/api/lint': index.lint[params.theme ?? ''],
+      '/api/tokens': index.tokens?.[params.theme ?? ''],
+      '/api/render': index.render[key],
+    }[path];
     if (!file) {
       return path === '/api/render'
         ? { ok: false, text: 'This view was not drawn for the website. Open the drawing with kaku serve to see it.' }
@@ -262,6 +285,48 @@
     void list();
     void render();
     void lint();
+    void tokens();
+  }
+
+  /**
+   * The drawing's tokens, for the Tokens drawer: none for a .penpot file;
+   * on the website, those the site was built with, to read only.
+   */
+  async function tokens() {
+    if (!config.kaku) {
+      return;
+    }
+    let r;
+    try {
+      r = await ask('/api/tokens', { theme });
+    } catch {
+      return;
+    }
+    // A drawing that doesn't parse keeps its last list.
+    if (r?.ok) {
+      send({ type: 'tokens', list: r, file: config.file });
+    }
+  }
+
+  /** Write a token's value, as the drawer asks: the server changes its line. */
+  async function setToken(m) {
+    let r;
+    try {
+      r = await act('/api/tokens/edit', { token: m.token });
+    } catch {
+      r = { ok: false, text: STOPPED };
+    }
+    // Once written the file says it: nothing left to try for it.
+    const key = String(m.token).split('=')[0];
+    trying = trying.filter((t) => t.split('=')[0] !== key);
+    send({
+      type: 'tokenSet',
+      ok: !!r.ok,
+      text: r.ok ? (m.isUndo ? `Put back ${m.label}` : `Changed ${m.label}${r.file ? ` in ${r.file.split(/[\\/]/).pop()}` : ''}`) : r.text,
+      token: m.token,
+      undo: m.isUndo ? undefined : m.undo,
+      label: m.label,
+    });
   }
 
   async function render() {

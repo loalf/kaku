@@ -887,7 +887,7 @@ class Site:
         web = ROOT / "src" / "serve" / "web"
         assets = self.out / "assets" / "preview"
         assets.mkdir(parents=True)
-        for f in ("preview.css", "host.css", "host.js", "layers.js", "viewport.js", "preview.js"):
+        for f in ("preview.css", "host.css", "host.js", "layers.js", "viewport.js", "tokens.js", "preview.js"):
             shutil.copy(web / f, assets / f)
         shutil.copy(SITE / "src" / "viewer.css", assets / "viewer.css")
         body = (web / "preview.html").read_text()
@@ -927,6 +927,7 @@ class Site:
 {body}<script src="{root}assets/preview/host.js"></script>
 <script src="{root}assets/preview/layers.js"></script>
 <script src="{root}assets/preview/viewport.js"></script>
+<script src="{root}assets/preview/tokens.js"></script>
 <script src="{root}assets/preview/preview.js"></script>
 </body>
 </html>
@@ -974,9 +975,13 @@ class Site:
             if not listed.get("targets"):
                 fail(f"{ex['src']} doesn't compile")
             themes = [""] + (listed.get("themes") or [])
-            index = {"lists": keep(lists), "lint": {}, "render": {}, "targets": listed["targets"]}
+            index = {"lists": keep(lists), "lint": {}, "tokens": {}, "render": {}, "targets": listed["targets"]}
             for theme in themes:
                 index["lint"][theme] = keep(ask("/api/lint", theme=theme))
+                # The Tokens drawer, read-only: only for drawings with tokens.
+                tokens = ask("/api/tokens", theme=theme)
+                if json.loads(tokens).get("tokens"):
+                    index["tokens"][theme] = keep(tokens)
                 for t in [""] + [t["id"] for t in listed["targets"]]:
                     body = ask("/api/render", target=t, theme=theme)
                     if not json.loads(body).get("ok"):
