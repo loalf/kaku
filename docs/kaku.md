@@ -466,28 +466,41 @@ kept on purpose).
 `kaku describe` shows each layer's lines under it. `kaku handoff` gathers
 them screen by screen, for whoever builds the design: what each screen is
 for, which lines lead to it, what its parts do and where they lead, the
-flows, and the lines of the components it uses (`-n Board` or `-n Page`
-for one part, `--format json` for a program). Penpot and Figma exports
-leave them out.
+flows, the screens nothing leads to, and the lines of the components it
+uses (`-n Board` or `-n Page` for one part, `--format json` for a
+program). A line many screens share, such as a header's link to the cart,
+is listed once, with the screens it is on. Penpot and Figma exports leave
+them out.
 
-The preview (VS Code, `kaku serve`, kaku-viewer) shows them too: *Notes*
-pins each layer that has lines, *Flows* draws an arc for each way from a
-screen to a board (straight to the screen next to it, onward in a lane
-above the screens, back in one below them, to another row along the gaps
-between rows and the left margin; one arc for all the ways from a screen
-to a board; a link a component
-gives three screens or more, like a header's, is a tag on its board's
-name instead ("from 9 screens"); point at a screen to bring its arcs forward, or at
-a tag for its links), and *Play* (▷, or *Play from here* on a screen's menu) shows one
-screen at a time and follows the lines. With several flows on the page,
-▷ asks which one to play. A click on a layer with an `on click` line
-goes where it says, a board opened with `open` lies over the
-screen (at its bottom when it is as wide, like a sheet, centred
-otherwise), `hover`, `key=` and `after=` lines run too, and each `when`
-line is a button in Play's bar. `url` and `set` lines only say what they
-would do. Escape stops. In VS Code, hovering `go BOARD` shows that
-screen, a screen's name what leads to it and from it, and a `use` line's
-component the lines its copies have.
+The preview (VS Code, `kaku serve`, kaku-viewer) shows them too, with
+three buttons in its toolbar:
+
+- *Notes* pins each layer that has lines. Point at a pin for its first
+  line; click it for a card with all of them.
+- *Flows* names each screen above it and draws an arc for each way from a
+  screen to a board: straight across the gap to the screen next to it,
+  onward in a lane above the row, back in one below it, and to another
+  row along the gaps between rows and the left margin. All the ways from
+  one screen to one board are one arc (`key Enter · click`). A link a
+  component gives three screens or more, like a header's, is a tag on its
+  board's name instead ("from 9 screens"). Point at a screen to bring its
+  arcs forward, or at a tag for its links. A flow's chip over its first
+  screen ("Sign in") plays that flow when clicked.
+- *Play* (▷, or *Play from here* on a screen's menu) shows one screen at
+  a time and follows the lines, onto other pages too. With several flows
+  on the page, ▷ asks which one to play. A click on a layer with an
+  `on click` line goes where it says, a board opened with `open` lies over
+  the screen (at its bottom when it is as wide, like a sheet, centred
+  otherwise), `hover`, `key=` and `after=` lines run too, and each `when`
+  line is a button in Play's bar. `url` and `set` lines only say what
+  they would do. A click on nothing flashes what can be clicked; Escape
+  stops.
+
+In VS Code, hovering `go BOARD` shows that screen, a screen's name what
+leads to it and from it, and a `use` line's component the lines its
+copies have. `docs/examples/habits/habits.kaku` (small) and
+`docs/examples/oddclay/oddclay.kaku` (a shop on two pages) are drawings
+with their lines, to play in the preview.
 
 ## What lint checks
 

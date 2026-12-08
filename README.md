@@ -240,6 +240,7 @@ kaku check drawing.kaku -e drawing.png    # lint, then an 800px preview if no er
 kaku drawing.kaku -e drawing.png          # render directly
 kaku describe drawing.kaku                # the drawing as text: boxes, gaps, contrast
 kaku stats drawing.kaku                   # how it is built: tokens, components, layouts
+kaku handoff drawing.kaku                 # its notes and interactions, screen by screen
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 kaku build drawing.kaku -o drawing.penpot # a Penpot file
 kaku figma drawing.kaku                   # for the Figma plugin
@@ -287,6 +288,13 @@ Beyond shapes, `.kaku` has:
   drawing that imports it, and findings in it point at it
   (`design-system.kaku:42: warning: ...`). `kaku serve` and the VS Code
   preview redraw when an imported file is saved.
+- **Notes and interactions**: `note`, `on` and `when` lines say what a
+  screen or a part is for and where each click, hover, key or timer leads
+  (`on Continue click go "Verify"`), and `start=` marks where a flow
+  begins. `kaku handoff` gathers them screen by screen for whoever builds
+  the design, and the preview pins them, draws the flows between the
+  screens and plays them, one screen at a time
+  ([docs/examples/habits](docs/examples/habits/habits.kaku)).
 
 The format is taught by example in [docs/kaku.md](docs/kaku.md) and defined
 precisely in [docs/spec.md](docs/spec.md).
@@ -426,7 +434,10 @@ says what carries over.
 The [kaku extension](https://marketplace.visualstudio.com/items?itemName=loalf.kaku-lang)
 opens `.kaku` files as a live preview that follows unsaved edits, where a
 click on a layer selects its line, and adds highlighting and lint findings
-as problems. Install it from the Marketplace (or from the
+as problems. When a drawing has `note`, `on` and `when` lines, *Notes*
+pins them on the layers, *Flows* draws the ways between its screens and
+*Play* shows one screen at a time, following them as you click. Install
+it from the Marketplace (or from the
 `kaku-vscode.vsix` in each release), along with the `kaku` command it runs:
 
 ```sh
@@ -568,7 +579,8 @@ or converted with [svg2pdf](https://github.com/typst/svg2pdf) for PDF.
 - Text without a stored layout can wrap differently from Penpot in edge cases.
 - Characters the text's font doesn't have (for example Cherokee or Amharic
   in a Latin font) can come out as boxes, even when a system font has them.
-- Prototyping, interactions and the shapes' own export presets are ignored.
+- In `.penpot` files, Penpot's prototype interactions and the shapes' own
+  export presets are ignored.
 
 ## Development
 

@@ -58,8 +58,9 @@ drawings in VS Code. You get:
   (point at a screen to bring its arcs forward, or at a tag for its
   links), and *Play* shows one screen at a time and follows the
   lines as you click, hover and press keys, onto other pages too. With
-  several flows (`start=`) on the page, *Play* asks which one; *Play from
-  here*, in a screen's right-click menu, starts anywhere. A click on
+  several flows (`start=`) on the page, *Play* asks which one; a flow's chip
+  over its first screen plays that flow, and *Play from here*, in a
+  screen's right-click menu, starts anywhere. A click on
   nothing flashes what can be clicked; Escape stops.
 - **Hovers.** In the code, hover `go BOARD` or `open BOARD` to see that
   screen (its size, notes, what it leads to and what leads to it), a

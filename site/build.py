@@ -70,6 +70,7 @@ PAGES = [
             ("docs/kaku.md", "Colours"), ("docs/kaku.md", "Options"),
             ("docs/kaku.md", "Styles, pages, file")]),
         ("imports", "Imports", [("docs/kaku.md", "Imports")]),
+        ("notes-and-interactions", "Notes, flows and Play", [("docs/kaku.md", "Notes and interactions")]),
     ]),
     ("Checking", [
         ("lint", "Lint and check", [("docs/kaku.md", "What lint checks")]),
@@ -148,7 +149,7 @@ EXAMPLES = [
 
 KAKU_KEYWORDS = set(
     "board component group rect ellipse circle poly line path text image use variant "
-    "tokens theme style palette page file import".split())
+    "tokens theme style palette page file import note on when".split())
 TOKEN_TYPES = set(
     "color spacing radius sizing dimension number opacity typography font-family "
     "font-weight font-size letter-spacing border-width rotation".split())

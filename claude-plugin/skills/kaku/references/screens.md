@@ -159,6 +159,11 @@ board "02 Verify" 390x844
 - `kaku lint` catches a `go` to a board that doesn't exist; `kaku handoff`
   lists, among the flows, the screens nothing leads to: link them or say
   why they are on their own.
+- To try the flow, the user opens the drawing in the preview (VS Code, or
+  `kaku serve F.kaku` with any editor): *Flows* draws the arcs between the
+  screens, and *Play*, or a flow's chip over its first screen, shows one
+  screen at a time and follows the lines as they click. Tell them so when
+  the screens are done; it is theirs to click through, not yours.
 
 ## From mockup to code
 

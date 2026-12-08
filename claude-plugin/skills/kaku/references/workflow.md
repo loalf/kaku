@@ -19,7 +19,8 @@ kaku makes design artefacts, not app or site code, though its tokens and
 specs feed straight into that work. A drawing of screens also says how
 they behave: `note`, `on` and `when` lines (`kaku help notes`) record
 where each button leads and what each screen is for, and `kaku handoff`
-prints them for whoever builds it. kaku doesn't play them as a prototype.
+prints them for whoever builds it. The preview (VS Code, `kaku serve`)
+draws the flows between the screens and plays them as a prototype.
 What the format can't do (in layouts, variants, gradients, the Figma
 export) `kaku.md` says next to each feature.
 
