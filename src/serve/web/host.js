@@ -1,8 +1,8 @@
 // kaku serve's stand-in for VS Code. The preview (preview.js) talks to its
 // host in messages, as in the extension's webview; here the host is this
 // script, which asks the server for what the extension asks the CLI:
-// renders, the page and theme lists, lint's findings and the design tokens
-// (and writes a token's new value). It redraws when
+// renders, the page and theme lists, lint's findings, the design tokens
+// (and writes a token's new value) and the fonts kaku can find. It redraws when
 // the server says the file changed, and lists the findings when the
 // problems badge is clicked. It copies and exports what the right-click
 // menu asks for: the server saves an export where the app says, or sends
@@ -91,7 +91,7 @@
           state: state(),
           capabilities: fixed
             ? { goToLine: false, revealFile: false, penpot: false, detail: false, exports: false }
-            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true, editTokens: config.kaku },
+            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true, editTokens: config.kaku, fonts: config.kaku },
         });
         refresh();
         break;
@@ -123,6 +123,18 @@
         break;
       case 'setToken':
         void setToken(m);
+        break;
+      case 'fonts':
+        void fonts();
+        break;
+      case 'fontSample':
+        void fontSample(m.family);
+        break;
+      case 'copyFont':
+        void copyFont(m.family);
+        break;
+      case 'openFonts':
+        void openFonts();
         break;
       case 'revealFile':
         act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
@@ -327,6 +339,71 @@
       undo: m.isUndo ? undefined : m.undo,
       label: m.label,
     });
+  }
+
+  // ---- Fonts, for the Tokens drawer's font picker -----------------------------
+
+  /** GET `path` as JSON, beside the other requests: none replaces another. */
+  async function get(path, params) {
+    const url = new URL(path, location.href);
+    for (const [k, v] of Object.entries(params)) {
+      url.searchParams.set(k, v);
+    }
+    const response = await fetch(url, { cache: 'no-store' });
+    return response.json();
+  }
+
+  /** The fonts kaku can find for the drawing: its folders, Google Fonts, this computer. */
+  async function fonts() {
+    try {
+      send({ type: 'fontList', list: await get('/api/fonts', {}) });
+    } catch {
+      // The picker keeps saying it is looking.
+    }
+  }
+
+  /** A font file to show `family`'s name in its own face. */
+  async function fontSample(family) {
+    let r;
+    try {
+      r = await get('/api/fonts/sample', { family });
+    } catch {
+      r = { ok: false };
+    }
+    send({ type: 'fontFace', family, ok: !!r.ok, data: r.data });
+  }
+
+  async function copyFont(family) {
+    toast('busy', `Copying ${family} into fonts/…`);
+    let r;
+    try {
+      r = await act('/api/fonts/copy', { family });
+    } catch {
+      toast('error', STOPPED);
+      return;
+    }
+    if (r.ok) {
+      toast('ok', `Copied ${family} into fonts/: ${r.files} file${r.files === 1 ? '' : 's'}`);
+      void fonts();
+    } else {
+      toast('error', `Could not copy ${family}: ${r.text}`);
+    }
+  }
+
+  async function openFonts() {
+    let r;
+    try {
+      r = await act('/api/fonts/open', {});
+    } catch {
+      toast('error', STOPPED);
+      return;
+    }
+    if (!r.ok && r.dir) {
+      // No file manager to show it in: say where it is.
+      toast('ok', `The fonts folder is ${r.dir}`);
+    } else if (!r.ok) {
+      toast('error', r.text);
+    }
   }
 
   async function render() {

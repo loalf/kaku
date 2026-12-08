@@ -18,7 +18,7 @@ guide's section (docs/kaku.md), or with --spec the specification's
   variants      2.2 KB  variant: one component in several versions; picking one with use
   layout        3.1 KB  layout=row|column|grid: gap, padding, fill and hug, alignment
   grid          1.4 KB  layout=grid: cols=, rows=, col=, row=, span=
-  tokens        4.0 KB  design tokens: sets, types, {references}, maths, themes
+  tokens        4.2 KB  design tokens: sets, types, {references}, maths, themes
   themes        0.8 KB  theme: which token sets apply; --theme
   imports       1.4 KB  import: share tokens, themes, styles and components between files
   checks        4.6 KB  what kaku lint checks; kaku check, --diff, --crop, --around

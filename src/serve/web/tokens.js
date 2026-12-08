@@ -354,6 +354,129 @@
     }
   }
 
+  // ---- Fonts --------------------------------------------------------------------
+
+  /** The kinds a Google family is filtered by: Handwriting goes with Display. */
+  const FONT_KINDS = [
+    ['all', 'All'],
+    ['sans', 'Sans'],
+    ['serif', 'Serif'],
+    ['display', 'Display'],
+    ['mono', 'Mono'],
+  ];
+
+  function fontKind(category) {
+    return (
+      { 'Sans Serif': 'sans', Serif: 'serif', Display: 'display', Handwriting: 'display', Monospace: 'mono' }[category] || 'display'
+    );
+  }
+
+  function sameFamily(a, b) {
+    return String(a).toLowerCase() === String(b).toLowerCase();
+  }
+
+  /**
+   * Where kaku takes `family` from, in its own order: a fonts folder,
+   * Google Fonts (or kaku's cache of it), this computer; else 'missing'.
+   * Undefined until the list has come.
+   */
+  function fontSource(fonts, family) {
+    if (!fonts || !family) {
+      return undefined;
+    }
+    if (fonts.folders.some((f) => f.families.some((x) => sameFamily(x.family, family)))) {
+      return 'folder';
+    }
+    if ((fonts.google.families || []).some((x) => sameFamily(x.family, family)) || fonts.cached.some((x) => sameFamily(x, family))) {
+      return 'google';
+    }
+    if (fonts.system.some((x) => sameFamily(x.family, family))) {
+      return 'system';
+    }
+    return 'missing';
+  }
+
+  /**
+   * The picker's groups, in kaku's order, each font in the first that has
+   * it: those the drawing uses (`used`), the fonts folders, Google Fonts
+   * (of `kind`), this computer. Rows match `query` in their name.
+   * Each row: {family, weights, source, category?}.
+   */
+  function fontGroups(fonts, used, query, kind) {
+    const q = String(query || '')
+      .trim()
+      .toLowerCase();
+    const hit = (family) => !q || family.toLowerCase().includes(q);
+    const seen = new Set();
+    const take = (family) => {
+      const k = family.toLowerCase();
+      if (seen.has(k)) {
+        return false;
+      }
+      seen.add(k);
+      return true;
+    };
+    const google = fonts.google.families || fonts.cached.map((family) => ({ family, weights: [] }));
+    const find = (family) =>
+      fonts.folders.flatMap((f) => f.families).find((x) => sameFamily(x.family, family)) ||
+      google.find((x) => sameFamily(x.family, family)) ||
+      fonts.system.find((x) => sameFamily(x.family, family));
+    const groups = [];
+    const drawing = [];
+    for (const family of used) {
+      if (hit(family) && take(family)) {
+        const found = find(family);
+        drawing.push({ family: found?.family || family, weights: found?.weights || [], source: fontSource(fonts, family) });
+      }
+    }
+    groups.push({ id: 'drawing', label: 'In this drawing', rows: drawing });
+    for (const folder of fonts.folders) {
+      const rows = folder.families.filter((x) => hit(x.family) && take(x.family)).map((x) => ({ ...x, source: 'folder' }));
+      groups.push({ id: `folder:${folder.dir}`, label: `Fonts folder · ${folderName(folder.dir)}`, rows });
+    }
+    const googleRows = google
+      .filter((x) => (kind === 'all' || !kind || !x.category || fontKind(x.category) === kind) && hit(x.family) && take(x.family))
+      .map((x) => ({ ...x, source: 'google' }));
+    const kindLabel = FONT_KINDS.find(([k]) => k === kind && k !== 'all')?.[1].toLowerCase();
+    groups.push({
+      id: 'google',
+      label: fonts.google.families
+        ? `Google Fonts · ${googleRows.length.toLocaleString('en')}${kindLabel ? ` ${kindLabel}` : ''}`
+        : 'Google Fonts · downloaded',
+      rows: googleRows,
+    });
+    const system = fonts.system.filter((x) => hit(x.family) && take(x.family)).map((x) => ({ ...x, source: 'system' }));
+    groups.push({ id: 'system', label: 'On this computer only', rows: system });
+    return groups.filter((g) => g.rows.length > 0 || g.id === 'google');
+  }
+
+  /** The last part of a folder's path, with a slash: `fonts/`. */
+  function folderName(dir) {
+    const parts = String(dir).split(/[\\/]/).filter(Boolean);
+    return `${parts[parts.length - 1] || dir}/`;
+  }
+
+  /** How many fonts the search field searches, for its placeholder. */
+  function fontCount(fonts) {
+    const all = new Set();
+    for (const f of fonts.folders) {
+      for (const x of f.families) {
+        all.add(x.family.toLowerCase());
+      }
+    }
+    for (const x of fonts.google.families || fonts.cached.map((family) => ({ family }))) {
+      all.add(x.family.toLowerCase());
+    }
+    for (const x of fonts.system) {
+      all.add(x.family.toLowerCase());
+    }
+    return all.size;
+  }
+
+  exports.fontKind = fontKind;
+  exports.fontSource = fontSource;
+  exports.fontGroups = fontGroups;
+  exports.fontCount = fontCount;
   exports.sections = sections;
   exports.matches = matches;
   exports.summary = summary;
@@ -488,6 +611,23 @@
     let dragging = false;
     /** A list that came while dragging, drawn when the drag ends. */
     let deferred;
+
+    /** What the host found: undefined until asked and answered. */
+    let fonts;
+    let fontsAsked = false;
+    let fontQuery = '';
+    let fontKindShown = 'all';
+    let fontScroll = 0;
+    /** Rows shown per group, past the first: "Show more" adds to it. */
+    const fontShown = new Map();
+    /** Fonts loaded for the rows, by family in lower case: {name} once loaded, {failed}, or {waiting: Set of elements}. */
+    const faces = new Map();
+    const sampleQueue = [];
+    let sampling = 0;
+    let faceCount = 0;
+    /** Whether the font tried came from the keyboard: leaving the list puts it back. */
+    let fontKeyTried = false;
+    const FONT_ROWS = 60;
 
     const count = el('span.drawer-count');
     const filter = el('input.drawer-filter-input', {
@@ -680,7 +820,10 @@
     /** Whether the drawer is in use: a drag, or a field being typed in. Lists wait for it. */
     function busy() {
       const a = document.activeElement;
-      return dragging || (a instanceof HTMLInputElement && a.classList.contains('field-input') && root.contains(a));
+      return (
+        dragging ||
+        (a instanceof HTMLInputElement && (a.classList.contains('field-input') || a.classList.contains('font-search-input')) && root.contains(a))
+      );
     }
 
     function take(m) {
@@ -1705,15 +1848,7 @@
     }
 
     function fontEditor(t, def, part) {
-      const families = new Set();
-      for (const o of list.tokens) {
-        if (o.type === 'font-family' && typeof o.value === 'string') {
-          families.add(o.value);
-        }
-        if (o.class === 'typography' && o.value?.font) {
-          families.add(o.value.font);
-        }
-      }
+      const used = usedFonts();
       const id = `fonts-${part || 'family'}`;
       let dl = document.getElementById(id);
       if (!dl) {
@@ -1721,10 +1856,343 @@
         root.append(dl);
       }
       const refs = list.tokens.filter((o) => o.type === 'font-family' && o.name !== t.name).map((o) => `{${o.name}}`);
-      dl.replaceChildren(...[...families, ...refs].map((f) => el('option', { value: f })));
+      dl.replaceChildren(...[...used, ...refs].map((f) => el('option', { value: f })));
       const field = textField(t, def, part, { datalist: id, label: 'Font family' });
       const box = el('div.font-editor', {}, field, errorOf(t, def, part));
-      ctx.fontPicker?.(box, { token: t, def, part, current: current(t, def, part), tryValue: (v) => tryValue(t, def.set, part, v), write: (v) => write(t, def, part, v), cancel: () => untry(t, def.set, part) });
+      if (ctx.caps().fonts) {
+        box.append(fontCallout(t, def, part), fontPicker(t, def, part, used));
+      }
+      return box;
+    }
+
+    /** The families the drawing's tokens name. */
+    function usedFonts() {
+      const families = new Set();
+      for (const o of list.tokens) {
+        if (o.type === 'font-family' && typeof o.value === 'string') {
+          families.add(o.value);
+        }
+        if (o.class === 'typography' && typeof o.value?.font === 'string') {
+          families.add(o.value.font);
+        }
+      }
+      return [...families];
+    }
+
+    // ---- The font picker ----------------------------------------------------------
+
+
+    function askFonts() {
+      if (!fontsAsked) {
+        fontsAsked = true;
+        ctx.post({ type: 'fonts' });
+      }
+    }
+
+    /** The host's list of fonts: the pickers show it. */
+    function takeFonts(m) {
+      fonts = m.list || undefined;
+      if (isOpen()) {
+        if (busy()) {
+          deferred ??= { list, file: fileName };
+        } else {
+          draw();
+        }
+      }
+    }
+
+    /** Show `family` in its own face in `e`: at once when loaded, else once its sample comes. */
+    function inFace(e, row) {
+      if (row.source === 'system') {
+        e.style.fontFamily = cssFont(row.family);
+        return;
+      }
+      const k = row.family.toLowerCase();
+      const face = faces.get(k);
+      if (face?.name) {
+        e.style.fontFamily = `"${face.name}", ${cssFont(row.family)}`;
+        return;
+      }
+      if (face?.failed) {
+        return;
+      }
+      if (face) {
+        face.waiting.add(e);
+        return;
+      }
+      faces.set(k, { waiting: new Set([e]) });
+      sampleQueue.push(row.family);
+      nextSample();
+    }
+
+    /** At most a few samples asked for at once: rows load as they scroll into view. */
+    function nextSample() {
+      while (sampling < 4 && sampleQueue.length > 0) {
+        sampling++;
+        ctx.post({ type: 'fontSample', family: sampleQueue.shift() });
+      }
+    }
+
+    /** A sample from the host: a font for the rows that wait for it. */
+    async function takeFace(m) {
+      sampling = Math.max(0, sampling - 1);
+      nextSample();
+      const k = String(m.family).toLowerCase();
+      const face = faces.get(k);
+      if (!face?.waiting) {
+        return;
+      }
+      if (!m.ok || !m.data || typeof FontFace === 'undefined') {
+        faces.set(k, { failed: true });
+        return;
+      }
+      try {
+        const bytes = Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0));
+        const name = `kaku-face-${++faceCount}`;
+        const loaded = await new FontFace(name, bytes.buffer).load();
+        document.fonts.add(loaded);
+        faces.set(k, { name });
+        for (const e of face.waiting) {
+          e.style.fontFamily = `"${name}", ${cssFont(m.family)}`;
+        }
+      } catch {
+        faces.set(k, { failed: true });
+      }
+    }
+
+    /** What the drawing's font means for others, under its field: where kaku takes it from. */
+    function fontCallout(t, def, part) {
+      const family = String(part ? def.value?.[part] ?? '' : def.value ?? '').trim();
+      if (!fonts || !family || referenceIn(family)) {
+        return null;
+      }
+      const source = fontSource(fonts, family);
+      const google = (fonts.google.families || []).find((x) => sameFamily(x.family, family));
+      const weights = google?.weights.length;
+      const button = (label, onclick) => el('button.chip-button', { onclick }, label);
+      if (source === 'google') {
+        return el(
+          'div.callout',
+          {},
+          el('span.ico', { html: svg('info') }),
+          el(
+            'div',
+            {},
+            el('p', {}, `From Google Fonts${weights ? `: ${weights} weight${weights === 1 ? '' : 's'}` : ''}. kaku downloads what the drawing uses as it renders, wherever it is online.`),
+            button('Copy into fonts/', () => ctx.post({ type: 'copyFont', family: google?.family || family })),
+          ),
+        );
+      }
+      if (source === 'system') {
+        return el(
+          'div.callout.warn',
+          {},
+          el('span.ico', { html: svg('info') }),
+          el(
+            'div',
+            {},
+            el('p', {}, 'Only on this computer: elsewhere the drawing falls back to Source Sans Pro. Put its files in fonts/ to share it.'),
+            button('Open fonts/', () => ctx.post({ type: 'openFonts' })),
+          ),
+        );
+      }
+      if (source === 'missing' && !fonts.google.error) {
+        return el(
+          'div.callout.warn',
+          {},
+          el('span.ico', { html: svg('info') }),
+          el('div', {}, el('p', {}, `kaku finds no font called ${family}: it draws Source Sans Pro instead.`)),
+        );
+      }
+      return null;
+    }
+
+    /** The fonts kaku can find, in its order, each in its own face. */
+    function fontPicker(t, def, part, used) {
+      askFonts();
+      const k = key(def.set, t.name, part);
+      const box = el('div.font-picker');
+      if (!fonts) {
+        box.append(el('div.font-note', {}, 'Looking for fonts…'));
+        return box;
+      }
+      const search = el('input.font-search-input', {
+        type: 'search',
+        value: fontQuery,
+        placeholder: `Search ${fontCount(fonts).toLocaleString('en')} fonts`,
+        'aria-label': 'Search fonts',
+        spellcheck: 'false',
+        'data-key': `fontsearch:${k}`,
+      });
+      const kinds = el('div.font-kinds', { role: 'radiogroup', 'aria-label': 'Kinds of Google font' });
+      const listBox = el('div.font-list', { role: 'listbox', 'aria-label': 'Fonts' });
+      const written = String(part ? def.value?.[part] ?? '' : def.value ?? '');
+      const tried = trying.get(k);
+      const observer =
+        typeof IntersectionObserver === 'undefined'
+          ? undefined
+          : new IntersectionObserver(
+              (entries) => {
+                for (const entry of entries) {
+                  if (entry.isIntersecting) {
+                    observer.unobserve(entry.target);
+                    inFace(entry.target, entry.target.fontRow);
+                  }
+                }
+              },
+              { root: listBox, rootMargin: '120px 0px' },
+            );
+
+      const fill = () => {
+        observer?.disconnect();
+        const rows = [];
+        for (const g of fontGroups(fonts, used, fontQuery, fontKindShown)) {
+          rows.push(el('div.font-group', { role: 'presentation' }, g.label));
+          const limit = fontShown.get(g.id) || FONT_ROWS;
+          for (const r of g.rows.slice(0, limit)) {
+            const name = el('span.font-name', {}, r.family);
+            name.fontRow = r;
+            if (observer) {
+              observer.observe(name);
+            } else {
+              inFace(name, r);
+            }
+            const chosen = sameFamily(r.family, written);
+            const trial = tried !== undefined && sameFamily(r.family, tried) && !chosen;
+            rows.push(
+              el(
+                'button.font-row',
+                {
+                  role: 'option',
+                  'aria-selected': String(chosen),
+                  title: r.source === 'google' ? `${r.family}: from Google Fonts` : r.family,
+                  onhover: () => tryValue(t, def.set, part, r.family),
+                  onunhover: () => untry(t, def.set, part),
+                  onclick: () => {
+                    fontKeyTried = false;
+                    write(t, def, part, r.family);
+                  },
+                },
+                name,
+                trial ? el('span.font-trial', {}, 'Previewing') : null,
+                r.weights.length > 0 ? el('small.font-meta', {}, `${r.weights.length} weight${r.weights.length === 1 ? '' : 's'}`) : null,
+                chosen ? el('span.font-mark', {}, '✓') : null,
+              ),
+            );
+          }
+          if (g.rows.length > limit) {
+            rows.push(
+              el(
+                'button.font-more',
+                {
+                  onclick: () => {
+                    fontShown.set(g.id, limit + FONT_ROWS * 2);
+                    fill();
+                  },
+                },
+                `Show more · ${(g.rows.length - limit).toLocaleString('en')} left`,
+              ),
+            );
+          }
+        }
+        if (rows.length === 1 && fontQuery) {
+          rows.push(el('div.font-note', {}, `No font called “${fontQuery.trim()}”.`));
+        }
+        listBox.replaceChildren(...rows);
+      };
+      const drawKinds = () => {
+        kinds.replaceChildren(
+          ...FONT_KINDS.map(([kind, label]) =>
+            el(
+              `button.preset${kind === fontKindShown ? '.chosen' : ''}`,
+              {
+                role: 'radio',
+                'aria-checked': String(kind === fontKindShown),
+                onclick: () => {
+                  fontKindShown = kind;
+                  fontShown.delete('google');
+                  drawKinds();
+                  fill();
+                },
+              },
+              label,
+            ),
+          ),
+        );
+      };
+
+      search.addEventListener('input', () => {
+        fontQuery = search.value;
+        fontShown.clear();
+        listBox.scrollTop = 0;
+        fill();
+      });
+      search.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          listBox.querySelector('.font-row')?.focus();
+        } else if (e.key === 'Escape' && search.value) {
+          e.stopPropagation();
+          search.value = '';
+          fontQuery = '';
+          fill();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          listBox.querySelector('.font-row')?.click();
+        }
+      });
+      listBox.addEventListener('keydown', (e) => {
+        const rows = [...listBox.querySelectorAll('.font-row')];
+        const i = rows.indexOf(/** @type {any} */ (document.activeElement));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
+          if (next) {
+            next.focus();
+          } else if (e.key === 'ArrowUp') {
+            search.focus();
+          }
+        }
+      });
+      // Previewed by keyboard as by pointer: the focused row is tried.
+      listBox.addEventListener('focusin', (e) => {
+        const row = /** @type {any} */ (e.target).closest?.('.font-row');
+        const name = row?.querySelector('.font-name')?.fontRow?.family;
+        if (name && row.matches(':focus-visible')) {
+          fontKeyTried = true;
+          tryValue(t, def.set, part, name);
+        }
+      });
+      listBox.addEventListener('focusout', (e) => {
+        if (fontKeyTried && !listBox.contains(/** @type {Node} */ (e.relatedTarget))) {
+          fontKeyTried = false;
+          untry(t, def.set, part);
+        }
+      });
+      listBox.addEventListener('scroll', () => {
+        fontScroll = listBox.scrollTop;
+      });
+
+      if (fonts.google.families) {
+        drawKinds();
+      }
+      fill();
+      box.append(el('label.drawer-filter.font-search', {}, el('span.ico', { html: svg('search') }), search), fonts.google.families ? kinds : null, listBox);
+      if (fonts.google.error) {
+        box.append(
+          el(
+            'div.font-note',
+            {},
+            fonts.google.families
+              ? `Google Fonts' list may be out of date: ${fonts.google.error}.`
+              : `Can't reach Google Fonts (${fonts.google.error}): it lists the fonts kaku downloaded before; the rest come back when you are online.`,
+          ),
+        );
+      }
+      box.append(el('div.field-caption', {}, 'Point at a font to preview it on the canvas, click to use it.'));
+      requestAnimationFrame(() => {
+        listBox.scrollTop = fontScroll;
+      });
       return box;
     }
 
@@ -1797,6 +2265,8 @@
     return {
       take,
       written: onWritten,
+      fonts: takeFonts,
+      fontFace: takeFace,
       open,
       close,
       isOpen,

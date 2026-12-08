@@ -15,6 +15,13 @@ version number.
   and letting go changes that value on its line: an edit of the document
   in VS Code, the file in `kaku serve` and kaku-viewer, with Undo. The
   website's examples show the drawer, read-only.
+- A font token's editor lists the fonts kaku can find, each in its own
+  face and in kaku's order: the drawing's, its `fonts` folder's, Google
+  Fonts' (filtered by kind) and this computer's. Pointing
+  at one previews it on the canvas; a Google font can be copied into
+  `fonts/`, and a font only this computer has is flagged. `kaku fonts`
+  lists the same, and `--copy FAMILY` copies a Google family into the
+  drawing's `fonts` folder.
 - `kaku token` lists the tokens (`--format json` with each theme's value)
   and, with `--set [SET:]NAME[/PART]=VALUE`, changes one where it is
   written, after checking it in every theme. `--token` with the same

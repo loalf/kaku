@@ -1960,6 +1960,12 @@
       case 'tokenSet':
         drawer.written(m);
         break;
+      case 'fontList':
+        drawer.fonts(m);
+        break;
+      case 'fontFace':
+        void drawer.fontFace(m);
+        break;
       case 'lists':
         adopt(m.state);
         if (m.targets) {

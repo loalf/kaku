@@ -243,6 +243,7 @@ kaku describe drawing.kaku                # the drawing as text: boxes, gaps, co
 kaku stats drawing.kaku                   # how it is built: tokens, components, layouts
 kaku token drawing.kaku                   # its design tokens, their values and lines
 kaku token drawing.kaku --set color.brand=#0F766E --write  # change one where it is written
+kaku fonts drawing.kaku                   # the fonts it could use, and where kaku finds each
 kaku handoff drawing.kaku                 # its notes and interactions, screen by screen
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
 kaku build drawing.kaku -o drawing.penpot # a Penpot file
@@ -545,6 +546,14 @@ font files. They are looked up in this order:
 
 Brand fonts, and fonts uploaded to a Penpot team, go in the `fonts` folder:
 kaku finds them there, in the terminal and in the VS Code preview alike.
+
+`kaku fonts drawing.kaku` lists the families kaku can find for a drawing:
+its font folders, the Google Fonts catalogue (kept in the cache for a day),
+the families already downloaded and those installed on the system
+(`--format json` for scripts). `--copy FAMILY` copies a Google family's
+files into the drawing's `fonts` folder, so the drawing keeps them and
+renders the same offline. The preview's font picker, in the *Tokens*
+drawer, is built on it.
 
 kaku asks Google Fonts once which weights and styles a family comes in, and
 keeps the answer in the cache. A text in a weight the family lacks is drawn

@@ -26,6 +26,7 @@ use base64::Engine;
 
 use crate::diag::{self, Diag, Level};
 use crate::export::Format;
+use crate::fonts::list as font_list;
 use crate::geom::Rect;
 use crate::kaku::tokens::Override;
 use crate::lint::{self, Linted};
@@ -322,6 +323,8 @@ impl Shared {
                 "/api/export" => Response::json(&self.export(req)),
                 "/api/reveal" => Response::json(&self.reveal(req.param("path"))),
                 "/api/tokens/edit" => Response::json(&self.edit_token(req)),
+                "/api/fonts/copy" => Response::json(&self.copy_font(req.param("family"))),
+                "/api/fonts/open" => Response::json(&self.open_fonts()),
                 _ => Response::error(404, "not found"),
             };
         }
@@ -336,6 +339,8 @@ impl Shared {
             "/api/lists" => Response::json(&self.lists(&opts)),
             "/api/lint" => Response::json(&self.lint(&opts)),
             "/api/tokens" => Response::json(&self.tokens(&opts)),
+            "/api/fonts" => Response::json(&self.fonts()),
+            "/api/fonts/sample" => Response::json(&self.font_sample(req.param("family"))),
             path => match path
                 .strip_prefix("/media/")
                 .and_then(|name| ASSETS.iter().find(|(n, _, _)| *n == name))
@@ -678,6 +683,69 @@ impl Shared {
         }
     }
 
+    /// The fonts the drawing could use, for the font picker.
+    fn fonts(&self) -> serde_json::Value {
+        let input = self.input();
+        let mut list = font_list::list(
+            input.base_dir(),
+            &self.opts.fonts_dirs,
+            None,
+            self.opts.download,
+        );
+        list["ok"] = true.into();
+        list
+    }
+
+    /// A font file of `family` with the letters of its name, for the picker
+    /// to show the name in it.
+    fn font_sample(&self, family: Option<&str>) -> serde_json::Value {
+        let Some(family) = family else {
+            return serde_json::json!({ "ok": false, "text": "which family?" });
+        };
+        let dirs = self.opts.font_options(&self.input()).extra_dirs;
+        match font_list::sample(family, family, &dirs, None, self.opts.download) {
+            Ok((bytes, mime)) => serde_json::json!({
+                "ok": true,
+                "family": family,
+                "mime": mime,
+                "data": base64::engine::general_purpose::STANDARD.encode(bytes),
+            }),
+            Err(e) => {
+                serde_json::json!({ "ok": false, "family": family, "text": format!("{e:#}") })
+            }
+        }
+    }
+
+    /// Copy a Google family into the drawing's fonts folder.
+    fn copy_font(&self, family: Option<&str>) -> serde_json::Value {
+        let Some(family) = family else {
+            return serde_json::json!({ "ok": false, "text": "which family?" });
+        };
+        let dest = font_list::fonts_folder(self.input().base_dir());
+        match font_list::copy_into(family, &dest, None, self.opts.download) {
+            Ok(files) => {
+                serde_json::json!({ "ok": true, "files": files.len(), "dir": dest.display().to_string() })
+            }
+            Err(e) => serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
+        }
+    }
+
+    /// Show the drawing's fonts folder (made if missing) in the file
+    /// manager, where the app can; otherwise say where it is.
+    fn open_fonts(&self) -> serde_json::Value {
+        let dir = font_list::fonts_folder(self.input().base_dir());
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            return serde_json::json!({ "ok": false, "text": format!("cannot make {}: {e}", dir.display()) });
+        }
+        match &self.saver {
+            Some(saver) => {
+                saver.reveal(&dir);
+                serde_json::json!({ "ok": true, "dir": dir.display().to_string() })
+            }
+            None => serde_json::json!({ "ok": false, "dir": dir.display().to_string() }),
+        }
+    }
+
     /// Show a file this server saved, in the file manager.
     fn reveal(&self, path: Option<&str>) -> serde_json::Value {
         let path = path.map(PathBuf::from);
@@ -941,6 +1009,57 @@ mod tests {
         assert!(
             post(&url, "/api/tokens/edit?token=radius.r%3D2", false).starts_with("HTTP/1.1 403")
         );
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn lists_shows_and_copies_fonts() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("fonts")).unwrap();
+        let font = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/docs/examples/tabooki/fonts/RethinkSans-Regular.ttf"
+        );
+        std::fs::copy(font, dir.join("fonts/RethinkSans-Regular.ttf")).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(&path, "board Card 200x100 #FFFFFF\n").unwrap();
+        let opts = open::Options {
+            download: false,
+            ..open::Options::default()
+        };
+        let server = Server::bind(&path, opts, 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+
+        // The drawing's fonts folder, with what is in it.
+        let list = body(&get(&url, "/api/fonts", &host));
+        assert_eq!(list["ok"], true, "{list}");
+        assert_eq!(list["folders"][0]["families"][0]["family"], "Rethink Sans");
+        assert!(list["fontsDir"].as_str().unwrap().ends_with("fonts"));
+        // A sample of a folder's font is its file.
+        let sample = body(&get(&url, "/api/fonts/sample?family=Rethink%20Sans", &host));
+        assert_eq!(sample["ok"], true, "{sample}");
+        assert_eq!(sample["mime"], "font/ttf");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(sample["data"].as_str().unwrap())
+            .unwrap();
+        assert_eq!(bytes, std::fs::read(font).unwrap());
+        // With downloads off, nothing is fetched for one kaku doesn't have.
+        let copied = body(&post(&url, "/api/fonts/copy?family=Not%20A%20Font", true));
+        assert_eq!(copied["ok"], false, "{copied}");
+        assert!(
+            copied["text"]
+                .as_str()
+                .unwrap()
+                .contains("downloads are off")
+        );
+        // Only this page may copy.
+        assert!(post(&url, "/api/fonts/copy?family=Lora", false).starts_with("HTTP/1.1 403"));
         drop(handle);
         std::fs::remove_dir_all(&dir).ok();
     }

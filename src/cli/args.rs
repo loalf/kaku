@@ -459,6 +459,31 @@ pub(crate) enum Command {
         #[command(flatten)]
         fonts: FontArgs,
     },
+    /// List the fonts a drawing could use, in the order kaku looks for a
+    /// family: its font folders, Google Fonts (the catalogue, kept for a
+    /// day), then this computer's. With --sample, a font file of a family
+    /// for a picker to show its name in; with --copy, a Google family's
+    /// files copied into the drawing's fonts folder, so it travels with it.
+    Fonts {
+        /// The drawing (only its folder matters), or `-` with --stdin-filename.
+        input: PathBuf,
+        /// Write a font file of FAMILY that has at least the letters of its name.
+        #[arg(long, value_name = "FAMILY", conflicts_with = "copy")]
+        sample: Option<String>,
+        /// Copy FAMILY from Google Fonts (or kaku's cache) into the fonts folder.
+        #[arg(long, value_name = "FAMILY")]
+        copy: Option<String>,
+        /// Where to write the list or the sample.
+        #[arg(short = 'o', long = "out", value_name = "PATH", default_value = "-")]
+        out: PathBuf,
+        /// Output format of the list.
+        #[arg(long, value_enum, default_value_t = TokensFormat::Text)]
+        format: TokensFormat,
+        #[command(flatten)]
+        stdin: StdinArgs,
+        #[command(flatten)]
+        fonts: FontArgs,
+    },
     /// Lint a drawing and, only if it has no errors, render a preview of it
     /// (800 px on the longest side): the review loop in one step.
     Check {

@@ -13,6 +13,9 @@ import {
   parseLint,
   parseList,
   parseThemes,
+  fontCopyArgs,
+  fontListArgs,
+  fontSampleArgs,
   parseTokenEdit,
   renderArgs,
   tokenEditArgs,
@@ -574,4 +577,20 @@ test('tokens: listed as JSON, tried on renders, and an edit read back', () => {
   });
   assert.equal(parseTokenEdit('{"file":null,"line":0,"start":1,"end":2,"text":""}'), undefined);
   assert.equal(parseTokenEdit('not json'), undefined);
+});
+
+test('the font picker asks kaku fonts for the list, a sample and a copy', () => {
+  assert.deepEqual(fontListArgs({ fileName: '/w/a.kaku', fontDownload: true }), ['fonts', '-', '--stdin-filename', '/w/a.kaku', '--format', 'json']);
+  assert.deepEqual(fontSampleArgs({ fileName: '/w/a.kaku', fontDownload: false, family: 'Plus Jakarta Sans' }), [
+    'fonts',
+    '-',
+    '--stdin-filename',
+    '/w/a.kaku',
+    '--no-font-download',
+    '--sample',
+    'Plus Jakarta Sans',
+    '-o',
+    '-',
+  ]);
+  assert.deepEqual(fontCopyArgs({ fileName: '/w/a.kaku', fontDownload: true, family: 'Lora' }), ['fonts', '-', '--stdin-filename', '/w/a.kaku', '--copy', 'Lora']);
 });

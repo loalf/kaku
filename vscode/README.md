@@ -70,7 +70,10 @@ drawings in VS Code. You get:
   made for its kind: a colour picker, with the colour tokens to refer to
   and the contrast with the text on it; a corner to drag for a radius; a
   gap and the drawing's spacing scale; a dial for a rotation; weights in
-  Aa; typography part by part. The preview shows a value as you drag or
+  Aa; typography part by part; for a font, the fonts kaku can find, each in
+  its own face: the drawing's, its `fonts` folder's, Google Fonts' (by
+  kind) and this computer's, with *Copy into fonts/* for a Google font and a
+  warning for one only this computer has. The preview shows a value as you drag or
   type it, and when you let go it changes that one value on its line, as
   an edit of the document (⌘Z undoes it, or *Undo* in the toast). A token
   imported from another file is changed, and saved, there. A field per

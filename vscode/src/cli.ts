@@ -124,6 +124,25 @@ export function tokenEditArgs(o: { fileName: string; token: string }): string[] 
   return ['token', '-', '--stdin-filename', o.fileName, '--set', o.token];
 }
 
+/** The fonts kaku can find for the drawing, as JSON: its fonts folders, Google Fonts, this computer. */
+export function fontListArgs(o: { fileName: string; fontDownload: boolean }): string[] {
+  return ['fonts', '-', ...fontCommon(o), '--format', 'json'];
+}
+
+/** A font file of `family` on stdout, for the font picker to show its name in it. */
+export function fontSampleArgs(o: { fileName: string; fontDownload: boolean; family: string }): string[] {
+  return ['fonts', '-', ...fontCommon(o), '--sample', o.family, '-o', '-'];
+}
+
+/** Copy a Google family into the drawing's fonts folder. */
+export function fontCopyArgs(o: { fileName: string; fontDownload: boolean; family: string }): string[] {
+  return ['fonts', '-', ...fontCommon(o), '--copy', o.family];
+}
+
+function fontCommon(o: { fileName: string; fontDownload: boolean }): string[] {
+  return ['--stdin-filename', o.fileName, ...(o.fontDownload ? [] : ['--no-font-download'])];
+}
+
 /**
  * A change to make for a token's new value: the file (an imported one, as
  * an absolute path; none for the drawing), the line (1-based) and the

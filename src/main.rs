@@ -12,6 +12,7 @@ use clap::Parser;
 use cli::args::{Cli, Command};
 use cli::build::{build_cmd, figma_cmd};
 use cli::describe::{DescribeArgs, describe_cmd};
+use cli::fonts::{FontsArgs, fonts_cmd};
 use cli::handoff::handoff_cmd;
 use cli::help::help_cmd;
 use cli::input::read_input;
@@ -100,6 +101,25 @@ fn main() -> ExitCode {
         }) => read_input(&input, &stdin)
             .and_then(|input| token_cmd(&input, set.as_ref(), write, format, &fonts))
             .map(|_| ExitCode::SUCCESS),
+        Some(Command::Fonts {
+            input,
+            sample,
+            copy,
+            out,
+            format,
+            stdin,
+            fonts,
+        }) => {
+            let args = FontsArgs {
+                sample: sample.as_deref(),
+                copy: copy.as_deref(),
+                out: &out,
+                format,
+            };
+            read_input(&input, &stdin)
+                .and_then(|input| fonts_cmd(&input, &args, &fonts))
+                .map(|_| ExitCode::SUCCESS)
+        }
         Some(Command::Check {
             input,
             strict,

@@ -17,6 +17,9 @@ import {
   parseLayers,
   parseList,
   parseThemes,
+  fontCopyArgs,
+  fontListArgs,
+  fontSampleArgs,
   parseTokenEdit,
   renderArgs,
   Target,
@@ -53,10 +56,14 @@ type FromView =
   | { type: 'detail'; id: number; gen: number; x: number; y: number; w: number; h: number; scale: number }
   | { type: 'tokensOpen'; open: boolean }
   | { type: 'tryTokens'; tokens: string[] }
-  | { type: 'setToken'; token: string; undo?: string; label: string; isUndo?: boolean };
+  | { type: 'setToken'; token: string; undo?: string; label: string; isUndo?: boolean }
+  | { type: 'fonts' }
+  | { type: 'fontSample'; family: string }
+  | { type: 'copyFont'; family: string }
+  | { type: 'openFonts' };
 
 /** What the preview's host can do, for its menu to offer. */
-const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true, editTokens: true };
+const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true, editTokens: true, fonts: true };
 
 /** The outcome of an export from the preview's menu, as tests see it. */
 export interface ExportResult {
@@ -101,6 +108,8 @@ class Preview implements vscode.Disposable {
   /** Whether the Tokens drawer is open: its list then follows every change. */
   private tokensOpen = false;
   private tokening: AbortController | undefined;
+  /** The drawing's fonts folder, from the last font list. */
+  private fontsDir: string | undefined;
   /** The files this preview exported, which its toasts may show. */
   private readonly exported = new Set<string>();
   private ready = false;
@@ -198,6 +207,18 @@ class Preview implements vscode.Disposable {
         break;
       case 'setToken':
         await this.setToken(m);
+        break;
+      case 'fonts':
+        await this.fonts();
+        break;
+      case 'fontSample':
+        await this.fontSample(String(m.family));
+        break;
+      case 'copyFont':
+        await this.copyFont(String(m.family));
+        break;
+      case 'openFonts':
+        await this.openFonts();
         break;
       case 'revealFile':
         if (this.exported.has(m.path)) {
@@ -428,6 +449,79 @@ class Preview implements vscode.Disposable {
     }
     reply(true, `${m.isUndo ? 'Put back' : 'Changed'} ${m.label}${edit.file ? ` in ${basename(uri)}` : ''}`);
     return true;
+  }
+
+  /** The fonts kaku can find for the drawing, for the Tokens drawer's font picker. */
+  private async fonts(): Promise<void> {
+    const doc = await this.document();
+    try {
+      const result = await runKaku(fontListArgs({ fileName: stdinFileName(doc), fontDownload: fontDownload() }), doc.getText(), workingDir(doc));
+      if (result.code !== 0) {
+        this.manager.log.appendLine(`kaku fonts: ${errorText(result.stderr)}`);
+        return;
+      }
+      const list = JSON.parse(result.stdout.toString('utf8'));
+      this.fontsDir = typeof list.fontsDir === 'string' ? list.fontsDir : undefined;
+      this.post({ type: 'fontList', list });
+    } catch (e) {
+      if (!(e instanceof KakuNotFound)) {
+        this.manager.log.appendLine(`kaku fonts: ${e}`);
+      }
+    }
+  }
+
+  /** A font file to show `family`'s name in its own face. */
+  private async fontSample(family: string): Promise<void> {
+    const doc = await this.document();
+    let data: string | undefined;
+    try {
+      const result = await runKaku(
+        fontSampleArgs({ fileName: stdinFileName(doc), fontDownload: fontDownload(), family }),
+        doc.getText(),
+        workingDir(doc),
+      );
+      data = result.code === 0 && result.stdout.length > 0 ? result.stdout.toString('base64') : undefined;
+    } catch {
+      data = undefined;
+    }
+    this.post({ type: 'fontFace', family, ok: data !== undefined, data });
+  }
+
+  /** Copy a Google family into the drawing's fonts folder, so the drawing keeps it. */
+  private async copyFont(family: string): Promise<void> {
+    const doc = await this.document();
+    this.post({ type: 'toast', kind: 'busy', text: `Copying ${family} into fonts/…` });
+    try {
+      const result = await runKaku(
+        fontCopyArgs({ fileName: stdinFileName(doc), fontDownload: fontDownload(), family }),
+        doc.getText(),
+        workingDir(doc),
+      );
+      if (result.code !== 0) {
+        this.post({ type: 'toast', kind: 'error', text: `Could not copy ${family}: ${errorText(result.stderr).replace(/^error: /, '')}` });
+        return;
+      }
+      const files = Number(/^(\d+)/.exec(result.stdout.toString('utf8'))?.[1] ?? 0);
+      this.post({ type: 'toast', kind: 'ok', text: `Copied ${family} into fonts/: ${files} file${files === 1 ? '' : 's'}` });
+      await this.fonts();
+    } catch (e) {
+      this.post({ type: 'toast', kind: 'error', text: `Could not copy ${family}: ${e instanceof Error ? e.message : e}` });
+    }
+  }
+
+  /** Show the drawing's fonts folder (made if missing) in the file manager. */
+  private async openFonts(): Promise<void> {
+    if (!this.fontsDir) {
+      await this.fonts();
+    }
+    const dir = this.fontsDir ?? path.join(path.dirname(this.uri.fsPath), 'fonts');
+    const uri = vscode.Uri.file(dir);
+    try {
+      await vscode.workspace.fs.createDirectory(uri);
+      await vscode.commands.executeCommand('revealFileInOS', uri);
+    } catch (e) {
+      this.post({ type: 'toast', kind: 'error', text: `Could not open ${dir}: ${e instanceof Error ? e.message : e}` });
+    }
   }
 
   private async document(): Promise<vscode.TextDocument> {

@@ -319,6 +319,10 @@ board Home 1440x900 {color.bg}
   the set when several define the token (`Dark:color.bg=#000000`), the
   part of a typography token (`type.h/size=48`; a missing part is added).
   `--token` with the same values tries one for a single run.
+- `kaku fonts F.kaku` lists the font families the drawing could use, by
+  where kaku finds them: its `fonts` folders, Google Fonts, the system.
+  `--copy FAMILY` puts a Google family's files in the drawing's `fonts`
+  folder.
 - Put a colour in a theme set (Light, Dark) only if it should change with
   the theme: backgrounds, surfaces, text. Colours that must look the same
   in every theme (brand colours, product colours and swatches, a white

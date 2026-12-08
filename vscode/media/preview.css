@@ -2209,3 +2209,167 @@ body.drawer-open .toast {
   border: 1.5px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
+
+/* The font picker: kaku's fonts in its order, each in its own face. */
+
+.font-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.font-search {
+  margin: 0;
+}
+
+.font-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: none;
+  outline: none;
+  color: var(--vscode-input-foreground, var(--vscode-foreground));
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.font-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.font-kinds .preset {
+  font-family: inherit;
+}
+
+.font-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 264px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  border: 1px solid var(--vscode-input-border, var(--line));
+  border-radius: 6px;
+  background: var(--vscode-input-background, var(--vscode-editor-background));
+}
+
+.font-group {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.font-group:first-child {
+  padding-top: 4px;
+}
+
+.font-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 8px;
+  flex: none;
+  border: none;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.font-row:hover,
+.font-row:focus-visible {
+  background: var(--vscode-list-hoverBackground, color-mix(in srgb, var(--vscode-foreground) 8%, transparent));
+  outline: none;
+}
+
+.font-row[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.font-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.font-meta {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.font-trial {
+  flex: none;
+  color: var(--vscode-textLink-foreground, var(--accent));
+  font-size: 11px;
+}
+
+.font-mark {
+  flex: none;
+  color: var(--vscode-textLink-foreground, var(--accent));
+}
+
+.font-more {
+  height: 26px;
+  margin: 2px 4px;
+  border: none;
+  border-radius: 4px;
+  color: var(--vscode-textLink-foreground, var(--accent));
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.font-more:hover {
+  text-decoration: underline;
+}
+
+.font-note {
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+.font-list .font-note {
+  padding: 4px 8px;
+}
+
+.callout {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-input-border, var(--line));
+  border-radius: 6px;
+  background: var(--vscode-input-background, var(--vscode-editor-background));
+}
+
+.callout.warn {
+  color: inherit;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.callout > .ico {
+  flex: none;
+  margin-top: 1px;
+  color: var(--muted);
+}
+
+.callout.warn > .ico {
+  color: var(--warn);
+}
+
+.callout p {
+  margin: 0 0 6px;
+}

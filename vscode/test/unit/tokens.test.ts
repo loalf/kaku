@@ -137,3 +137,55 @@ test('a half-typed value is not tried', () => {
   assert.equal(T.quickCheck('font-weight', 'font-weight', 'bold'), undefined);
   assert.match(T.quickCheck('font-weight', 'font-weight', '850'), /100 to 900/);
 });
+
+/** As `kaku fonts --format json` lists them, cut down. */
+const FONTS = {
+  folders: [{ dir: '/w/fonts', families: [{ family: 'Caladea', weights: [400, 700] }] }],
+  fontsDir: '/w/fonts',
+  google: {
+    families: [
+      { family: 'Inter', category: 'Sans Serif', weights: [100, 400, 900], popularity: 1 },
+      { family: 'Lora', category: 'Serif', weights: [400, 700], popularity: 2 },
+      { family: 'Caladea', category: 'Serif', weights: [400, 700], popularity: 3 },
+      { family: 'Lobster', category: 'Display', weights: [400], popularity: 4 },
+    ],
+    error: null,
+  },
+  cached: ['Inter'],
+  system: [
+    { family: 'DejaVu Sans', weights: [400, 700] },
+    { family: 'Inter', weights: [400] },
+  ],
+};
+
+test('a font comes from where kaku would take it', () => {
+  assert.equal(T.fontSource(FONTS, 'caladea'), 'folder');
+  assert.equal(T.fontSource(FONTS, 'Lora'), 'google');
+  assert.equal(T.fontSource(FONTS, 'DejaVu Sans'), 'system');
+  assert.equal(T.fontSource(FONTS, 'Comic Neue'), 'missing');
+  assert.equal(T.fontSource(undefined, 'Lora'), undefined);
+  // Offline, the cache stands for Google Fonts.
+  assert.equal(T.fontSource({ ...FONTS, google: { families: null, error: 'offline' } }, 'Inter'), 'google');
+});
+
+test('the picker lists each font once, in kaku order', () => {
+  const groups = T.fontGroups(FONTS, ['Inter'], '', 'all');
+  assert.deepEqual(
+    groups.map((g: { label: string; rows: { family: string }[] }) => [g.label, g.rows.map((r) => r.family)]),
+    [
+      ['In this drawing', ['Inter']],
+      ['Fonts folder · fonts/', ['Caladea']],
+      ['Google Fonts · 2', ['Lora', 'Lobster']],
+      ['On this computer only', ['DejaVu Sans']],
+    ],
+  );
+  assert.deepEqual(groups[0].rows[0].weights, [100, 400, 900]);
+  // A kind filters Google Fonts; a search filters them all.
+  const serif = T.fontGroups(FONTS, [], 'o', 'serif');
+  assert.deepEqual(
+    serif.map((g: { label: string; rows: { family: string }[] }) => [g.label, g.rows.map((r) => r.family)]),
+    [['Google Fonts · 1 serif', ['Lora']]],
+  );
+  assert.equal(T.fontKind('Handwriting'), 'display');
+  assert.equal(T.fontCount(FONTS), 5);
+});
