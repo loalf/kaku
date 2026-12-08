@@ -30,7 +30,7 @@ component Gallery 0,0 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xx
   board Header w=fill h=hug none layout=column gap={space.lg}
     text Eyebrow "Examples" style=eyebrow
     text Title w=fill "Drawn with kaku" style=h1
-    text Lead w=640 "Every drawing here is a .kaku file in the repository. Open one, change a line, and render it again: kaku drawing.kaku." style=lead
+    text Lead w=640 "Every drawing here is a .kaku file in the repository. Open one to see it as the VS Code preview shows it, with its notes and flows to play; change a line, and render it again: kaku drawing.kaku." style=lead
   board Filters w=fill h=hug none layout=row gap={space.sm}
     use Chip name=All State=Active
     use Chip name=Ill Label="Illustration"
@@ -44,12 +44,14 @@ component Gallery 0,0 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xx
     use ExampleCard w=fill h=fill Fit=Contain Art="../../docs/examples/themes-light.png" Tag="Tokens" Name="Themes" Caption="Colours and radius as tokens; --theme Dark renders the other theme."
     use ExampleCard w=fill h=fill Art="assets/landing-page.png" Tag="Screens" Name="Landing page" Caption="A 12-column desktop page in sections, placed on the grid."
     use ExampleCard w=fill h=fill Art="assets/ios-app-screen.png" Tag="Screens" Name="iPhone app" Caption="iOS chrome, list rows and a tab bar from one Tab component."
+    use ExampleCard w=fill h=fill Art="assets/habits-flows.png" Tag="Screens" Name="Habits" Caption="Sign-in and a daily check-in with their note and on lines: turn on Flows, then Play."
+    use ExampleCard w=fill h=fill Art="assets/oddclay-home.png" Tag="Screens" Name="Oddclay shop" Caption="A shop's sign-up, search, cart and checkout on desktop and phone, Light and Dark, with its flows."
     use ExampleCard w=fill h=fill Art="assets/product-list.png" Tag="Screens" Name="Product list" Caption="One product list component with two variants, View=Grid and View=List."
     use ExampleCard w=fill h=fill Art="assets/design-system.png" Tag="Design systems" Name="Design system" Caption="Token layers, Light and Dark, a button and an input with their states."
     use ExampleCard w=fill h=fill Art="assets/brand-sheet.png" Tag="Brand" Name="Brand sheet" Caption="Logo components, palette, type and applications, on one page."
     use ExampleCard w=fill h=fill Fit=Contain Art="../../docs/logo/kaku-icon-512.png" Tag="Icons" Name="The kaku icon" Caption="A shell prompt whose cursor is a brush stroke: two paths."
 
-component Chip 0,1600 w=hug h=hug none r={radius.pill} stroke={color.border.strong}/1 layout=row padding=7,14
+component Chip 0,4500 w=hug h=hug none r={radius.pill} stroke={color.border.strong}/1 layout=row padding=7,14
   variant State=Default
   variant State=Active {color.fg.default} stroke={color.fg.default}/1 Label.color={color.bg.canvas}
   text Label "All" style=navOn

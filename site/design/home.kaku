@@ -168,12 +168,14 @@ component Spec 0,3000 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xx
     use Feature w=fill h=fill Title="Every state, before the code" Body="Empty, loading, error, scrolled, the sheet half open: each is its own board, agreed before it is built, so none is improvised." Code="board \"Recipes · empty\" 390x844"
     use Feature w=fill h=fill Title="The same tokens in the code" Body="Colours, type and spacing are named tokens with Light and Dark themes, so the app's CSS or theme uses the names the drawing does." Code="color color.accent base=#C8322A"
     use Feature w=fill h=fill Title="It checks its own work" Body="lint and describe tell the agent in words what is clipped, low in contrast or a pixel off, so it fixes those before you look." Code="kaku check d.kaku --strict"
+    use Feature w=fill h=fill Title="Where every button leads" Body="note, on and when lines say what a part is for and where a tap goes. kaku handoff gives the agent them screen by screen." Code="on Continue click go \"Verify\""
+    use Feature w=fill h=fill Title="Click through it first" Body="The preview draws the flows between the screens and plays them, one screen at a time, before a line of the app is written." Code="board Welcome 390x844 start=\"Sign in\""
 
 # ---- 4. Case ------------------------------------------------------------
 
 # Five Tabooki screens in a row, and what the file holds. Mobile: four
 # screens, two to a row.
-component Case 0,4600 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Case 0,5100 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Strip.layout=grid Strip.cols=2 Strip.gap={space.md} P1.Size=Medium P2.Size=Medium P3.Size=Medium P4.Size=Medium hide=P5 Stats.cols=1 Stats.gap={space.lg}
   use SectionHead name=Head Eyebrow="In practice" Title="Tabooki: an iPhone app drawn first, then built" Lead="A meal planner's redesign: every screen, sheet and empty state drawn in one .kaku file and agreed as pictures, then built in Expo by Claude Code from the file."
@@ -196,7 +198,7 @@ component Stat 2100,2100 w=384 h=hug none layout=column gap={space.md}
 
 # ---- 5. Format ----------------------------------------------------------
 
-component Features 0,6300 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Features 0,6800 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Window.Size=Narrow Grid.cols=1 Grid.gap={space.lg}
   use SectionHead name=Head Eyebrow="The format" Title="Small enough to write by hand, complete enough for real design" Lead="One line per shape, indentation for nesting. Everything a design file stores redundantly, kaku works out: ids, boxes, transforms, text sizes. What is left is what you meant."
@@ -234,7 +236,7 @@ component PotWindow 2100,2800 w=1200 h=hug {color.code.bg} r={radius.lg} stroke=
 
 # ---- 6. Tools -----------------------------------------------------------
 
-component Tools 0,9050 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Tools 0,9550 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Head/Title="A preview\nwherever you write" Grid.cols=1 Grid.gap={space.lg}
   use SectionHead name=Head Eyebrow="Tools" Title="A preview wherever you write" Lead="Each one redraws the drawing when its file is saved, shows lint's findings, and points from a layer to its line."
@@ -246,7 +248,7 @@ component Tools 0,9050 w=1440 h=hug {color.bg.subtle} layout=column gap={space.x
 
 # ---- 7. Gallery ---------------------------------------------------------
 
-component Gallery 0,10450 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
+component Gallery 0,10950 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 gap={space.xxl} padding={space.sectionM},{space.marginM} Top.layout=column Top.align-items=start Top.gap={space.lg} Title.style=h2m Grid.cols=1 Grid.gap={space.lg}
   board Top w=fill h=hug none layout=row justify-content=space-between align-items=end
@@ -263,7 +265,7 @@ component Gallery 0,10450 w=1440 h=hug {color.bg.canvas} layout=column gap={spac
 
 # A dark panel inside the margins. Desktop: the pitch on the left, the
 # three ways to install on the right. Mobile: one column.
-component Get 0,12100 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{space.margin},{space.section},{space.margin}
+component Get 0,12600 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{space.margin},{space.section},{space.margin}
   variant Device=Desktop
   variant Device=Mobile w=390 padding=0,{space.marginM},{space.sectionM},{space.marginM} Panel.layout=column Panel.align-items=start Panel.gap={space.xxl} Panel.padding={space.xxl},{space.xl} Pitch.w=fill Head.style=onCodeM Ways.w=fill Line.w=fill
   board Panel w=fill h=hug {color.code.bg} r={radius.xl} stroke={color.border.default}/1 layout=row align-items=center gap={space.huge} padding={space.huge}
@@ -285,7 +287,7 @@ component Get 0,12100 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{sp
 
 # A section's heading. Desktop: eyebrow and title on the left, the lead on
 # the right, bottoms aligned. Mobile: one column.
-component SectionHead 0,12750 w=1200 h=hug none layout=row justify-content=space-between align-items=end gap={space.huge}
+component SectionHead 0,13250 w=1200 h=hug none layout=row justify-content=space-between align-items=end gap={space.huge}
   variant Device=Desktop
   variant Device=Mobile w=350 layout=column align-items=start gap={space.lg} Left.w=fill Title.style=h2m Lead.w=fill Lead.style=leadM
   board Left w=620 h=hug none layout=column gap={space.md}

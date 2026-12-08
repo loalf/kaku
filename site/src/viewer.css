@@ -1,0 +1,44 @@
+/* An example's page on the website: the preview of VS Code and kaku serve
+   (preview.css, host.css), under a strip that leads back to the gallery
+   and to the drawing's source. The preview fills the rest of the window. */
+
+.site-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.site-strip a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+
+.site-strip a:hover {
+  text-decoration: underline;
+}
+
+.site-name {
+  font-weight: 600;
+}
+
+.site-caption {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-descriptionForeground);
+}
+
+@media (max-width: 640px) {
+  .site-caption {
+    visibility: hidden;
+  }
+}

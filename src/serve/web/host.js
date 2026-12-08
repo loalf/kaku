@@ -6,8 +6,15 @@
 // problems badge is clicked. It copies and exports what the right-click
 // menu asks for: the server saves an export where the app says, or sends
 // it back to download. It runs before preview.js.
+//
+// The website's examples use it too, with no server: there `config.data`
+// is a folder of the answers, worked out when the site was built
+// (site/build.py), and `index.json` there says which file answers what.
 (function () {
   const config = JSON.parse(document.getElementById('kaku-config').textContent);
+  /** The website: answers from files, nothing to export or redraw. */
+  const fixed = Boolean(config.data);
+  let index;
   const storageKey = `kaku-serve:${config.path}`;
 
   /** The page or board shown (an id), and the theme; none for the defaults. */
@@ -72,13 +79,16 @@
     switch (m.type) {
       case 'ready':
         ready = true;
-        target = m.saved?.target;
+        // The website names the view an example starts on.
+        target = m.saved?.target ?? config.target;
         // A --theme given to kaku serve wins over the one last shown.
         theme = config.theme ?? m.saved?.theme;
         send({
           type: 'init',
           state: state(),
-          capabilities: { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true },
+          capabilities: fixed
+            ? { goToLine: false, revealFile: false, penpot: false, detail: false, exports: false }
+            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true },
         });
         refresh();
         break;
@@ -105,7 +115,12 @@
       case 'revealFile':
         act('/api/reveal', { path: m.path }).catch(() => toast('error', STOPPED));
         break;
-      // 'reveal', 'select' and 'openSource' show the code: there is no editor here.
+      case 'openSource':
+        if (config.source) {
+          window.open(config.source, '_blank', 'noopener');
+        }
+        break;
+      // 'reveal' and 'select' show the code: there is no editor here.
     }
   }
 
@@ -192,6 +207,9 @@
 
   /** GET `path` with `params` as JSON; undefined when a newer `path` replaced it. */
   async function ask(path, params) {
+    if (fixed) {
+      return answer(path, params);
+    }
     pending[path]?.abort();
     const abort = (pending[path] = new AbortController());
     const url = new URL(path, location.href);
@@ -216,7 +234,29 @@
     }
   }
 
-  const STOPPED = 'kaku serve has stopped. Run it again to see the drawing.';
+  /** On the website: the file built for `path` with `params`, or a stand-in for one not built. */
+  async function answer(path, params) {
+    const get = async (file) => {
+      const response = await fetch(new URL(file, new URL(config.data, location.href)));
+      if (!response.ok) {
+        throw new Error(`${file}: ${response.status}`);
+      }
+      return response.json();
+    };
+    index ??= await get('index.json');
+    const key = `${params.target ?? ''}|${params.theme ?? ''}`;
+    const file = { '/api/lists': index.lists, '/api/lint': index.lint[params.theme ?? ''], '/api/render': index.render[key] }[path];
+    if (!file) {
+      return path === '/api/render'
+        ? { ok: false, text: 'This view was not drawn for the website. Open the drawing with kaku serve to see it.' }
+        : { error: 'not built' };
+    }
+    return get(file);
+  }
+
+  const STOPPED = fixed
+    ? 'The drawing could not be loaded. Check the connection and reload the page.'
+    : 'kaku serve has stopped. Run it again to see the drawing.';
 
   function refresh() {
     void list();
@@ -372,6 +412,9 @@
 
   // ---- Redrawing when the file changes -------------------------------------
 
+  if (fixed) {
+    return;
+  }
   const events = new EventSource('/api/events');
   let lost = false;
   events.onmessage = (e) => {

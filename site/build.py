@@ -16,6 +16,9 @@ site/src/style.css follows the designs' components.
 Pages:
   index.html               home, from site/src/home.html
   examples/index.html      the gallery: real drawings, rendered with kaku
+  examples/<slug>/         each drawing in the preview of VS Code and
+                           kaku serve, with Notes, Flows and Play: its
+                           renders are worked out here (viewer below)
   docs/<page>/index.html   the docs, cut from README.md, docs/kaku.md,
                            docs/spec.md and CHANGELOG.md (PAGES below)
   docs/<page>/index.md     the same page as Markdown
@@ -28,13 +31,18 @@ anchor, and when a section PAGES names is gone from the docs.
 
 import argparse
 import datetime
+import hashlib
 import html
 import json
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -98,7 +106,9 @@ FILE_PAGE = {"README.md": "introduction", "docs/kaku.md": "first-drawing",
 SPECIAL = {("README.md", "examples"): "examples/"}
 
 # The gallery. src is rendered with args (and dark, for a Dark twin);
-# fallback is the committed image used when kaku isn't available.
+# fallback is the committed image used when kaku isn't available, and
+# still one used always (a screenshot of the preview). Each opens in the
+# preview on its own page (viewers), on the view -n or -p names.
 EXAMPLES = [
     dict(slug="cooking-pot", src="docs/examples/cooking-pot.kaku", args=["-s", "2"],
          tag="Illustration", name="Cooking pot", home=True,
@@ -125,6 +135,16 @@ EXAMPLES = [
          caption="iOS chrome, list rows and a tab bar from one Tab component.",
          alt="An iPhone screen listing today's events, with a tab bar",
          fallback="site/design/assets/ios-app-screen.png"),
+    dict(slug="habits", src="docs/examples/habits/habits.kaku", args=["-p", "App"],
+         still="site/design/assets/habits-flows.png", tag="Screens", name="Habits",
+         caption="Sign-in and a daily check-in with their note and on lines: turn on Flows, then Play.",
+         alt="Eight phone screens of a habit tracker, joined by the arrows of their flows",
+         fallback="site/design/assets/habits-flows.png"),
+    dict(slug="oddclay", src="docs/examples/oddclay/oddclay.kaku", args=["-p", "Desktop", "-n", "Home", "-s", "0.6"],
+         tag="Screens", name="Oddclay shop",
+         caption="A shop's sign-up, search, cart and checkout on desktop and phone, Light and Dark, with its flows.",
+         alt="The home page of Oddclay, a pottery shop",
+         fallback="site/design/assets/oddclay-home.png"),
     dict(slug="product-list", src="claude-plugin/skills/kaku/examples/product-list.kaku",
          args=["-n", "Products"], tag="Screens", name="Product list",
          caption="One product list component with two variants, View=Grid and View=List.",
@@ -624,6 +644,7 @@ class Site:
         self.out = out
         self.kaku = kaku
         self.render = render
+        self.viewable = set()
         self.version = re.search(r'^version\s*=\s*"([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M).group(1)
         self.pages = []  # dicts: slug, title, section, lines
         for section, pages in PAGES:
@@ -833,7 +854,11 @@ class Site:
                     files.append(None)
                     continue
                 name = f'{ex["slug"]}{theme}.webp'
-                if self.render:
+                if ex.get("still") and not theme:
+                    # A picture of the preview: no render shows its flows.
+                    name = f'{ex["slug"]}.png'
+                    shutil.copy(ROOT / ex["still"], out / name)
+                elif self.render:
                     cmd = [self.kaku, str(ROOT / ex["src"]), *ex["args"], *extra,
                            "--preview=1400", "-e", str(out / name)]
                     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -847,6 +872,133 @@ class Site:
             print(f"  {ex['slug']}: {', '.join(f for f in files if f)}")
         return done
 
+    def viewers(self):
+        """A page for each example with the preview of VS Code and kaku serve.
+
+        The preview asks its host for renders, lists and lint's findings;
+        on the website there is no kaku to ask, so this runs kaku serve on
+        each drawing, asks it everything the page could (each page and
+        board, in each theme), and writes the answers as files, which
+        host.js reads instead (its config's `data`). Returns the slugs
+        with a page; without rendering, none, and the cards link to the
+        source."""
+        if not self.render:
+            return set()
+        web = ROOT / "src" / "serve" / "web"
+        assets = self.out / "assets" / "preview"
+        assets.mkdir(parents=True)
+        for f in ("preview.css", "host.css", "host.js", "layers.js", "viewport.js", "preview.js"):
+            shutil.copy(web / f, assets / f)
+        shutil.copy(SITE / "src" / "viewer.css", assets / "viewer.css")
+        body = (web / "preview.html").read_text()
+        for ex in EXAMPLES:
+            folder = self.out / "examples" / ex["slug"]
+            data = folder / "data"
+            data.mkdir(parents=True)
+            index, size = self.snapshot(ex, data)
+            config = {"file": Path(ex["src"]).name, "path": f"site:{ex['slug']}", "data": "data/",
+                      "source": f"{REPO}/blob/master/{ex['src']}", "kaku": True, "saves": False}
+            start = self.start_target(ex, index.pop("targets"))
+            if start:
+                config["target"] = start
+            (data / "index.json").write_text(json.dumps(index, separators=(",", ":")))
+            config = json.dumps(config).replace("<", "\\u003c")
+            root = "../../"
+            (folder / "index.html").write_text(f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(ex["name"])} · kaku examples</title>
+<meta name="description" content="{attr(ex["caption"])}">
+<link rel="icon" href="{root}assets/kaku-icon-32.png" sizes="32x32">
+<link rel="stylesheet" href="{root}assets/preview/preview.css">
+<link rel="stylesheet" href="{root}assets/preview/host.css">
+<link rel="stylesheet" href="{root}assets/preview/viewer.css">
+<script id="kaku-config" type="application/json">{config}</script>
+</head>
+<body>
+<nav class="site-strip" aria-label="kaku">
+<a class="site-back" href="../">← Examples</a>
+<span class="site-name">{esc(ex["name"])}</span>
+<span class="site-caption">{esc(ex["caption"])}</span>
+<a class="site-source" href="{REPO}/blob/master/{ex["src"]}">{esc(Path(ex["src"]).name)} on GitHub</a>
+</nav>
+{body}<script src="{root}assets/preview/host.js"></script>
+<script src="{root}assets/preview/layers.js"></script>
+<script src="{root}assets/preview/viewport.js"></script>
+<script src="{root}assets/preview/preview.js"></script>
+</body>
+</html>
+""")
+            print(f"  {ex['slug']}: viewer, {size // 1024} KB")
+        return {ex["slug"] for ex in EXAMPLES}
+
+    def snapshot(self, ex, data):
+        """Ask kaku serve about `ex` and write its answers into `data`."""
+        with socket.socket() as so:
+            so.bind(("127.0.0.1", 0))
+            port = so.getsockname()[1]
+        proc = subprocess.Popen([self.kaku, "serve", str(ROOT / ex["src"]), "--port", str(port), "--no-open"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        files, size = {}, 0
+
+        def ask(path, **params):
+            q = urllib.parse.urlencode({k: v for k, v in params.items() if v})
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}" + (f"?{q}" if q else ""), timeout=120) as r:
+                return r.read()
+
+        def keep(body):
+            # Named by content: the first page and the default theme are
+            # also asked for by name, and are written once.
+            nonlocal size
+            name = hashlib.sha1(body).hexdigest()[:16] + ".json"
+            if name not in files:
+                (data / name).write_bytes(body)
+                files[name] = True
+                size += len(body)
+            return name
+
+        try:
+            for _ in range(100):
+                try:
+                    lists = ask("/api/lists")
+                    break
+                except OSError:
+                    if proc.poll() is not None:
+                        fail(f"kaku serve {ex['src']} stopped:\n{proc.stderr.read()}")
+                    time.sleep(0.1)
+            else:
+                fail(f"kaku serve {ex['src']} didn't answer")
+            listed = json.loads(lists)
+            if not listed.get("targets"):
+                fail(f"{ex['src']} doesn't compile")
+            themes = [""] + (listed.get("themes") or [])
+            index = {"lists": keep(lists), "lint": {}, "render": {}, "targets": listed["targets"]}
+            for theme in themes:
+                index["lint"][theme] = keep(ask("/api/lint", theme=theme))
+                for t in [""] + [t["id"] for t in listed["targets"]]:
+                    body = ask("/api/render", target=t, theme=theme)
+                    if not json.loads(body).get("ok"):
+                        fail(f"kaku serve couldn't render {ex['src']} ({t or 'first page'}, {theme or 'default theme'})")
+                    index["render"][f"{t}|{theme}"] = keep(body)
+        finally:
+            proc.terminate()
+            proc.wait()
+        return index, size
+
+    @staticmethod
+    def start_target(ex, targets):
+        """The id of the view the gallery's image is of (its -n or -p), if any."""
+        args = ex["args"]
+        for flag, kinds in (("-n", ("board", "page")), ("-p", ("page",))):
+            if flag in args:
+                name = args[args.index(flag) + 1]
+                for t in targets:
+                    if t["kind"] in kinds and t["name"] == name:
+                        return t["id"]
+        return None
+
     def card(self, ex, root, imgs):
         light, dark = imgs[ex["slug"]]
         fit = ex.get("fit", "cover")
@@ -854,7 +1006,8 @@ class Site:
         art = f'<img src="{src}{light}" alt="{attr(ex["alt"])}" loading="lazy"{" class=\"only-light\"" if dark else ""}>'
         if dark:
             art += f'<img src="{src}{dark}" alt="{attr(ex["alt"])}, dark theme" loading="lazy" class="only-dark">'
-        return (f'<a class="card example" href="{REPO}/blob/master/{ex["src"]}" data-tag="{attr(ex["tag"])}">'
+        href = f"{root}examples/{ex['slug']}/" if ex["slug"] in self.viewable else f"{REPO}/blob/master/{ex['src']}"
+        return (f'<a class="card example" href="{href}" data-tag="{attr(ex["tag"])}">'
                 f'<div class="frame fit-{fit}">{art}</div>'
                 f'<div class="meta"><p class="eyebrow eyebrow-muted">{esc(ex["tag"])}</p>'
                 f'<p class="name">{esc(ex["name"])}</p><p class="caption">{esc(ex["caption"])}</p></div></a>')
@@ -870,7 +1023,7 @@ class Site:
 <header class="page-head">
 <p class="eyebrow">Examples</p>
 <h1 class="h1">Drawn with kaku</h1>
-<p class="t-lead page-lead">Every drawing here is a .kaku file in the repository. Open one, change a line, and render it again: <code>kaku drawing.kaku</code>.</p>
+<p class="t-lead page-lead">Every drawing here is a .kaku file in the repository. Open one to see it as the VS Code preview shows it, with its notes and flows to play; change a line, and render it again: <code>kaku drawing.kaku</code>.</p>
 </header>
 <div class="chips" role="group" aria-label="Show">{chips}</div>
 <div class="examples-grid" data-gallery>
@@ -895,6 +1048,8 @@ class Site:
         t = (SITE / "src" / "home.html").read_text()
         for k, v in {"news": news, "pot_code": highlight("kaku", pot), "pot_lines": str(len(pot)),
                      "pot_img": f"examples/img/{light}", "gallery": cards, "repo": REPO,
+                     "habits": "examples/habits/" if "habits" in self.viewable
+                     else f"{REPO}/blob/master/docs/examples/habits/habits.kaku",
                      "copy": ICON_COPY}.items():
             t = t.replace("{{" + k + "}}", v)
         doc = self.document("kaku · see it before you build it",
@@ -927,6 +1082,7 @@ class Site:
         (self.out / ".nojekyll").write_text("")
         print("rendering the gallery" + ("" if self.render else " (committed images, --no-render)"))
         imgs = self.images()
+        self.viewable = self.viewers()
         index = self.docs()
         self.examples(imgs)
         self.home(imgs)

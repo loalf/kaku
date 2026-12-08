@@ -29,6 +29,12 @@ just site-serve    # build it and serve it at http://127.0.0.1:8000/
   build time (`EXAMPLES` in `build.py`), so it never goes stale. The build
   uses `target/release/kaku` if you built it, else `kaku` on your `PATH`;
   `--kaku PATH` picks another, and `--no-render` uses the committed PNGs.
+- **Each example opens in the preview** of VS Code and `kaku serve`, with
+  Notes, Flows and Play, at `examples/<slug>/`. GitHub Pages can't run
+  kaku, so the build runs `kaku serve` on each drawing and saves its
+  answers (every page and board, in every theme) as files that
+  `src/serve/web/host.js` reads instead. Zooming in doesn't sharpen there,
+  and nothing exports. With `--no-render` the cards link to the source.
 - **The home page's** text is `src/home.html`; the styles and scripts are
   `src/style.css` and `src/site.js`.
 

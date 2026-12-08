@@ -6,6 +6,10 @@ version number.
 
 ## Unreleased
 
+- The website's examples open in the preview, as VS Code and `kaku serve`
+  show them, with Notes, Flows and Play, instead of their source. Two new
+  ones, Habits and the Oddclay shop, and a page on notes, flows and Play.
+
 ## 0.2.0 — 2026-12-08
 
 - Notes and interactions: `note` lines say what a screen, a part or a

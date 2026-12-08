@@ -52,9 +52,10 @@
   /**
    * What the host can do beyond rendering: show a line of the source, show
    * an exported file in the file manager, and build a .penpot file (not
-   * from a .penpot file).
+   * from a .penpot file), and export at all (not on the website, where
+   * nothing renders).
    */
-  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false };
+  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false, exports: true };
   /** The menus open: the right-click menu, then its submenu. */
   let menus = [];
   let toastTimer;
@@ -2225,7 +2226,7 @@
       ],
     };
     if (!l) {
-      return [whole, project];
+      return caps.exports ? [whole, project] : [];
     }
     const file = fileName();
     const short = L.shortPath(l.path);
@@ -2238,19 +2239,23 @@
       },
       { label: 'Copy name', detail: l.path, keepEnd: true, run: () => copy(l.path, `Copied the name of ${short}`) },
       { label: 'Copy ID', detail: L.shortId(l.id), run: () => copy(l.id, `Copied the ID of ${short}`) },
-      'separator',
-      {
-        label: `Export ${name} as`,
-        submenu: [
-          { label: 'PNG', detail: '.png', run: () => exportAs('png', l) },
-          { label: 'JPEG', detail: '.jpg', run: () => exportAs('jpeg', l) },
-          { label: 'SVG', detail: '.svg', run: () => exportAs('svg', l) },
-        ],
-      },
-      whole,
-      'separator',
-      project,
     ];
+    if (caps.exports) {
+      items.push(
+        'separator',
+        {
+          label: `Export ${name} as`,
+          submenu: [
+            { label: 'PNG', detail: '.png', run: () => exportAs('png', l) },
+            { label: 'JPEG', detail: '.jpg', run: () => exportAs('jpeg', l) },
+            { label: 'SVG', detail: '.svg', run: () => exportAs('svg', l) },
+          ],
+        },
+        whole,
+        'separator',
+        project,
+      );
+    }
     const screen = noteKinds().play && L.screenOf(map, l);
     if (screen) {
       items.push('separator', { label: 'Play from here', detail: L.shortPath(screen.path), run: () => startPlay(screen) });
@@ -2283,7 +2288,10 @@
     const head = l
       ? { title: L.shortPath(l.path), sub: l.line !== null ? `${l.kind} · line ${l.line}` : l.kind, tip: l.path }
       : { title: fileName(), sub: 'The whole drawing' };
-    openMenu(menuItems(l), x, y, head);
+    const items = menuItems(l);
+    if (items.length) {
+      openMenu(items, x, y, head);
+    }
   }
 
   /** Build a menu of `items` with its top left at (x, y), kept in the window. */
