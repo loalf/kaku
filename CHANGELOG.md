@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-09
+
 - With Notes on, a note's pin stays at its layer at every zoom: where
   pins would sit on one another it is a dot, which grows into the pin
   when pointed at, instead of a pin moved along onto another layer.

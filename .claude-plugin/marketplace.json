@@ -11,7 +11,7 @@
       "name": "kaku",
       "source": "./claude-plugin",
       "description": "Design with kaku: brand identities, design token systems, web and app screens, icons and graphics, rendered to PNG, SVG, PDF, and exported to Penpot and Figma.",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "license": "MIT"
     }
   ]
