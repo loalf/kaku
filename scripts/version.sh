@@ -73,10 +73,14 @@ set_version() {
     sed -i.bak "1,/^version = \".*\"/ s/^version = \".*\"/version = \"$v\"/" "$f"
     rm "$f.bak"
   done
-  cargo update --quiet --offline --workspace 2>/dev/null || cargo update --quiet --workspace
-  # The viewer's lockfile has kaku too, as a path dependency.
-  (cd viewer && { cargo update --quiet --offline -p kaku-viewer -p kaku 2>/dev/null ||
-    cargo update --quiet -p kaku-viewer -p kaku; })
+  # Any cargo command that reads the lockfile brings the path packages'
+  # versions up to date and leaves every other entry as it is (`cargo
+  # update -p` would move their dependencies too). The viewer's lockfile
+  # has kaku as well, as a path dependency.
+  for d in . viewer; do
+    (cd "$d" && { cargo metadata --quiet --offline --format-version 1 >/dev/null 2>&1 ||
+      cargo metadata --quiet --format-version 1 >/dev/null; })
+  done
   jq --arg v "$v" '.version = $v' "$VIEWER_CONF" > "$VIEWER_CONF.tmp" && mv "$VIEWER_CONF.tmp" "$VIEWER_CONF"
   for f in "${PACKAGES[@]}"; do
     case "$f" in
