@@ -24,9 +24,17 @@
     return undefined;
   }
 
-  /** The layers that came from source line `line` (`repeat=` makes several). */
+  /**
+   * The layers that came from source line `line` (`repeat=` makes several).
+   * Not those from an imported file: their line is the `import` line.
+   */
   function layersOnLine(map, line) {
-    return map.layers.filter((l) => l.line === line);
+    return map.layers.filter((l) => l.line === line && !l.imported);
+  }
+
+  /** The layers written at `place` (`ds.kaku:12`) in an imported file. */
+  function layersFrom(map, place) {
+    return map.layers.filter((l) => l.imported === place);
   }
 
   /**
@@ -790,4 +798,5 @@
   exports.shortId = shortId;
   exports.shortPath = shortPath;
   exports.layersOnLine = layersOnLine;
+  exports.layersFrom = layersFrom;
 })(typeof module !== 'undefined' ? module.exports : (globalThis.kakuLayers = {}));

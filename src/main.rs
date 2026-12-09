@@ -117,7 +117,7 @@ fn main() -> ExitCode {
                 format,
             };
             read_input(&input, &stdin)
-                .and_then(|input| fonts_cmd(&input, &args, &fonts))
+                .and_then(|input| fonts_cmd(&input, &args, &fonts.font_args()))
                 .map(|_| ExitCode::SUCCESS)
         }
         Some(Command::Check {

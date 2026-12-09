@@ -8,7 +8,8 @@
 //! tokens would resolve with it, and then made to the one value on its
 //! line, in the drawing or in the file it imports the token from.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -23,18 +24,24 @@ use crate::kaku::tokens::{
 /// ```json
 /// { "themes": ["Mode/Light", "Mode/Dark"], "shown": ["Mode/Light"],
 ///   "tokens": [ { "name": "color.bg", "type": "color", "class": "color",
-///                 "value": "#FFFFFF", "values": { "Mode/Light": "#FFFFFF", ... },
+///                 "value": "#FFFFFF", "written": "#FFFFFF",
+///                 "values": { "Mode/Light": "#FFFFFF", ... },
 ///                 "varies": true, "refs": [], "error": null,
 ///                 "defs": [ { "set": "Light", "file": null, "line": 12,
-///                             "value": "#FFFFFF", "themes": ["Mode/Light"] }, ... ] } ] }
+///                             "value": "#FFFFFF", "themes": ["Mode/Light"] }, ... ],
+///                 "usedOn": { "Page 1": 3 } } ] }
 /// ```
 ///
 /// `file` is the imported file a definition is in (`line` is then that
 /// file's), `null` for the drawing's own lines. A colour is `#RRGGBB`, or
 /// `#RRGGBBAA` when it is see-through; a typography value is an object of
 /// its parts. A token that doesn't resolve in the theme shown has a `null`
-/// value and its `error`.
+/// value and its `error`. `written` is the value as the line that gives
+/// the value shown writes it (`{color.gray.50}`). `usedOn` counts, by page, the layers that take a
+/// value from the token ([`usage`]): `{}` when none does, `null` when the
+/// drawing has errors and doesn't build.
 pub fn list(doc: &Doc, themes: &[String]) -> Value {
+    let used = usage(doc, themes);
     let sets = &doc.token_sets;
     let (theme_paths, _) = tokens::theme_names(&doc.themes);
     let (shown, errors) = tokens::resolve(sets, &doc.themes, themes);
@@ -101,6 +108,10 @@ pub fn list(doc: &Doc, themes: &[String]) -> Value {
                 .flat_map(|(_, d)| references(&d.value))
                 .collect();
             let value = shown.get(name).map(|(_, v)| resolved(v));
+            // As written on the line that gives the value shown.
+            let shown_def = effective_set(sets, &shown.active_sets, name)
+                .and_then(|set| defs.iter().find(|(s, _)| s.name == *set))
+                .map(|(_, d)| written(&d.value));
             let error = errors
                 .iter()
                 .find(|e| e.msg.starts_with(&format!("token '{name}':")))
@@ -117,11 +128,15 @@ pub fn list(doc: &Doc, themes: &[String]) -> Value {
                 "type": ty.keyword,
                 "class": class_key(ty.class),
                 "value": value,
+                "written": shown_def,
                 "values": values,
                 "varies": shown.varies.contains(*name),
                 "refs": refs,
                 "error": error,
                 "defs": defs_json,
+                "usedOn": used
+                    .as_ref()
+                    .map(|u| u.get(*name).cloned().unwrap_or_default()),
             })
         })
         .collect();
@@ -131,6 +146,60 @@ pub fn list(doc: &Doc, themes: &[String]) -> Value {
         "tokens": tokens,
         "types": TYPES.iter().map(|(_, t)| t.keyword).collect::<Vec<_>>(),
     })
+}
+
+/// Where each token is used: by token, the pages and how many layers on
+/// each take a value straight from it (a shape's applied tokens, as the
+/// drawing builds in `themes`). A layer that takes two of its values from
+/// one token counts once. `None` when the drawing doesn't build (an
+/// error anywhere in it): then nothing is known.
+pub fn usage(doc: &Doc, themes: &[String]) -> Option<BTreeMap<String, BTreeMap<String, usize>>> {
+    let mut used: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+    if doc.token_sets.is_empty() {
+        return Some(used);
+    }
+    let ctx = crate::kaku::Ctx {
+        base_dir: doc.sources.base_dir().unwrap_or(Path::new(".")),
+        name: "drawing",
+        res: &Unmeasured,
+        themes,
+    };
+    let built = crate::kaku::compile(doc, &ctx).ok()?;
+    for page in &built.pages {
+        for shape in page.shapes() {
+            let Some(applied) = shape["appliedTokens"].as_object() else {
+                continue;
+            };
+            let names: BTreeSet<&str> = applied.values().filter_map(Value::as_str).collect();
+            for name in names {
+                *used
+                    .entry(name.to_string())
+                    .or_default()
+                    .entry(page.name.clone())
+                    .or_default() += 1;
+            }
+        }
+    }
+    Some(used)
+}
+
+/// Text measured roughly: which tokens a layer takes doesn't depend on
+/// the fonts, so they are not loaded.
+struct Unmeasured;
+
+impl crate::render::Resources for Unmeasured {
+    fn image_data_uri(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn font_family(&self, family: &str, _: &str, _: &str) -> String {
+        family.to_string()
+    }
+    fn measure_text(&self, _: &str, _: &str, _: &str, size: f64, text: &str) -> f64 {
+        size * 0.5 * text.chars().count() as f64
+    }
+    fn font_metrics(&self, _: &str, _: &str, _: &str) -> (f64, f64) {
+        (0.8, 0.2)
+    }
 }
 
 /// The set whose line gives `name` its value when `active` are the active
@@ -230,6 +299,8 @@ pub struct Edit {
     pub start_utf16: usize,
     pub end_utf16: usize,
     pub text: String,
+    /// The text the change replaces: empty when it adds a part.
+    pub before: String,
 }
 
 impl Edit {
@@ -290,7 +361,14 @@ pub fn plan_edit(
                 .set
                 .as_ref()
                 .map_or(String::new(), |s| format!(" in set '{s}'"));
-            return Err(format!("no token '{}'{place}", o.name));
+            let mean = tokens::did_you_mean(
+                &o.name,
+                doc.token_sets
+                    .iter()
+                    .filter(|s| o.set.as_deref().is_none_or(|n| n == s.name))
+                    .flat_map(|s| s.tokens.iter().map(|t| t.name.as_str())),
+            );
+            return Err(format!("no token '{}'{place}{mean}", o.name));
         }
         [one] => *one,
         many => {
@@ -325,6 +403,7 @@ pub fn plan_edit(
         end: range.end,
         start_utf16: utf16(range.start),
         end_utf16: utf16(range.end),
+        before: text[range.clone()].to_string(),
         text: new,
     })
 }
@@ -395,6 +474,8 @@ board B 10x10 {color.bg}
         assert_eq!(focus["refs"], json!(["color.brand"]));
         assert_eq!(focus["value"], "#4338CA");
         assert_eq!(focus["defs"][0]["value"], "{color.brand}");
+        assert_eq!(focus["written"], "{color.brand}");
+        assert_eq!(bg["written"], "#FFFFFF");
         assert_eq!(token(&list, "color.veil")["value"], "#00000080");
 
         let h = token(&list, "type.h");
@@ -414,6 +495,39 @@ board B 10x10 {color.bg}
     }
 
     #[test]
+    fn usage_counts_layers_by_page() {
+        let src = format!(
+            "{SRC}  rect R 0,0 5x5 {{color.brand}} stroke={{color.brand}}/1\n  rect S 5,5 5x5 {{color.brand}}\npage \"Two\"\nboard C 10x10 {{color.bg}}\n"
+        );
+        let doc = crate::kaku::parse(&src).unwrap();
+        let used = usage(&doc, &[]).unwrap();
+        // R takes two values from color.brand: one layer.
+        assert_eq!(used["color.brand"].values().sum::<usize>(), 2);
+        assert_eq!(used["color.bg"].len(), 2);
+        assert_eq!(used["color.bg"]["Two"], 1);
+        assert!(!used.contains_key("color.veil"));
+        let list = list(&doc, &[]);
+        assert_eq!(token(&list, "color.veil")["usedOn"], json!({}));
+        assert_eq!(token(&list, "color.bg")["usedOn"]["Two"], 1);
+        // A drawing that doesn't build: not known.
+        let broken =
+            crate::kaku::parse(&format!("{src}  rect X 0,0 1x1 {{color.nope}}\n")).unwrap();
+        assert_eq!(
+            token(&super::list(&broken, &[]), "color.bg")["usedOn"],
+            Value::Null
+        );
+    }
+
+    #[test]
+    fn an_unknown_name_is_answered_with_the_closest() {
+        let doc = crate::kaku::parse(SRC).unwrap();
+        let read = |_: Option<&str>| Ok(SRC.to_string());
+        let err =
+            plan_edit(&doc, &Override::parse("color.brnd=#000000").unwrap(), &read).unwrap_err();
+        assert_eq!(err, "no token 'color.brnd' (did you mean color.brand?)");
+    }
+
+    #[test]
     fn an_edit_is_checked_then_made_on_its_line() {
         let doc = crate::kaku::parse(SRC).unwrap();
         let read = |_: Option<&str>| Ok(SRC.to_string());
@@ -424,11 +538,13 @@ board B 10x10 {color.bg}
             (e.file.as_deref(), e.line, e.text.as_str()),
             (None, 7, "#000000")
         );
+        assert_eq!(e.before, "#0B1220");
         let changed = e.apply(SRC).unwrap();
         assert!(changed.contains("  color color bg=#000000\ntheme"));
         assert!(changed.contains("  color color bg=#FFFFFF\n"));
 
         let e = plan("type.h/lh=1.1").unwrap();
+        assert_eq!(e.before, "");
         assert!(
             e.apply(SRC)
                 .unwrap()

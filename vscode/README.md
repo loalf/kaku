@@ -64,21 +64,29 @@ drawings in VS Code. You get:
   nothing flashes what can be clicked; Escape stops.
 - **Tokens.** When the drawing has design tokens, its own or imported, the
   toolbar's *Tokens* button opens a drawer over the right of the canvas
-  with them by type, their values in the theme shown (a split swatch where
-  another theme differs) and the file and line of each. Point at one to
-  outline the layers that use it; click it for its details and an editor
-  made for its kind: a colour picker, with the colour tokens to refer to
-  and the contrast with the text on it; a corner to drag for a radius; a
-  gap and the drawing's spacing scale; a dial for a rotation; weights in
-  Aa; typography part by part; for a font, the fonts kaku can find, each in
-  its own face: the drawing's, its `fonts` folder's, Google Fonts' (by
-  kind) and this computer's, with *Copy into fonts/* for a Google font and a
-  warning for one only this computer has. The preview shows a value as you drag or
-  type it, and when you let go it changes that one value on its line, as
-  an edit of the document (⌘Z undoes it, or *Undo* in the toast). A token
-  imported from another file is changed, and saved, there. A field per
-  theme for a token the themes set differently; a value kaku doesn't take
-  is marked with the reason and not written.
+  with them by type, a long section in groups by name, their values in the
+  theme shown (a split swatch where another theme differs; every theme's on
+  hover), references as chips (`→ gray.500`) and formulas as written. The
+  eye at the end of a row outlines the layers that use the token until
+  it is shut. A click on a row opens a dialog beside the drawer: the set
+  its value is written in and the themes a change reaches, a link to its
+  line, and the editor its value calls for: a colour picker, or the list
+  of tokens it can refer to; a corner to drag for a radius; a gap and the
+  drawing's spacing scale; an opacity over a checker; a dial for a
+  rotation; the text cases, each drawn as it looks; typography part by
+  part, each part a token or a value of its own; for a font, the fonts
+  kaku can find, each in its own face: the drawing's, its `fonts`
+  folder's, Google Fonts' (by kind) and this computer's, with *Copy into
+  fonts/* for a Google font and a warning for one only this computer has.
+  A formula is drawn and edited as text, never dragged. A warning sign
+  after a token's name says what is wrong: a text that fails its contrast
+  in the theme shown, a font kaku can't find. The preview shows a value
+  as you drag or type it, and when you let go it changes that one value
+  on its line, as an edit of the document (⌘Z undoes it, or *Undo* in the
+  toast). A typed value is written on Enter or when the field is left;
+  Escape puts it back. A token imported from another file is changed,
+  and saved, there; a value kaku doesn't take is marked with the reason
+  and not written. Click a layer on the canvas to list the tokens it uses.
 - **Hovers.** In the code, hover `go BOARD` or `open BOARD` to see that
   screen (its size, notes, what it leads to and what leads to it), a
   screen's name for the same, and a `use` line's component for the lines

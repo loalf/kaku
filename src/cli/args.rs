@@ -112,13 +112,25 @@ pub(crate) enum StatsFormat {
     Json,
 }
 
-/// How `token` prints the tokens.
+/// How `token` prints the tokens, or the change --set plans.
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TokensFormat {
-    /// One line per token: its type, value and where it is written.
+    /// One line per token: its type, its value as written and resolved, and
+    /// where it is written. With --set: the line changed, before and after.
     Text,
     /// One JSON object: the themes, and each token with its value in each
-    /// theme and the lines that define it.
+    /// theme, the lines that define it and the pages that use it. With
+    /// --set: the change (file, line, UTF-16 columns, text).
+    Json,
+}
+
+/// How `fonts` prints the fonts.
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FontsFormat {
+    /// A line per place kaku looks: the font folders' families, how many
+    /// Google Fonts and system families there are.
+    Text,
+    /// One JSON object: each place's families and their weights.
     Json,
 }
 
@@ -289,6 +301,37 @@ pub(crate) struct FontArgs {
     pub(crate) token: Vec<::kaku::kaku::tokens::Override>,
 }
 
+/// Where to find fonts, without the token options: for `fonts`, which
+/// doesn't draw.
+#[derive(Args, Debug, Clone)]
+pub(crate) struct FontDirArgs {
+    /// Extra directory with font files (searched before downloading), besides
+    /// the `fonts` folder found next to the drawing. Repeatable.
+    #[arg(long = "fonts-dir", value_name = "DIR")]
+    pub(crate) fonts_dir: Vec<PathBuf>,
+
+    /// Never download fonts; use only the font folders, the cache and system fonts.
+    #[arg(long = "no-font-download")]
+    pub(crate) no_font_download: bool,
+
+    /// Print progress information.
+    #[arg(short = 'v', long = "verbose")]
+    pub(crate) verbose: bool,
+}
+
+impl FontDirArgs {
+    /// The same options, with no themes or tokens.
+    pub(crate) fn font_args(&self) -> FontArgs {
+        FontArgs {
+            fonts_dir: self.fonts_dir.clone(),
+            no_font_download: self.no_font_download,
+            verbose: self.verbose,
+            theme: Vec::new(),
+            token: Vec::new(),
+        }
+    }
+}
+
 fn parse_token(s: &str) -> std::result::Result<::kaku::kaku::tokens::Override, String> {
     ::kaku::kaku::tokens::Override::parse(s)
 }
@@ -447,11 +490,10 @@ pub(crate) enum Command {
         /// when several define it; the part of a typography token).
         #[arg(long = "set", value_name = "[SET:]NAME[/PART]=VALUE", value_parser = parse_token)]
         set: Option<::kaku::kaku::tokens::Override>,
-        /// With --set: write the change to the file, instead of printing it
-        /// as JSON (file, line, UTF-16 columns, text).
+        /// With --set: write the change to the file, instead of printing it.
         #[arg(long, requires = "set")]
         write: bool,
-        /// Output format of the list.
+        /// Output format of the list, or of the change --set plans.
         #[arg(long, value_enum, default_value_t = TokensFormat::Text)]
         format: TokensFormat,
         #[command(flatten)]
@@ -467,7 +509,8 @@ pub(crate) enum Command {
     Fonts {
         /// The drawing (only its folder matters), or `-` with --stdin-filename.
         input: PathBuf,
-        /// Write a font file of FAMILY that has at least the letters of its name.
+        /// Write a font file of FAMILY, its regular face, that has at least
+        /// the letters of its name.
         #[arg(long, value_name = "FAMILY", conflicts_with = "copy")]
         sample: Option<String>,
         /// Copy FAMILY from Google Fonts (or kaku's cache) into the fonts folder.
@@ -477,12 +520,12 @@ pub(crate) enum Command {
         #[arg(short = 'o', long = "out", value_name = "PATH", default_value = "-")]
         out: PathBuf,
         /// Output format of the list.
-        #[arg(long, value_enum, default_value_t = TokensFormat::Text)]
-        format: TokensFormat,
+        #[arg(long, value_enum, default_value_t = FontsFormat::Text)]
+        format: FontsFormat,
         #[command(flatten)]
         stdin: StdinArgs,
         #[command(flatten)]
-        fonts: FontArgs,
+        fonts: FontDirArgs,
     },
     /// Lint a drawing and, only if it has no errors, render a preview of it
     /// (800 px on the longest side): the review loop in one step.

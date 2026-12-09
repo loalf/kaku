@@ -118,8 +118,7 @@
         break;
       case 'tryTokens':
         trying = Array.isArray(m.tokens) ? m.tokens.map(String) : [];
-        void render();
-        void tokens();
+        void tryNow();
         break;
       case 'setToken':
         void setToken(m);
@@ -317,6 +316,31 @@
     // A drawing that doesn't parse keeps its last list.
     if (r?.ok) {
       send({ type: 'tokens', list: r, file: config.file });
+    }
+  }
+
+  /**
+   * Draw the values tried. One drawing at a time, each finished, then the
+   * latest values: a drag over a drawing slower than the pointer still
+   * shows on the canvas as it goes, where cancelling each for the next
+   * would show nothing until the drag ends.
+   */
+  let tryRunning = false;
+  let tryAgain = false;
+  async function tryNow() {
+    if (tryRunning) {
+      tryAgain = true;
+      return;
+    }
+    tryRunning = true;
+    try {
+      await Promise.all([render(), tokens()]);
+    } finally {
+      tryRunning = false;
+      if (tryAgain) {
+        tryAgain = false;
+        void tryNow();
+      }
     }
   }
 

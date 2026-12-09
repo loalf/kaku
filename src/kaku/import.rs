@@ -40,9 +40,18 @@ struct Source {
 #[derive(Debug, Clone, Default)]
 pub struct Sources {
     files: Vec<Source>,
+    /// The folder the drawing's own paths are relative to, once
+    /// [`load`] has been told it.
+    base: Option<PathBuf>,
 }
 
 impl Sources {
+    /// The folder the drawing's own paths (images, imports) are relative
+    /// to: `None` for a drawing parsed without [`load`].
+    pub fn base_dir(&self) -> Option<&Path> {
+        self.base.as_deref()
+    }
+
     fn find(&self, line: usize) -> Option<&Source> {
         self.files
             .iter()
@@ -101,12 +110,16 @@ impl Sources {
 /// when there is one, and `base_dir` the folder its imports are relative to.
 /// Errors in imported files point at them (see [`Sources::relocate`]).
 pub fn load(src: &str, path: Option<&Path>, base_dir: &Path) -> Result<Doc, Vec<Diag>> {
-    let main = parse::parse_from(src, 0, false)?;
+    let mut main = parse::parse_from(src, 0, false)?;
+    main.sources.base = Some(base_dir.to_path_buf());
     if main.imports.is_empty() {
         return Ok(main);
     }
     let mut loader = Loader {
-        sources: Sources::default(),
+        sources: Sources {
+            files: Vec::new(),
+            base: Some(base_dir.to_path_buf()),
+        },
         next: src.lines().count(),
         chain: Vec::new(),
         seen: HashSet::new(),

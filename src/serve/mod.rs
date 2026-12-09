@@ -957,6 +957,48 @@ mod tests {
     }
 
     #[test]
+    fn an_imported_layer_says_where_it_is_written() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-import-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("ds.kaku"),
+            "component Chip w=hug h=20 #EEEEEE layout=row padding=0,6\n  text Label \"Hi\"\n",
+        )
+        .unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(
+            &path,
+            "import \"ds.kaku\"\nboard Card 200x100 #FFFFFF\n  use Chip 10,10\n  use Chip 10,40\n",
+        )
+        .unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+        let drawn = body(&get(&url, "/api/render", &host));
+        assert_eq!(drawn["ok"], true, "{drawn}");
+        let layers = drawn["layers"]["layers"].as_array().unwrap();
+        let labels: Vec<_> = layers
+            .iter()
+            .filter(|l| l["path"] == "Card/Chip/Label")
+            .collect();
+        assert_eq!(labels.len(), 2);
+        // The line of the `import`, as for everything imported, and where
+        // in that file: the same for both copies.
+        assert_eq!(labels[0]["line"], 1);
+        let at = dir.join("ds.kaku:2");
+        assert_eq!(labels[0]["imported"], at.to_str().unwrap());
+        assert_eq!(labels[1]["imported"], labels[0]["imported"]);
+        let card = layers.iter().find(|l| l["path"] == "Card").unwrap();
+        assert!(card.get("imported").is_none());
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn lists_tries_and_writes_token_values() {
         let dir = std::env::temp_dir().join(format!("kaku-serve-tokens-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -989,6 +1031,12 @@ mod tests {
             dot["tokens"],
             serde_json::json!(["color.brand", "radius.r"])
         );
+        // What it paints, for the drawer's contrast: its fill and that fill's token.
+        assert_eq!(dot["fillToken"], "color.brand");
+        assert_eq!(dot["fill"], "#4338CA");
+        let card = layers.iter().find(|l| l["path"] == "Card").unwrap();
+        assert_eq!(card["fill"], "#FFFFFF");
+        assert!(card.get("fillToken").is_none());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), src);
 
         // Written, where it is, the comment kept.

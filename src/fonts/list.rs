@@ -165,9 +165,31 @@ pub fn folder_families(dirs: &[PathBuf]) -> Vec<LocalFamily> {
     families_of(&db)
 }
 
-/// The families installed on this computer.
+/// The families installed on this computer, without the ones the system
+/// keeps for itself (macOS names them with a leading dot: `.SF Arabic`).
 pub fn system_families() -> Vec<LocalFamily> {
-    families_of(&super::system_db())
+    let mut families = families_of(&super::system_db());
+    families.retain(|f| !hidden(&f.family));
+    families
+}
+
+/// A family the system hides from font menus.
+fn hidden(family: &str) -> bool {
+    family.starts_with('.')
+}
+
+/// Of `faces`, the one a sample shows best: upright, nearest 400, and the
+/// first of its file (a browser shows a collection's first face).
+fn regular_face<'a>(
+    faces: impl Iterator<Item = &'a fontdb::FaceInfo>,
+) -> Option<&'a fontdb::FaceInfo> {
+    faces.min_by_key(|f| {
+        (
+            f.style != fontdb::Style::Normal,
+            f.weight.0.abs_diff(400),
+            f.index,
+        )
+    })
 }
 
 /// The Google families kaku has downloaded into its cache: those it can use
@@ -263,14 +285,11 @@ pub fn sample(
     for d in dirs {
         db.load_fonts_dir(d);
     }
-    let regular = db
-        .faces()
-        .filter(|f| {
-            f.families
-                .iter()
-                .any(|(n, _)| n.eq_ignore_ascii_case(family))
-        })
-        .min_by_key(|f| (f.style != fontdb::Style::Normal, f.weight.0.abs_diff(400)));
+    let regular = regular_face(db.faces().filter(|f| {
+        f.families
+            .iter()
+            .any(|(n, _)| n.eq_ignore_ascii_case(family))
+    }));
     if let Some(face) = regular
         && let fontdb::Source::File(path) = &face.source
         && std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_SAMPLE)
@@ -279,11 +298,16 @@ pub fn sample(
     }
     let dir = cache.map_or_else(default_cache_dir, Path::to_path_buf);
     let s = slug(family);
-    // Downloaded already: the cached file nearest to 400.
-    if let Some((_, path)) = cached_files(&dir, &s)
-        .into_iter()
-        .min_by_key(|(v, _)| (v.italic, v.weight.abs_diff(400)))
-        && std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_SAMPLE)
+    // Downloaded already: the cached file nearest to 400, as the files
+    // themselves say (older kaku named some by the weight asked for).
+    let mut cached = fontdb::Database::new();
+    for (_, path) in cached_files(&dir, &s) {
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_SAMPLE) {
+            cached.load_font_file(&path).ok();
+        }
+    }
+    if let Some(face) = regular_face(cached.faces())
+        && let fontdb::Source::File(path) = &face.source
     {
         return Ok((std::fs::read(path)?, "font/ttf"));
     }
@@ -291,9 +315,21 @@ pub fn sample(
         let set: BTreeSet<char> = text.chars().filter(|c| !c.is_control()).collect();
         set.into_iter().collect()
     };
-    let kept = dir
-        .join("samples")
-        .join(format!("{s}-{}.ttf", short_hash(&letters)));
+    // Google's upright weight nearest 400, as the catalogue kept says: a
+    // family without a 400 would otherwise come in whichever it has.
+    let weights = google_catalogue(Some(&dir), false)
+        .0
+        .and_then(|c| {
+            c.into_iter()
+                .find(|f| f.family.eq_ignore_ascii_case(family))
+        })
+        .map(|f| f.weights)
+        .unwrap_or_default();
+    let query = sample_family(family, &weights);
+    let kept = dir.join("samples").join(format!(
+        "{s}-{}.ttf",
+        short_hash(&format!("{query}|{letters}"))
+    ));
     if let Ok(bytes) = std::fs::read(&kept) {
         return Ok((bytes, "font/ttf"));
     }
@@ -301,8 +337,7 @@ pub fn sample(
         bail!("font downloads are off");
     }
     let url = format!(
-        "https://fonts.googleapis.com/css2?family={}&text={}",
-        family.replace(' ', "+"),
+        "https://fonts.googleapis.com/css2?family={query}&text={}",
         percent(&letters)
     );
     let css = http_get(&url)?;
@@ -312,6 +347,16 @@ pub fn sample(
     let bytes = http_get(&font)?;
     write_atomic(&kept, &bytes).ok();
     Ok((bytes, "font/ttf"))
+}
+
+/// The `family=` of a Google Fonts request for a sample: the upright
+/// weight of `weights` nearest 400 (none known: Google's default).
+fn sample_family(family: &str, weights: &[u16]) -> String {
+    let name = family.replace(' ', "+");
+    match weights.iter().min_by_key(|w| (w.abs_diff(400), **w)) {
+        Some(w) => format!("{name}:wght@{w}"),
+        None => name,
+    }
 }
 
 fn short_hash(s: &str) -> String {
@@ -448,6 +493,25 @@ mod tests {
         assert_eq!(old, Some(vec![fam]));
         assert!(why.is_some());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_sample_is_asked_for_in_the_regular_weight() {
+        assert_eq!(
+            sample_family("Open Sans", &[300, 400, 700]),
+            "Open+Sans:wght@400"
+        );
+        assert_eq!(sample_family("Bungee", &[]), "Bungee");
+        // No 400: the nearest, the lighter of two as near.
+        assert_eq!(sample_family("X", &[300, 500, 900]), "X:wght@300");
+        assert_eq!(sample_family("X", &[700, 900]), "X:wght@700");
+    }
+
+    #[test]
+    fn hidden_system_families_are_left_out() {
+        assert!(hidden(".SF Arabic"));
+        assert!(hidden(".LastResort"));
+        assert!(!hidden("Helvetica Neue"));
     }
 
     #[test]

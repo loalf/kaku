@@ -6,26 +6,67 @@ version number.
 
 ## Unreleased
 
+- With Notes on, a note's pin stays at its layer at every zoom: where
+  pins would sit on one another it is a dot, which grows into the pin
+  when pointed at, instead of a pin moved along onto another layer.
+- In the preview, a click on a layer from an imported file (a part of
+  an imported component's copy) outlines that part in each copy, with
+  its size, instead of every imported layer on the page; its tag and
+  *Go to line* name the imported file and line. `kaku --layers` gives
+  such a layer `imported`, the file and line it is written at.
 - The preview has a *Tokens* drawer, in VS Code, `kaku serve` and
   kaku-viewer: the drawing's design tokens by type, their values in the
-  theme shown and where each is written; pointing at one outlines the
-  layers that use it. Each kind of value has its editor (a colour
-  picker, a corner for a radius, a gap and the spacing scale, a dial,
-  weights, typography by part), the canvas follows as you drag or type,
-  and letting go changes that value on its line: an edit of the document
-  in VS Code, the file in `kaku serve` and kaku-viewer, with Undo. The
+  theme shown and where each is written; the eye at a row's end outlines
+  the layers that use it, until it is shut. A click on a token opens a
+  dialog on the canvas beside the drawer, with the editor its value
+  calls for (a colour picker, a corner for a radius, a gap and the
+  spacing scale, an opacity over a checker, a dial, the list of text
+  cases, typography by part), and which set a change is written in and
+  which themes it reaches. The canvas follows as you drag or type, and
+  letting go changes that value on its line: an edit of the document in
+  VS Code, the file in `kaku serve` and kaku-viewer, with Undo. The
   website's examples show the drawer, read-only.
+- In a large token system the drawer keeps its references: a row shows
+  a reference as a chip (`→ gray.500`) and a formula as written, and a
+  reference opens the list of the tokens it can name, a loop greyed out,
+  until you ask for a value of its own. A formula is drawn, never
+  dragged, and edited as text. A typography's font, size and weight
+  each refer to a token or have a value of their own. A long
+  section folds into groups by name (`color.gray`, `color.blue`), each row
+  reads a reference as written and gives every theme's value on hover,
+  and another theme's line is a click from being shown on the canvas.
+- What is typed in a field is written on Enter or on leaving it, never
+  under the typing; Escape puts it back. ⌘Z / Ctrl+Z and ⇧ undo and redo
+  the drawer's writes, as far back as you like, and a drag over a slow
+  drawing shows on the canvas as it goes.
+- A token's dialog lists the tokens that refer to it, each a click from
+  its own. Clicking a layer on the canvas lists its tokens. Contrast is measured
+  against the layer painted under a text, in every theme, for text and
+  background colours alike (3:1 for large text); a token that fails, or
+  a font kaku can't find, has a warning sign on its row that says why.
+  Where a token is written is a click from its line.
+- Lint reports a token that fails in several themes once, naming the
+  themes only when it fails in some of them.
+- An unknown token on a shape suggests the closest names ("did you mean
+  color.accent.fg?") instead of listing every token of its type; `kaku
+  token --set`/`--token` do the same for a mistyped name. A word where a
+  number token's value goes says what goes there.
 - A font token's editor lists the fonts kaku can find, each in its own
   face and in kaku's order: the drawing's, its `fonts` folder's, Google
-  Fonts' (filtered by kind) and this computer's. Pointing
-  at one previews it on the canvas; a Google font can be copied into
+  Fonts' (filtered by kind) and this computer's, and a click
+  uses one. A Google font can be copied into
   `fonts/`, and a font only this computer has is flagged. `kaku fonts`
   lists the same, and `--copy FAMILY` copies a Google family into the
   drawing's `fonts` folder.
-- `kaku token` lists the tokens (`--format json` with each theme's value)
-  and, with `--set [SET:]NAME[/PART]=VALUE`, changes one where it is
-  written, after checking it in every theme. `--token` with the same
-  values tries one for a run, for any command.
+- `kaku token` lists the tokens, references as written beside their
+  values (`{color.gray.50} → #F6F7F8`), and with `--format json` each
+  theme's value and the layers on each page that use it (`usedOn`). With
+  `--set [SET:]NAME[/PART]=VALUE` it changes one where it is written,
+  after checking it in every theme, and prints the change as
+  `FILE:LINE: before → after` (JSON with `--format json`). `--token` with
+  the same values tries one for a run, for any command.
+- `kaku fonts` leaves out the system's hidden families (macOS's `.SF …`)
+  and samples a family in its regular face.
 
 - The website's examples open in the preview, as VS Code and `kaku serve`
   show them, with Notes, Flows and Play, instead of their source. Two new

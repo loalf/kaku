@@ -309,20 +309,26 @@ board Home 1440x900 {color.bg}
   the active one in the .penpot). Give the full `Group/Name` or just the
   name: `--theme Dark` finds `Mode/Dark`, and replaces the active theme of
   its group. Every theme is checked, not just the
-  active one.
+  active one; a value that fails in some themes only says which
+  (`(themes Brand/Ocean, Brand/Forest)`), once.
 - `kaku token F.kaku` lists the tokens: each one's type, its value in the
-  theme shown, and the lines (set, file and line) that define it;
-  `--format json` adds its value in every theme. `--set
+  theme shown (`{color.gray.50} → #F6F7F8` when it refers to another),
+  and the lines (set, file and line) that define it; `--format json` adds
+  its value in every theme and `usedOn`, the layers on each page that
+  take a value from it (`{}`: unused; `null` while the drawing has
+  errors). `--set
   [SET:]NAME[/PART]=VALUE` changes one value where it is written, in the
   drawing or the file it imports it from, after checking it in every
-  theme (`--write` writes it; without it, the change is printed). Give
+  theme (`--write` writes it; without it, the change is printed as
+  `FILE:LINE: before → after`, or as JSON with `--format json`). Give
   the set when several define the token (`Dark:color.bg=#000000`), the
   part of a typography token (`type.h/size=48`; a missing part is added).
   `--token` with the same values tries one for a single run.
 - `kaku fonts F.kaku` lists the font families the drawing could use, by
-  where kaku finds them: its `fonts` folders, Google Fonts, the system.
-  `--copy FAMILY` puts a Google family's files in the drawing's `fonts`
-  folder.
+  where kaku finds them: its `fonts` folders, Google Fonts, the system
+  (without the families it hides, such as macOS's `.SF` ones).
+  `--sample FAMILY` writes a file of its regular face; `--copy FAMILY`
+  puts a Google family's files in the drawing's `fonts` folder.
 - Put a colour in a theme set (Light, Dark) only if it should change with
   the theme: backgrounds, surfaces, text. Colours that must look the same
   in every theme (brand colours, product colours and swatches, a white

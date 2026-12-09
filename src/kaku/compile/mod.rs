@@ -295,20 +295,33 @@ impl Compiler<'_> {
                 ),
             )),
             None => {
-                let mut near: Vec<&str> = self
+                let mut fitting: Vec<&str> = self
                     .tokens
                     .map
                     .iter()
                     .filter(|(_, (ty, _))| allowed.contains(&ty.keyword))
                     .map(|(k, _)| k.as_str())
                     .collect();
-                near.sort();
+                fitting.sort_unstable();
+                let near = tokens::closest(name, fitting.iter().copied());
                 let known = if self.tokens.is_empty() {
                     "no tokens defined".to_string()
-                } else if near.is_empty() {
+                } else if fitting.is_empty() {
                     format!("no {} tokens defined", allowed.join(" or "))
+                } else if let [rest @ .., last] = near.as_slice() {
+                    if rest.is_empty() {
+                        format!("did you mean {last}?")
+                    } else {
+                        format!("did you mean {} or {last}?", rest.join(", "))
+                    }
+                } else if fitting.len() <= 5 {
+                    format!("{} tokens: {}", allowed.join("/"), fitting.join(", "))
                 } else {
-                    format!("{} tokens: {}", allowed.join("/"), near.join(", "))
+                    format!(
+                        "no {} token is named like it; `kaku token` lists all {}",
+                        allowed.join("/"),
+                        fitting.len()
+                    )
                 };
                 Err(Diag::error(
                     line,

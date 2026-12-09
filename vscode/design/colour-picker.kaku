@@ -1,0 +1,458 @@
+# The colour token of the Tokens drawer, as a prototype to play. Open it
+# in the preview and press Play (▷), or turn on Notes and Flows to read
+# it. Information is shown when it is asked for, not all at once: a
+# colour's row is a click that opens its dialog; the eye at the row's end
+# outlines the layers that use it; the warning sign after its name, shown
+# only while it has a problem, opens the details. The dialog is what the
+# value calls for: a colour written out (#0F766E, a palette colour) opens the
+# picker; a value that names another token ({color.gray.500}, a role,
+# shown in the rows as a chip, → gray.500, without the start all colour tokens share, color., and whole when they share none) opens the list of colour
+# tokens. Each has a link to the other, for the rare change of kind.
+#
+#   kaku serve colour-picker.kaku
+#   kaku colour-picker.kaku -e colour-picker.png -s 1.5
+#
+# Each screen is the preview cut down to what matters here, 780x660: the
+# canvas on the left (460), with a small drawing that uses the tokens,
+# and the drawer on the right, 320 wide (1 px edge + 319; rows inset 4,
+# so 311). The dialogs open on the canvas under the card (52,236; the
+# card is 60,40, 280x157), so they never cover the row they edit. Two flows, one per kind of colour
+# token:
+#
+# - A colour of its own (color.teal.600 = #0F766E): the picker, with
+#   the hex.
+# - A colour that refers to another (color.fg.muted): the token it
+#   refers to in the theme shown, chosen from a list; and its warning,
+#   low contrast in Dark.
+#
+# The tokens, styles and most of the drawer's parts come from
+# tokens-drawer.kaku. Its lint findings are listed with this file's;
+# judge this file's alone with:
+#   kaku lint colour-picker.kaku | grep '^colour-picker'
+# Expected among them: the outlines drawn across the card's texts (the
+# canvas outlines what uses the token whose eye is open), the dialogs drawn over the
+# drawer, and the low contrast of the text in Dark, which is the point
+# of the second flow.
+import "tokens-drawer.kaku"
+
+# The sample drawing's text.
+style sTitle font={font.ui} size=18 weight=700 lh=1.3 {color.pal.gray900}
+style sBody font={font.ui} size=14 weight=400 lh=1.5 {color.pal.gray500}
+style sBtn font={font.ui} size=14 weight=600 lh=1.2 {color.pal.gray0}
+style sSample font={font.ui} size=14 weight=400 lh=1.4 {color.pal.gray500}
+style sRatio typo={type.monoStrong} {color.pal.gray50}
+
+page "Colour picker"
+
+note "How a colour token is edited in the Tokens drawer. Values are those of the theme the Colour section's switch shows, on the canvas too. A click on a token's row opens the dialog its value calls for; the eye at its end outlines the layers that use it. A colour written out (#0F766E) opens the picker; a value that names another token ({color.gray.500}, shown in the rows as a chip, → gray.500, without the start all colour tokens share, color., and whole when they share none) opens the list of colour tokens. Each has a link to the other, for the rare change from one kind to the other. A warning sign after its name, shown only while it has a problem, opens the details. The dialog says which set the value is written in, and so which themes a change reaches. Every write can be undone."
+
+# ---- A colour of its own ------------------------------------------------
+
+board "List" 780x660 0,0 {color.bg.editor} layout=row start="A colour of its own"
+  note "The drawer is open on the Colour section; no token is open yet."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Light" style=small
+    use Sample 60,40
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill
+          on Themes/SegB click go "List · Dark" "Shows the values in Dark, in the drawer and on the canvas"
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use ColourRow name=Teal600 w=fill Name="color.teal.600" Value="#0F766E" State=Hover Mark/Solid={color.pal.teal600}
+          on click go "Teal picking" "Opens the picker: its value is a colour written out"
+          on Eye click go "Teal shown" "Opens its eye: the layers that use it are outlined on the canvas"
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+        use ColourRow name=FgMuted w=fill Name="color.fg.muted" Ref=On To="→ gray.500" Mark/Solid={color.pal.gray500}
+          on click "Opens its dialog: the second flow, in Dark, shows how"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.0" Mark/Solid={color.pal.gray0}
+
+board "Teal shown" 780x660 880,0 {color.bg.editor} layout=row
+  note "color.teal.600's eye is open: the layers that use it are outlined on the canvas, and stay outlined until the eye is shut. A click on the row opens the picker, since its value is a colour written out; a second click, or Escape, closes it."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Light" style=small
+    use Sample 60,40
+    rect Uses 77,138 120x42 style=uses r=11
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use OpenColour w=fill Name="color.teal.600" Value="#0F766E" Mark/Solid={color.pal.teal600}
+          on click go "Teal picking" "Opens the picker: its value is a colour written out"
+          on Eye click go "List" "Shuts its eye"
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+
+board "Teal picking" 780x660 1760,0 {color.bg.editor} layout=row
+  note "The picker, on the canvas under the card: the token's value is a colour written out, so a click on its row opens the picker, and highlights the row. It leaves the token's row in sight, and it stays open while the canvas follows the edit."
+  on key=Escape go "Teal shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Light" style=small
+    use Sample 60,40
+    rect Uses 77,138 120x42 style=uses r=11
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use OpenColour w=fill Name="color.teal.600" Value="#0F766E" Mark/Solid={color.pal.teal600} Dialog=On
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+  use PickerPopup 52,236 absolute
+    on SV click go "Teal changed" "Drag the knob: the canvas and the row follow as it moves; letting go writes the value to its line"
+    on Hue click go "Teal changed" "Drag along the hue, likewise"
+    on Refer click "Lists the colour tokens instead, to refer to one, as the second flow shows; rare for a palette colour"
+    on Close click go "Teal shown"
+    note Where "Says where the value is written and which themes a change reaches. A token written once, in a set every theme has, changes in all of them; the theme switch only says which value is shown. One written in each theme's set changes in the theme shown alone."
+    note Hex "Type a hex and press Enter to write it; Escape puts the old value back."
+    note Pick "Picks a colour from anywhere on the screen."
+    note Alpha "The opacity: 100% writes the hex alone, less adds it (#0F766E80)."
+
+board "Teal changed" 780x660 2640,0 {color.bg.editor} layout=row
+  note "After a drag to #2556E0: the canvas shows it, the file has it on the token's line, and the dialog is still open for more."
+  on key=Escape go "Teal written" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Light" style=small
+    use Sample 60,40 Button={color.pal.blue600}
+    rect Uses 77,138 120x42 style=uses r=11
+    use Toast 24,616 Msg="Wrote color.teal.600 = #2556E0"
+      on Undo click go "Teal shown" "Puts #0F766E back; ⌘Z does the same, ⇧⌘Z does it again"
+      note "Stays 8 seconds."
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use OpenColour w=fill Name="color.teal.600" Value="#2556E0" Mark/Solid={color.pal.blue600} Dialog=On
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+  use PickerPopup 52,236 absolute Value=Blue
+    on Close click go "Teal written"
+
+board "Teal written" 780x660 3520,0 {color.bg.editor} layout=row
+  note "The dialog closed; the token keeps its new value, and its eye stays open."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Light" style=small
+    use Sample 60,40 Button={color.pal.blue600}
+    rect Uses 77,138 120x42 style=uses r=11
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use OpenColour w=fill Name="color.teal.600" Value="#2556E0" Mark/Solid={color.pal.blue600}
+          on click go "Teal picking" "Opens the picker: its value is a colour written out"
+          on Eye click go "List" "Shuts its eye"
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+
+# ---- A colour that refers to another -------------------------------------
+
+board "List · Dark" 780x660 0,760 {color.bg.editor} layout=row start="Refer to another token"
+  note "The switch on Dark: the drawer lists the values in Dark, and the canvas shows Dark. It is the same choice as the toolbar's theme."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark Body.color={color.pal.gray500}
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+          on Themes/SegA click go List "Back to Light"
+        use ColourRow name=Teal500 w=fill Name="color.teal.500" Value="#14B8A6" Mark/Solid={color.pal.teal500}
+        use ColourRow name=Teal600 w=fill Name="color.teal.600" Value="#0F766E" Mark/Solid={color.pal.teal600}
+        use ColourRow name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark/Solid={color.pal.gray400}
+        use ColourRow name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark/Solid={color.pal.gray500}
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use ColourRow name=FgMuted w=fill Name="color.fg.muted" Ref=On To="→ gray.500" State=Hover Mark/Solid={color.pal.gray500}
+          on click go "Muted choose" "Opens its dialog: the list of colour tokens"
+          on Eye click go "Muted shown" "Opens its eye"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+
+board "Muted shown" 780x660 880,760 {color.bg.editor} layout=row
+  note "color.fg.muted refers to color.gray.500, which is hard to read on the card in Dark: a warning sign after its name says so, and its details are a click on it. The sign shows only while a text fails against what it is drawn on, in the theme shown."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark Body.color={color.pal.gray500}
+    rect Uses 77,88 246x48 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use OpenColour w=fill Name="color.fg.muted" Ref=On To="→ gray.500" Mark/Solid={color.pal.gray500} Alert=On
+          on click go "Muted choose" "Opens the list of colour tokens: its value names one"
+          on Warn click go "Muted contrast" "Opens the details"
+          on Eye click go "List · Dark" "Shuts its eye"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+
+board "Muted choose" 780x660 1760,760 {color.bg.editor} layout=row
+  note "The list of colour tokens, on the canvas under the card: the one it refers to in Dark highlighted, its swatch ringed, a search on top. Nothing changes until a click. The link at the end gives it a colour of its own instead, which is rare for a role like this."
+  on key=Escape go "Muted shown" "Closes the dialog unchanged"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark Body.color={color.pal.gray500}
+    rect Uses 77,88 246x48 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use OpenColour w=fill Name="color.fg.muted" Ref=On To="→ gray.500" Mark/Solid={color.pal.gray500} Alert=On Dialog=On
+          on Warn click go "Muted contrast" "Opens the details"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+  use ReferPopup 52,236 absolute
+    on Gray400 click go "Muted fixed" "Writes {color.gray.400} for Dark on its line, shows it on the canvas and closes the dialog"
+    on Own click go "Muted own colour" "Writes gray.500's hex for Dark, to change in the picker"
+    on Close click go "Muted shown"
+    note Where "color.fg.muted is written in the Light and the Dark sets, so a change here reaches Dark alone."
+    note Search "Filters by name or value as you type; Enter takes the first."
+
+board "Muted contrast" 780x660 2640,760 {color.bg.editor} layout=row
+  note "The warning's details: what fails, against what, by how much, and a token that passes."
+  on key=Escape go "Muted shown" "Closes the details"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark Body.color={color.pal.gray500}
+    rect Uses 77,88 246x48 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use OpenColour w=fill Name="color.fg.muted" Ref=On To="→ gray.500" Mark/Solid={color.pal.gray500} Alert=On Dialog=On
+          on click go "Muted shown" "Closes the details"
+          on Warn click go "Muted shown" "Closes the details"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+  use ContrastPopup 52,236 absolute
+    on Use click go "Muted fixed" "Writes {color.gray.400} for Dark"
+    on Close click go "Muted shown"
+    note Layers "Each a click from the canvas."
+
+board "Muted fixed" 780x660 3520,760 {color.bg.editor} layout=row
+  note "Dark refers to color.gray.400 now: the text reads on the card, so the warning sign has gone. The dialog closed; the eye stays open."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark
+    rect Uses 77,88 246x48 style=uses r=4
+    use Toast 24,616 Msg="Wrote color.fg.muted (Dark) = {color.gray.400}"
+      on Undo click go "Muted shown" "Puts {color.gray.500} back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use OpenColour w=fill Name="color.fg.muted" Ref=On To="→ gray.400" Mark/Solid={color.pal.gray400}
+          on click go "Muted choose" "Opens the list of colour tokens: its value names one"
+          on Eye click go "List · Dark" "Shuts its eye"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+
+board "Muted own colour" 780x660 4400,760 {color.bg.editor} layout=row
+  note "The picker: Dark has a colour of its own now, #626B7A, written in place of {color.gray.500}; Light still refers to color.gray.500. From here it is edited as color.teal.600 is."
+  on key=Escape go "Muted shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    text Theme 16,14 "Dark" style=small
+    use Sample 60,40 Theme=Dark Body.color={color.pal.gray500}
+    rect Uses 77,88 246x48 style=uses r=4
+    use Toast 24,616 Msg="Wrote color.fg.muted (Dark) = #626B7A"
+      on Undo click go "Muted shown" "Puts {color.gray.500} back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use ColourHead w=fill Theme=Dark
+        use ColourRow name=FgDefault w=fill Name="color.fg.default" Ref=On To="→ gray.50" Mark/Solid={color.pal.gray50}
+        use OpenColour w=fill Name="color.fg.muted" Value="#626B7A" Mark/Solid={color.pal.gray500} Alert=On Dialog=On
+          on Warn click go "Muted contrast" "Opens the details"
+        use ColourRow name=BgSurface w=fill Name="color.bg.surface" Ref=On To="→ gray.900" Mark/Solid={color.pal.gray900}
+  use PickerPopup 52,236 absolute Value=Gray
+    on Refer click go "Muted choose" "Back to the list, to refer to a token again"
+    on Close click go "Muted shown"
+
+# ---- Parts -----------------------------------------------------------------
+
+page "Prototype parts"
+
+# The Colour section's head: its name and count, and the switch between
+# the drawing's themes, which sets the values the drawer lists and the
+# theme the canvas shows.
+component ColourHead w=311 h=32 0,0 none layout=row align-items=center gap=6 padding=0,4,0,4
+  variant Theme=Light
+  variant Theme=Dark Themes/SegA=none Themes/SegB={color.bg.seg} Themes/LabelA.color={color.fg.muted} Themes/LabelB.color={color.fg.default}
+  use Icon name=Caret Glyph=Chevron
+  text Label "Colour" style=smallStrong
+  text Count "24" style=small
+  board Spacer w=fill h=1 none
+  use ThemeSwitch name=Themes
+
+# An open colour token: its row, highlighted, and nothing more. Its
+# swatch opens the picker or the list of tokens, as its value calls for;
+# the warning sign after its name, shown
+# while it has a problem, opens the details.
+component OpenColour w=311 h=28 900,0 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant Dialog=Off Alert=Off Ref=Off
+  variant Dialog=Off Alert=Off Ref=On hide=Value show=Chip
+  variant Dialog=Off Alert=On Ref=Off show=Warn
+  variant Dialog=Off Alert=On Ref=On hide=Value show=Warn,Chip
+  variant Dialog=On Alert=Off Ref=Off {color.accent.soft}
+  variant Dialog=On Alert=Off Ref=On {color.accent.soft} hide=Value show=Chip
+  variant Dialog=On Alert=On Ref=Off {color.accent.soft} show=Warn
+  variant Dialog=On Alert=On Ref=On {color.accent.soft} hide=Value show=Warn,Chip
+  use Swatch name=Mark Kind=Solid Solid={color.pal.teal600}
+  text Name "color.teal.600" style=mono
+  use Icon name=Warn Glyph=Warn hidden
+  board Spacer w=fill h=1 none
+  text Value "#0F766E" style=mono
+  board Chip w=hug h=hug {color.bg.raised} r=3 layout=row align-items=center padding=0,6 hidden
+    text To "→ gray.500" style=monoLink
+  use Icon name=Eye Glyph=Eye
+
+# A colour token in the list: its swatch, its name and its value. A
+# value that names another token shows as a chip, the token it uses.
+component ColourRow w=311 h=28 4000,0 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant Ref=Off State=Rest
+  variant Ref=On State=Rest hide=Value show=Chip
+  variant Ref=Off State=Hover {color.bg.hover} show=Eye
+  variant Ref=On State=Hover {color.bg.hover} hide=Value show=Chip,Eye
+  use Swatch name=Mark Kind=Solid Solid={color.pal.teal600}
+  text Name w=fill "color.teal.600" style=mono
+  text Value "#0F766E" style=monoMuted
+  board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6 hidden
+    text To "→ gray.500" style=monoLink
+  use Icon name=Eye Glyph=EyeOff hidden
+
+# The picker, over the screen, for a value written out: the token's
+# name, then saturation across and brightness down, the hue, the eyedropper, the hex
+# and the opacity. In three states, the knobs where each colour is
+# (272x150): #0F766E (hue 174, s 87, v 46), #2556E0 (224, 83, 88),
+# #626B7A (218, 20, 48). The link turns the value into a reference.
+component PickerPopup w=296 h=hug 0,100 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12
+  variant Value=Teal show=SV/K1,Hue/H1
+  variant Value=Blue SV/Tint=linear(#FFFFFF,#0047FF,90) show=SV/K2,Hue/H2 Tools/Hex/Value="#2556E0" Tools/Hex/Mark/Solid={color.pal.blue600}
+  variant Value=Gray SV/Tint=linear(#FFFFFF,#0052FF,90) show=SV/K3,Hue/H3 Head/Name="color.fg.muted · Dark" Where/Says="In the Dark set: Light keeps its own" Tools/Hex/Value="#626B7A" Tools/Hex/Mark/Solid={color.pal.gray500}
+  board Head w=fill h=24 none layout=row align-items=center gap=8
+    text Name w=fill "color.teal.600" style=monoStrong
+    use IconButton name=Close Icon=Close w=24 h=24
+  board Where w=fill h=hug none layout=row
+    text Says w=fill "In the Core set: every theme changes" style=small
+  board SV w=fill h=150 none r={radius.sm}
+    rect Tint 0,0 272x150 fill=linear(#FFFFFF,#00FFE5,90)
+    rect Shade 0,0 272x150 fill=linear(#00000000,#000000)
+    circle K1 237,81 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+    circle K2 226,18 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+    circle K3 54,78 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+  board Hue w=fill h=10 fill=linear(#FF0000,#FFFF00,#00FF00,#00FFFF,#0000FF,#FF00FF,#FF0000,90) r=5 clip=no
+    circle H1 131,5 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+    circle H2 169,5 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+    circle H3 165,5 6 none stroke=white/2 shadow=0,1,3,0,#00000066 hidden
+  board Tools w=fill h=hug none layout=row align-items=center gap=6
+    use IconButton name=Pick Icon=Eyedropper h=24 w=24
+    use ValueField name=Hex w=fill Value="#0F766E" Mark/Solid={color.pal.teal600}
+    use ValueField name=Alpha w=64 Kind=Number Value="100%"
+  rect Rule w=fill h=1 {color.divider}
+  text Refer "Refer to a token instead" style=link
+
+# The list of colour tokens, over the screen, for a value that names one:
+# a search, the tokens with the one it refers to highlighted and its
+# swatch ringed (a tick would push its hex out of line with the
+# others), and a link to give it a colour of its own instead.
+component ReferPopup w=296 h=hug 0,450 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12
+  board Head w=fill h=24 none layout=row align-items=center gap=8
+    text Name w=fill "color.fg.muted · Dark" style=monoStrong
+    use IconButton name=Close Icon=Close w=24 h=24
+  board Where w=fill h=hug none layout=row
+    text Says w=fill "In the Dark set: Light keeps its own" style=small
+  board Search w=fill h=26 {color.bg.well} r={radius.md} layout=row align-items=center gap=6 padding=0,8
+    use Icon name=Lens Glyph=Search
+    text Hint w=fill "Search colour tokens" style=small
+  board Options w=fill h=hug none layout=column gap=2
+    use TokenOption name=Gray200 w=fill Name="color.gray.200" Value="#D9DDE4" Mark={color.pal.gray200}
+    use TokenOption name=Gray400 w=fill Name="color.gray.400" Value="#9AA3B2" Mark={color.pal.gray400}
+    use TokenOption name=Gray500 w=fill Name="color.gray.500" Value="#626B7A" Mark={color.pal.gray500} State=Chosen
+    use TokenOption name=Gray700 w=fill Name="color.gray.700" Value="#3A4150" Mark={color.pal.gray700}
+    use TokenOption name=Gray800 w=fill Name="color.gray.800" Value="#232834" Mark={color.pal.gray800}
+    use TokenOption name=Gray900 w=fill Name="color.gray.900" Value="#161A23" Mark={color.pal.gray900}
+    use TokenOption name=Teal600 w=fill Name="color.teal.600" Value="#0F766E" Mark={color.pal.teal600}
+  rect Rule w=fill h=1 {color.divider}
+  text Own "Use a colour of its own" style=link
+
+component TokenOption w=272 h=26 0,900 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant State=Rest
+  variant State=Chosen {color.accent.soft} Name.style=monoStrong show=Ring
+  # A ring 2 px clear of the swatch, the row's highlight between them.
+  rect Ring 4,1 24x24 none r=7 stroke={color.accent.base}/2/inner absolute hidden
+  rect Mark 16x16 {color.pal.gray500} r=4 stroke={color.divider}/1/inner
+  text Name w=fill "color.gray.500" style=mono
+  text Value "#626B7A" style=monoMuted
+
+# The warning's details: the text on what it is drawn on, the
+# ratio and what text needs, where, and a token that passes.
+component ContrastPopup w=320 h=hug 0,1100 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=14
+  board Head w=fill h=24 none layout=row align-items=center gap=6
+    use Icon name=Mark Glyph=Warn
+    text Title w=fill "Low contrast in Dark" style=uiStrong
+    use IconButton name=Close Icon=Close w=24 h=24
+  board Sample w=fill h=hug {color.pal.gray900} r={radius.md} layout=row align-items=center gap=8 padding=12
+    text Words w=fill "Sales are up 12% on last week" style=sSample
+    text Ratio "3.2:1" style=sRatio
+  text Says w=fill "color.fg.muted on color.bg.surface. Text needs 4.5:1; large text, 3:1." style=smallFg
+  text Layers w=fill "On 14 layers, such as Card/Body." style=small
+  rect Rule w=fill h=1 {color.divider}
+  board Fix w=fill h=hug none layout=row align-items=center gap=8
+    text Hint w=fill "color.gray.400 gives 6.8:1." style=smallFg
+    use Button name=Use Kind=Primary Label="Use it"
+
+# The drawing on the canvas: a card that uses color.bg.surface, the two
+# text colours and color.teal.600, in Light or Dark.
+component Sample w=280 h=hug 0,1400 {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=8 padding=20
+  variant Theme=Light
+  variant Theme=Dark {color.pal.gray900} Title.color={color.pal.gray50} Body.color={color.pal.gray400}
+  text Title "Weekly report" style=sTitle
+  text Body w=fill "Sales are up 12% on last week, led by the new spring range." style=sBody
+  board Button w=hug h=36 {color.pal.teal600} r=8 layout=row align-items=center padding=0,16
+    text Label "Open report" style=sBtn

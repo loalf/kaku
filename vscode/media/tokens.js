@@ -63,7 +63,7 @@
     if (token.name.toLowerCase().includes(q)) {
       return true;
     }
-    const texts = [summary(token), ...token.defs.map((d) => written(d.value))];
+    const texts = [summary(token), ...token.defs.map((d) => written(d.value)), ...Object.values(token.values || {}).map((v) => summary(token, v))];
     return texts.some((t) => t.toLowerCase().includes(q));
   }
 
@@ -121,9 +121,6 @@
    * alias reads as one; otherwise its value in the theme shown.
    */
   function summary(token, value = token.value) {
-    if (token.defs.length === 1 && referenceIn(token.defs[0].value)) {
-      return token.defs[0].value.trim();
-    }
     if (value === null || value === undefined) {
       return token.error ? 'error' : '';
     }
@@ -139,9 +136,22 @@
     return typeof value === 'number' ? fmt(value) : String(value);
   }
 
+  /**
+   * A row's value: as written for the theme shown when that is a
+   * reference (`tried`: the text being tried there), else the value.
+   */
+  function rowText(token, shown, value = token.value, tried = undefined) {
+    const text = tried !== undefined ? tried : fields(token, shown)[0]?.def.value;
+    return token.class !== 'typography' && referenceIn(text) ? String(text).trim() : summary(token, value);
+  }
+
   /** The theme a split swatch compares with: the first not shown. */
   function otherTheme(list) {
-    return (list.themes || []).find((t) => !(list.shown || []).includes(t));
+    const shown = list.shown || [];
+    const others = (list.themes || []).filter((t) => !shown.includes(t));
+    // The other of a group shown (Mode/Dark beside Mode/Light), else the first.
+    const group = (t) => (t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : '');
+    return others.find((t) => shown.some((s) => group(s) === group(t))) || others[0];
   }
 
   /** A theme's short name: `Mode/Dark` → Dark. */
@@ -156,9 +166,13 @@
       return undefined;
     }
     const other = otherTheme(list);
-    return other
-      ? `Values in ${shown.join(', ')}; a split swatch differs in ${themeName(other)}.`
-      : `Values in ${shown.join(', ')}.`;
+    if (!other) {
+      return `Values in ${shown.join(' + ')}.`;
+    }
+    // The split compares the theme shown of the other's group with it.
+    const group = (t) => (t.includes('/') ? t.slice(0, t.lastIndexOf('/')) : '');
+    const left = (list.shown || []).find((t) => group(t) === group(other)) || list.shown[0];
+    return `Values in ${shown.join(' + ')}. A split swatch: ${themeName(left)} | ${themeName(other)}.`;
   }
 
   /**
@@ -168,8 +182,9 @@
    */
   function fields(token, shown = []) {
     const out = token.defs.map((d) => {
-      const themes = (d.themes || []).map(themeName);
-      return { def: d, label: themes.length > 0 ? themes.join(', ') : d.set, shown: (d.themes || []).some((t) => shown.includes(t)) };
+      // Labelled by its set: the line it is written on. The themes it applies in go in the tooltip.
+      const themes = d.themes || [];
+      return { def: d, label: d.set, themes, shown: themes.length === 0 || themes.some((t) => shown.includes(t)) };
     });
     out.sort((a, b) => Number(b.shown) - Number(a.shown));
     return out;
@@ -188,24 +203,114 @@
     if (!map || !map.layers) {
       return [];
     }
+    const names = standsFor(list, name, true);
+    return map.layers.filter((l) => (l.tokens || []).some((t) => names.has(t)));
+  }
+
+  /** The `{names}` a written value refers to. */
+  function refsIn(v) {
+    return [...written(v).matchAll(/\{([^{}]+)\}/g)].map((m) => m[1].trim());
+  }
+
+  /** Whether a definition gives the value in the themes shown (every one does without themes). */
+  function activeDef(list, d) {
+    const shown = list.shown || [];
+    return shown.length === 0 || !d.themes || d.themes.length === 0 || d.themes.some((t) => shown.includes(t));
+  }
+
+  /**
+   * `name` and the tokens that refer to it, and those that refer to them:
+   * through the definitions of the themes shown only (`shownOnly`), or
+   * through any (to keep a reference from going round in a loop).
+   */
+  function standsFor(list, name, shownOnly) {
     const names = new Set([name]);
-    // Tokens that refer to it, and those that refer to them.
     let grew = true;
     while (grew) {
       grew = false;
       for (const t of list.tokens) {
-        if (!names.has(t.name) && (t.refs || []).some((r) => names.has(r))) {
+        if (names.has(t.name)) {
+          continue;
+        }
+        const refs = shownOnly ? t.defs.filter((d) => activeDef(list, d)).flatMap((d) => refsIn(d.value)) : t.refs || t.defs.flatMap((d) => refsIn(d.value));
+        if (refs.some((r) => names.has(r))) {
           names.add(t.name);
           grew = true;
         }
       }
     }
-    return map.layers.filter((l) => (l.tokens || []).some((t) => names.has(t)));
+    return names;
   }
 
-  /** The tokens that refer to `name`. */
+  /** The tokens that refer to `name` in the themes shown. */
   function referrers(list, name) {
-    return list.tokens.filter((t) => (t.refs || []).includes(name)).map((t) => t.name);
+    return list.tokens.filter((t) => t.defs.some((d) => activeDef(list, d) && refsIn(d.value).includes(name))).map((t) => t.name);
+  }
+
+  /** The layers using `name` on each page, the drawing over: `{page: n}` from the list's `usedOn`, through references too. */
+  function usedOnPages(list, name) {
+    const out = {};
+    for (const n of standsFor(list, name, true)) {
+      for (const [page, count] of Object.entries(token0(list, n)?.usedOn || {})) {
+        out[page] = (out[page] || 0) + count;
+      }
+    }
+    return out;
+  }
+
+  function token0(list, name) {
+    return list.tokens.find((t) => t.name === name);
+  }
+
+  /**
+   * Where `name` (or a token standing for it) meets text on the page: for
+   * each text layer coloured by a token, the layer painted under it, the
+   * topmost before it in paint order that covers it and has a fill.
+   * `[{fg, bgToken?, bgHex?, role}]`: role `background` when the colour is
+   * under the text, `text` when it is the text's.
+   */
+  /** The layer painted under layer `i`: the topmost before it that covers it and has a fill. */
+  function underLayer(layers, i) {
+    const text = layers[i];
+    const e = 0.5;
+    for (let j = i - 1; j >= 0; j--) {
+      const l = layers[j];
+      if (l.kind === 'text' || (!l.fill && !l.fillToken)) {
+        continue;
+      }
+      if (text.x >= l.x - e && text.y >= l.y - e && text.x + text.width <= l.x + l.width + e && text.y + text.height <= l.y + l.height + e) {
+        return l;
+      }
+    }
+    return undefined;
+  }
+
+  function contrastPairs(map, list, name) {
+    if (!map || !map.layers) {
+      return [];
+    }
+    const names = standsFor(list, name, true);
+    const isColor = (n) => token0(list, n)?.class === 'color';
+    const out = new Map();
+    const layers = map.layers;
+    for (let i = 0; i < layers.length; i++) {
+      const text = layers[i];
+      if (text.kind !== 'text' || !text.fillToken || !isColor(text.fillToken)) {
+        continue;
+      }
+      const under = underLayer(layers, i);
+      if (!under) {
+        continue;
+      }
+      const bgToken = under.fillToken && isColor(under.fillToken) ? under.fillToken : undefined;
+      const pair = { fg: text.fillToken, bgToken, bgHex: bgToken ? undefined : under.fill };
+      if (bgToken && names.has(bgToken)) {
+        out.set(`${pair.fg}|${bgToken}`, { ...pair, role: 'background' });
+      } else if (names.has(text.fillToken) && (bgToken || under.fill)) {
+        out.set(`${pair.fg}|${bgToken || under.fill}`, { ...pair, role: 'text' });
+      }
+    }
+    return [...out.values()];
   }
 
   // ---- Colour ----------------------------------------------------------------
@@ -473,6 +578,124 @@
     return all.size;
   }
 
+  // ---- Chips, forms and reach ---------------------------------------------------
+
+  /**
+   * The start every name shares, in whole parts (`color.` for
+   * color.gray.50 and color.fg.muted), never a whole name: '' when they
+   * share none, or there is one name.
+   */
+  function sharedStart(names) {
+    if (names.length < 2) {
+      return '';
+    }
+    const split = names.map((n) => n.split('.'));
+    let i = 0;
+    while (split.every((p) => p.length > i + 1 && p[i] === split[0][i])) {
+      i++;
+    }
+    return i === 0 ? '' : `${split[0].slice(0, i).join('.')}.`;
+  }
+
+  /** A token's name in a chip: without the start the tokens of its type share. */
+  function chipName(list, name) {
+    const t = token0(list, name);
+    if (!t) {
+      return name;
+    }
+    const start = sharedStart(list.tokens.filter((o) => o.type === t.type).map((o) => o.name));
+    return start && name.startsWith(start) ? name.slice(start.length) : name;
+  }
+
+  /** What a written value is: `ref` (a token's name alone), `formula` (maths that names tokens), `value`. */
+  function valueForm(v) {
+    if (typeof v !== 'string') {
+      return 'value';
+    }
+    if (referenceIn(v)) {
+      return 'ref';
+    }
+    return /\{[^{}]+\}/.test(v) ? 'formula' : 'value';
+  }
+
+  /** A formula as a chip shows it: each name it refers to as `chipName` gives it. */
+  function chipFormula(list, v) {
+    return String(v)
+      .trim()
+      .replace(/\{([^{}]+)\}/g, (_, n) => `{${chipName(list, n.trim())}}`);
+  }
+
+  /** Names in words: `a`, `a and b`, `a, b and c`. */
+  function andList(names) {
+    return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  }
+
+  /**
+   * Which themes a write to `def` reaches, in words: its set, and either
+   * every theme or the themes that keep a value of their own.
+   */
+  function reach(list, def) {
+    const themes = list.themes || [];
+    if (themes.length < 2) {
+      return `In the ${def.set} set`;
+    }
+    const inThemes = def.themes && def.themes.length > 0 ? def.themes : themes;
+    const others = themes.filter((t) => !inThemes.includes(t)).map(themeName);
+    if (others.length === 0) {
+      return `In the ${def.set} set: every theme changes`;
+    }
+    return `In the ${def.set} set: ${andList(others)} keep${others.length === 1 ? 's its' : ' their'} own`;
+  }
+
+  /**
+   * The texts on the page that fail against what they are drawn on, in
+   * the theme shown, by token: the text's colour token and the token of
+   * the layer under it each get the worst. `valueOf(name)` is a colour
+   * token's value now (what is tried counts). `{name: {ratio, needed, fg, bg}}`.
+   */
+  function contrastFailures(map, list, valueOf) {
+    const out = {};
+    if (!map || !map.layers) {
+      return out;
+    }
+    const isColor = (n) => token0(list, n)?.class === 'color';
+    const layers = map.layers;
+    for (let i = 0; i < layers.length; i++) {
+      const text = layers[i];
+      if (text.kind !== 'text' || !text.fillToken || !isColor(text.fillToken)) {
+        continue;
+      }
+      const under = underLayer(layers, i);
+      if (!under) {
+        continue;
+      }
+      const bgToken = under.fillToken && isColor(under.fillToken) ? under.fillToken : undefined;
+      const fg = parseHex(String(valueOf(text.fillToken) ?? ''));
+      const bg = parseHex(String(bgToken ? valueOf(bgToken) ?? '' : under.fill ?? ''));
+      if (!fg || !bg) {
+        continue;
+      }
+      const ratio = contrast(fg.hex, bg.hex);
+      const needed = text.large ? 3 : 4.5;
+      if (ratio >= needed) {
+        continue;
+      }
+      const failure = { ratio, needed, fg: text.fillToken, bg: bgToken || under.fill, layer: text };
+      for (const n of [text.fillToken, bgToken]) {
+        if (n && (!out[n] || out[n].ratio > ratio)) {
+          out[n] = failure;
+        }
+      }
+    }
+    return out;
+  }
+
+  exports.sharedStart = sharedStart;
+  exports.chipName = chipName;
+  exports.valueForm = valueForm;
+  exports.chipFormula = chipFormula;
+  exports.reach = reach;
+  exports.contrastFailures = contrastFailures;
   exports.fontKind = fontKind;
   exports.fontSource = fontSource;
   exports.fontGroups = fontGroups;
@@ -487,6 +710,10 @@
   exports.spec = spec;
   exports.users = users;
   exports.referrers = referrers;
+  exports.contrastPairs = contrastPairs;
+  exports.rowText = rowText;
+  exports.usedOnPages = usedOnPages;
+  exports.standsFor = standsFor;
   exports.referenceIn = referenceIn;
   exports.parseHex = parseHex;
   exports.hexWithAlpha = hexWithAlpha;
@@ -517,7 +744,17 @@
     info: '<circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.8"/><circle cx="8" cy="5" r=".8" fill="currentColor" stroke="none"/>',
     eyedropper: '<path d="m9.5 4 2.5 2.5M3 13l1-3 6-6 2 2-6 6z"/><path d="M11 2.5a1.4 1.4 0 0 1 2.5 2.5l-1 1-2.5-2.5z"/>',
     up: '<path d="M5 6.5 8 3.5l3 3"/>',
+    go: '<path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/>',
+    scrub: '<path d="M5.5 5 2.5 8l3 3M10.5 5l3 3-3 3"/>',
+    link: '<path d="M6.5 9.5 9.5 6.5"/><path d="M7 4.5 8.5 3a2.5 2.5 0 0 1 3.5 3.5L10.5 8M9 11.5 7.5 13A2.5 2.5 0 0 1 4 9.5L5.5 8"/>',
+    pin: '<path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.5"/>',
     down: '<path d="M5 9.5 8 12.5l3-3"/>',
+    warn: '<path d="M8 2.5 14 13H2z"/><path d="M8 6.5v2.7"/><circle cx="8" cy="11.2" r=".8" fill="currentColor" stroke="none"/>',
+    tokens:
+      '<rect x="2.5" y="2.5" width="5" height="11" rx="1.5"/><path d="M7.5 5.2 10 3.4a1.5 1.5 0 0 1 2.1.4l.5.7a1.5 1.5 0 0 1-.4 2.1L7.5 10M7.5 13.5h4.5a1.5 1.5 0 0 0 1.5-1.5v-1a1.5 1.5 0 0 0-1.5-1.5h-1"/><circle cx="5" cy="11" r=".8" fill="currentColor" stroke="none"/>',
+    caret: '<path d="M4.5 6.5 8 10l3.5-3.5"/>',
+    eye: '<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+    eyeOff: '<path d="M2 8.5s2.5 3 6 3 6-3 6-3"/><path d="m3.5 10.3-1.2 1.4M6 11.3l-.5 1.7M10 11.3l.5 1.7M12.5 10.3l1.2 1.4"/>',
   };
   const GLYPHS = { typography: 'Aa', 'font-family': 'Ag', 'font-weight': 'Aa', 'font-size': 'Tt', 'letter-spacing': 'VA', 'text-case': 'Aa', 'text-decoration': 'U' };
   const ICON_OF = {
@@ -545,25 +782,7 @@
       if (v === undefined || v === null || v === false) {
         continue;
       }
-      if (k === 'onhover') {
-        // A preview on pointing: after a real move over it, not when a
-        // redraw puts it under a pointer that stayed still.
-        let armed = false;
-        e.addEventListener('pointermove', () => {
-          if (!armed) {
-            armed = true;
-            v();
-          }
-        });
-        e.addEventListener('pointerleave', () => {
-          if (armed) {
-            armed = false;
-            attrs.onunhover?.();
-          }
-        });
-      } else if (k === 'onunhover') {
-        continue;
-      } else if (k.startsWith('on')) {
+      if (k.startsWith('on')) {
         e.addEventListener(k.slice(2), v);
       } else if (k === 'html') {
         e.innerHTML = v;
@@ -596,8 +815,10 @@
     let list;
     let fileName = '';
     let query = '';
-    /** The token whose details are open, by name. */
+    /** The token whose dialog is open, by name: its row is highlighted. */
     let openName = ctx.state().tokenOpen;
+    /** The token whose layers are outlined on the canvas (its eye is open), by name. */
+    let shownName = ctx.state().tokenShown;
     /** Sections folded, by type. */
     const folded = new Set(ctx.state().tokensFolded || []);
     /** Values being tried, not written: spec key (set:name/part) → value. */
@@ -611,6 +832,28 @@
     let dragging = false;
     /** A list that came while dragging, drawn when the drag ends. */
     let deferred;
+    /** The layer map changed while busy: redraw when free. */
+    let mapStale = false;
+    /** Set while the list is rebuilt: fields taken away then don't write. */
+    let redrawing = false;
+    /** Fields written, kept as tried until a list says so: spec key → value. */
+    const writtenKeys = new Map();
+    /** Writes made here, for Undo and Redo: {token, undo, label}. */
+    const history = [];
+    const redoStack = [];
+    /** What is typed in the search of a list of tokens to refer to. */
+    let refQuery = '';
+    /** Writes asked for and not yet answered, by spec: how they go in the history. */
+    const asked = new Map();
+    /**
+     * The open token's dialog, beside the drawer: `{name, kind, mode, sub}`.
+     * `kind` is `edit` or `problem`; `mode` says which editor a colour or
+     * number shows (`own` or `refer`) when it isn't the one its value calls
+     * for; `sub` is the list open under a typography's part.
+     */
+    let dialog = openName ? { name: openName, kind: 'edit' } : undefined;
+    /** The problems of the tokens, worked out once a draw: name → text. */
+    let problemsNow = new Map();
 
     /** What the host found: undefined until asked and answered. */
     let fonts;
@@ -626,7 +869,6 @@
     let sampling = 0;
     let faceCount = 0;
     /** Whether the font tried came from the keyboard: leaving the list puts it back. */
-    let fontKeyTried = false;
     const FONT_ROWS = 60;
 
     const count = el('span.drawer-count');
@@ -637,7 +879,12 @@
       spellcheck: 'false',
     });
     const note = el('div.drawer-note');
+    /** The tokens of the layer last clicked on the canvas. */
+    const layerBar = el('div.drawer-layer', { hidden: true });
+    let chosenLayer;
     const body = el('div.drawer-body', { role: 'tree', 'aria-label': 'Design tokens' });
+    const dialogEl = el('div.token-dialog', { role: 'dialog', hidden: true, onkeydown: (e) => dialogKey(e) });
+    body.addEventListener('scroll', () => placeDialog());
     root.append(
       el(
         'div.drawer-head',
@@ -647,8 +894,38 @@
       ),
       el('label.drawer-filter', {}, el('span.ico', { html: svg('search') }), filter),
       note,
+      layerBar,
       body,
+      dialogEl,
     );
+
+    /** A layer clicked on the canvas: the tokens it uses, a click from each. */
+    function showLayerTokens(l) {
+      chosenLayer = l && (l.tokens || []).length > 0 ? l : undefined;
+      layerBar.hidden = !chosenLayer || !list;
+      if (layerBar.hidden) {
+        layerBar.replaceChildren();
+        return;
+      }
+      const names = chosenLayer.tokens.filter((n) => token(n));
+      layerBar.replaceChildren(
+        el('div.drawer-layer-head', {}, el('span.mono', { title: chosenLayer.path }, String(chosenLayer.path || '').split('/').slice(-2).join(' / ')), el('span.muted', {}, ` uses ${names.length} token${names.length === 1 ? '' : 's'}`)),
+        el(
+          'button.icon-button',
+          {
+            title: 'Hide',
+            'aria-label': 'Hide the layer\'s tokens',
+            html: svg('close'),
+            onclick: () => showLayerTokens(undefined),
+          },
+        ),
+        el(
+          'div.used-layers',
+          {},
+          names.map((n) => el(`button.used-layer.mono${n === openName ? '.chosen' : ''}`, { title: `Open ${n}`, onclick: () => goTo(n) }, n)),
+        ),
+      );
+    }
     filter.addEventListener('input', () => {
       query = filter.value;
       draw();
@@ -669,12 +946,28 @@
       return !root.hidden;
     }
 
+    // ⌘Z / Ctrl+Z undoes the drawer's last write, ⇧ redoes it: not while typing in a field (that's the field's own).
+    window.addEventListener('keydown', (e) => {
+      if (!isOpen() || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || history.length + redoStack.length === 0) {
+        return;
+      }
+      const a = /** @type {HTMLElement} */ (e.target);
+      if ((a instanceof HTMLInputElement && a.type !== 'button') || a instanceof HTMLTextAreaElement || a?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      undoLast(e.shiftKey);
+    });
+
     function open() {
       root.hidden = false;
+      if (ctx.caps().fonts) {
+        askFonts();
+      }
       ctx.save({ tokens: true });
       ctx.opened(true);
       draw();
-      pointAt(openName, true);
+      showUses();
     }
 
     function close() {
@@ -682,6 +975,9 @@
         return;
       }
       cancelTrying();
+      dialog = undefined;
+      openName = undefined;
+      ctx.save({ tokenOpen: undefined });
       root.hidden = true;
       ctx.save({ tokens: false });
       ctx.opened(false);
@@ -700,11 +996,27 @@
       return [...body.querySelectorAll('.token-row')];
     }
 
-    // ---- Pointing at a token outlines its layers -----------------------------
+    // ---- A token's eye outlines its layers ------------------------------------
 
-    function pointAt(name, kept) {
-      const t = name && list && token(name);
-      ctx.point(t ? users(ctx.map(), list, name) : [], kept);
+    /** Outline the layers of the token whose eye is open; none when it is shut. */
+    function showUses() {
+      // While a dialog is open the outlines go without the wash, so the colours read true.
+      document.body.classList.toggle('tokens-editing', !!dialog && isOpen());
+      const t = shownName && list && token(shownName);
+      ctx.point(t ? users(ctx.map(), list, shownName) : [], true);
+    }
+
+    /** Open or shut a token's eye: one token's layers are outlined at a time. */
+    function toggleEye(name) {
+      shownName = shownName === name ? undefined : name;
+      ctx.save({ tokenShown: shownName });
+      for (const b of body.querySelectorAll('.token-eye')) {
+        const on = b.dataset.name === shownName;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+        b.innerHTML = svg(on ? 'eye' : 'eyeOff');
+      }
+      showUses();
     }
 
     // ---- Trying and writing values ------------------------------------------
@@ -759,11 +1071,15 @@
       if (!row) {
         return;
       }
-      row.firstChild.replaceWith(mark(t));
+      row.querySelector('.token-mark')?.replaceChildren(mark(t));
       const value = shownValue(t);
-      const text = row.querySelector(t.class === 'typography' ? '.token-typo' : '.token-value');
-      if (text && !t.error) {
-        text.textContent = summary(t, value);
+      if (t.class === 'typography') {
+        const text = row.querySelector('.token-typo');
+        if (text) {
+          text.textContent = summary(t, value);
+        }
+      } else if (!t.error) {
+        row.querySelector('.token-end')?.replaceChildren(...rowEnd(t, value));
       }
     }
 
@@ -791,28 +1107,69 @@
         return;
       }
       errors.delete(k);
-      ctx.post({ type: 'setToken', token: spec(def.set, t.name, part, value), undo: before === undefined ? undefined : spec(def.set, t.name, part, before), label: `${t.name}${part ? ` ${PART_LABELS[part].toLowerCase()}` : ''}` });
+      const label = `${t.name}${part ? ` ${PART_LABELS[part].toLowerCase()}` : ''}`;
+      const token = spec(def.set, t.name, part, value);
+      const undo = before === undefined ? undefined : spec(def.set, t.name, part, before);
+      asked.set(token, { entry: undo ? { token, undo, label } : undefined });
+      ctx.post({ type: 'setToken', token, undo, label });
+    }
+
+    /** Undo the last write made here (`redo`: write it again). */
+    function undoLast(redo = false) {
+      const from = redo ? redoStack : history;
+      const h = from.pop();
+      if (!h) {
+        ctx.toast({ kind: 'ok', text: redo ? 'Nothing to redo' : 'Nothing to undo' });
+        return;
+      }
+      const token = redo ? h.token : h.undo;
+      asked.set(token, { entry: h, isUndo: !redo, isRedo: redo });
+      ctx.post({ type: 'setToken', token, label: h.label, isUndo: !redo });
     }
 
     /** The host's answer to a write. */
     function onWritten(m) {
-      const k = m.token.split('=')[0];
+      const eq = m.token.indexOf('=');
+      const k = m.token.slice(0, eq);
+      const v = m.token.slice(eq + 1);
       if (m.ok) {
-        trying.delete(k);
+        // The new list comes with the redraw (the file changed): until then
+        // the value written stays as tried, so nothing shows the old one.
+        trying.set(k, v);
+        writtenKeys.set(k, { lists: 0 });
         drafts.delete(k);
         errors.delete(k);
-        // The new list comes with the redraw; until then, keep showing the value.
+        const how = asked.get(m.token) || { entry: m.undo ? { token: m.token, undo: m.undo, label: m.label } : undefined };
+        asked.delete(m.token);
+        if (how.isUndo) {
+          redoStack.push(how.entry);
+        } else if (how.entry) {
+          history.push(how.entry);
+          if (history.length > 100) {
+            history.shift();
+          }
+          if (!how.isRedo) {
+            redoStack.length = 0;
+          }
+        }
+        const mod = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
         ctx.toast({
           kind: 'ok',
           text: m.text || `Changed ${m.label}`,
-          action: m.undo ? { label: 'Undo', run: () => ctx.post({ type: 'setToken', token: m.undo, label: m.label, isUndo: true }) } : undefined,
+          hold: 8000,
+          action: how.isUndo ? { label: `Redo (⇧${mod}Z)`, run: () => undoLast(true) } : history.length > 0 ? { label: `Undo (${mod}Z)`, run: () => undoLast() } : undefined,
         });
+        const written = token(splitKey(k)[1].split('/')[0]);
+        if (written && isOpen()) {
+          refreshRow(written);
+        }
       } else {
+        asked.delete(m.token);
         trying.delete(k);
         errors.set(k, m.text || 'kaku could not write this value.');
+        sendTrying();
         draw();
       }
-      sendTrying();
     }
 
     // ---- Drawing ---------------------------------------------------------------
@@ -820,10 +1177,18 @@
     /** Whether the drawer is in use: a drag, or a field being typed in. Lists wait for it. */
     function busy() {
       const a = document.activeElement;
-      return (
-        dragging ||
-        (a instanceof HTMLInputElement && (a.classList.contains('field-input') || a.classList.contains('font-search-input')) && root.contains(a))
-      );
+      if (dragging) {
+        return true;
+      }
+      if (!(a instanceof HTMLInputElement) || !root.contains(a)) {
+        return false;
+      }
+      if (a.classList.contains('font-search-input')) {
+        return true;
+      }
+      // A field holds the list back only while what is typed in it isn't written.
+      const k = a.dataset.key?.startsWith('field:') ? a.dataset.key.slice(6) : undefined;
+      return a.classList.contains('field-input') && (k === undefined || drafts.has(k));
     }
 
     function take(m) {
@@ -840,25 +1205,52 @@
         const [name, part] = rest.split('/');
         const def = token(name)?.defs.find((d) => d.set === setName);
         const now = def && (part ? def.value?.[part] : def.value);
-        if (now !== undefined && String(now) === String(v)) {
+        // A written value whose list never says it (written another way): two lists on, let go.
+        const w = writtenKeys.get(k);
+        if (w) {
+          w.lists++;
+        }
+        if ((now !== undefined && String(now).trim() === String(v).trim()) || (w && w.lists > 2)) {
           trying.delete(k);
           drafts.delete(k);
+          writtenKeys.delete(k);
         }
       }
       if (isOpen()) {
+        mapStale = false;
         draw();
       }
     }
 
     function takeDeferred() {
-      if (deferred && !busy()) {
+      if (busy()) {
+        return;
+      }
+      if (deferred) {
         const m = deferred;
         deferred = undefined;
         take(m);
+      } else if (mapStale && isOpen()) {
+        mapStale = false;
+        draw();
+        showUses();
       }
     }
     // A field let go of: the list that waited for it.
     root.addEventListener('focusout', () => setTimeout(takeDeferred, 0));
+
+    /** Tokens by the name in front of their last part (`color.gray.50` → color.gray), in order of first use. */
+    function groupsOf(tokens) {
+      const groups = new Map();
+      for (const t of tokens) {
+        const g = t.name.includes('.') ? t.name.slice(0, t.name.lastIndexOf('.')) : '';
+        if (!groups.has(g)) {
+          groups.set(g, { name: g, tokens: [] });
+        }
+        groups.get(g).tokens.push(t);
+      }
+      return [...groups.values()];
+    }
 
     function splitKey(k) {
       const i = k.indexOf(':');
@@ -869,15 +1261,25 @@
       if (!isOpen()) {
         return;
       }
-      const focusedKey = document.activeElement?.dataset?.key;
+      const active = document.activeElement;
+      const focusedKey = root.contains(active) ? active?.dataset?.key : undefined;
+      const caret = active instanceof HTMLInputElement && focusedKey ? [active.selectionStart, active.selectionEnd, active.scrollLeft] : undefined;
       const scroll = body.scrollTop;
-      body.replaceChildren();
+      redrawing = true;
+      try {
+        body.replaceChildren();
+        dialogEl.replaceChildren();
+      } finally {
+        redrawing = false;
+      }
       if (!list) {
         count.textContent = '';
         note.hidden = true;
+        dialogEl.hidden = true;
         body.append(el('div.drawer-empty', {}, 'Reading the tokens…'));
         return;
       }
+      problemsNow = problems();
       count.textContent = String(list.tokens.length);
       const themeText = themeNote(list);
       note.hidden = !themeText;
@@ -885,6 +1287,7 @@
         note.replaceChildren(el('span.swatch.split.small', {}, el('i', { style: { background: 'var(--vscode-foreground)' } }), el('i')), themeText);
       }
       if (list.tokens.length === 0) {
+        dialogEl.hidden = true;
         body.append(el('div.drawer-empty', {}, 'This drawing has no tokens.'));
         return;
       }
@@ -907,6 +1310,7 @@
                 folded.add(s.type);
                 if (s.tokens.some((t) => t.name === openName)) {
                   openName = undefined;
+                  dialog = undefined;
                 }
               }
               ctx.save({ tokensFolded: [...folded], tokenOpen: openName });
@@ -921,11 +1325,66 @@
         if (isFolded) {
           continue;
         }
-        for (const t of shown) {
-          body.append(row(t));
+        // A long section in groups by name (color.gray, color.blue), each
+        // foldable; a name only two tokens share needs no heading.
+        const groups = groupsOf(shown);
+        if (groups.filter((g) => g.tokens.length >= 3).length < 2 || shown.length <= 12) {
+          for (const t of shown) {
+            body.append(row(t));
+          }
+          continue;
+        }
+        for (const g of groups) {
+          if (g.tokens.length < 3) {
+            for (const t of g.tokens) {
+              body.append(row(t));
+            }
+            continue;
+          }
+          const gk = `${s.type}|${g.name}`;
+          const gFolded = !query && folded.has(gk) && !g.tokens.some((t) => t.name === openName);
+          body.append(
+            el(
+              'button.group-head',
+              {
+                'aria-expanded': String(!gFolded),
+                onclick: () => {
+                  if (folded.has(gk)) {
+                    folded.delete(gk);
+                  } else {
+                    folded.add(gk);
+                  }
+                  ctx.save({ tokensFolded: [...folded] });
+                  draw();
+                },
+              },
+              el('span.ico.caret', { html: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="${gFolded ? 'M6.5 4.5 10 8l-3.5 3.5' : 'M4.5 6.5 8 10l3.5-3.5'}"/></svg>` }),
+              el('span.group-label.mono', {}, g.name || 'other'),
+              gFolded && s.type === 'color'
+                ? el(
+                    'span.group-strip',
+                    {},
+                    g.tokens.slice(0, 12).map((t) => el('i', { style: { background: typeof t.value === 'string' ? cssColor(t.value) : 'transparent' } })),
+                  )
+                : null,
+              el('span.section-count', {}, String(g.tokens.length)),
+            ),
+          );
+          if (!gFolded) {
+            body.append(el('div.group-body', { role: 'group', 'aria-label': g.name }, g.tokens.map((t) => row(t))));
+          }
         }
       }
-      if (query && hidden > 0) {
+      if (query && hidden === list.tokens.length) {
+        body.append(
+          el(
+            'div.drawer-empty',
+            {},
+            `No token matches “${query.trim()}”. `,
+            el('button.link-button', { onclick: () => ((filter.value = ''), (query = ''), draw(), filter.focus()) }, 'Clear the filter'),
+          ),
+        );
+      } else if (query && hidden > 0) {
         body.append(
           el(
             'div.drawer-hidden',
@@ -936,8 +1395,17 @@
         );
       }
       body.scrollTop = scroll;
+      drawDialog();
       if (focusedKey) {
-        body.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
+        const again = root.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`);
+        if (again) {
+          again.focus();
+          if (caret && again instanceof HTMLInputElement) {
+            const end = again.value.length;
+            again.setSelectionRange(Math.min(caret[0] ?? end, end), Math.min(caret[1] ?? end, end));
+            again.scrollLeft = caret[2];
+          }
+        }
       }
     }
 
@@ -1000,44 +1468,165 @@
       return el('span.ico.token-ico', { html: svg(ICON_OF[t.type] || 'number') });
     }
 
+    /** A row's tooltip: its value in each theme. */
+    function rowTitle(t) {
+      if (t.error) {
+        return t.error;
+      }
+      const themes = list.themes || [];
+      if (themes.length < 2 || !t.varies) {
+        return `${t.name}: ${summary(t)}`;
+      }
+      return [t.name, ...themes.map((th) => `${th}: ${summary(t, t.values?.[th])}`)].join('\n');
+    }
+
+    /** What a row shows after its name: a chip for a reference or a formula, then the value. */
+    function rowEnd(t, value) {
+      if (t.error) {
+        return [el('span.token-value.mono.danger', {}, 'error')];
+      }
+      const f = fields(t, list.shown)[0];
+      const k = f && key(f.def.set, t.name);
+      const text = k && trying.has(k) ? trying.get(k) : f?.def.value;
+      const form = valueForm(text);
+      const out = [];
+      if (form === 'ref') {
+        const ref = referenceIn(text);
+        out.push(el('span.row-chip.mono', { title: `Refers to {${ref}}` }, `→ ${chipName(list, ref)}`));
+      } else if (form === 'formula') {
+        out.push(el('span.row-chip.mono', { title: String(text).trim() }, chipFormula(list, text)));
+      }
+      // A colour that names a token shows the chip alone: its swatch is the colour.
+      if (!(form === 'ref' && t.class === 'color')) {
+        out.push(el('span.token-value.mono', {}, summary(t, value)));
+      }
+      return out;
+    }
+
+    /** Open `name` and its dialog: its editor (`edit`), or what is wrong with it (`problem`). */
+    function openDialog(name, kind = 'edit') {
+      if (openName !== name) {
+        cancelTrying();
+        openName = name;
+        ctx.save({ tokenOpen: openName });
+      }
+      dialog = { name, kind };
+      draw();
+      showUses();
+      scrollOpenIntoView();
+      placeDialog();
+      dialogEl.focus({ preventScroll: true });
+    }
+
+    /** Close the dialog and fold its row; what was tried is put back. */
+    function closeDialog() {
+      const name = dialog?.name ?? openName;
+      dialog = undefined;
+      openName = undefined;
+      ctx.save({ tokenOpen: undefined });
+      cancelTrying();
+      draw();
+      showUses();
+      if (name) {
+        body.querySelector(`[data-key="row:${CSS.escape(name)}"]`)?.focus();
+      }
+    }
+
+    /** A click on a row: open its dialog, or close it when it is the one open. */
+    function toggleDialog(name) {
+      if (dialog?.name === name) {
+        closeDialog();
+      } else {
+        openDialog(name, 'edit');
+      }
+    }
+
+    function dialogKey(e) {
+      if (e.key !== 'Escape') {
+        return;
+      }
+      e.stopPropagation();
+      e.preventDefault();
+      if (trying.size > 0 || errors.size > 0) {
+        cancelTrying();
+        draw();
+      } else {
+        closeDialog();
+      }
+    }
+
     function row(t) {
       const isOpen = t.name === openName;
       const value = shownValue(t);
       const typo = t.class === 'typography';
+      const problem = problemsNow.get(t.name);
+      const warn = problem
+        ? el('button.token-warn', {
+            title: `${problem}: show the details`,
+            'aria-label': `${t.name}: ${problem}. Show the details`,
+            tabindex: '-1',
+            html: svg('warn'),
+            onclick: (e) => {
+              e.stopPropagation();
+              openDialog(t.name, 'problem');
+            },
+          })
+        : null;
+      const on = shownName === t.name;
+      // The eye: outline the layers that use it on the canvas, until it is shut again.
+      const eye = el('button.icon-button.token-eye' + (on ? '.on' : ''), {
+        title: on ? 'Stop showing where it is used' : 'Show where it is used',
+        'aria-label': `Show where ${t.name} is used`,
+        'aria-pressed': String(on),
+        'data-name': t.name,
+        tabindex: '-1',
+        html: svg(on ? 'eye' : 'eyeOff'),
+        onclick: (e) => {
+          e.stopPropagation();
+          toggleEye(t.name);
+        },
+      });
       const head = el(
-        'button.token-row',
+        'div.token-row',
         {
+          role: 'treeitem',
+          tabindex: '0',
           'data-key': `row:${t.name}`,
           'aria-expanded': String(isOpen),
-          title: t.error || undefined,
-          onclick: () => {
-            openName = isOpen ? undefined : t.name;
-            if (!openName) {
-              cancelTrying();
-            }
-            ctx.save({ tokenOpen: openName });
-            draw();
-            pointAt(openName, true);
-          },
-          onmouseenter: () => pointAt(t.name, false),
-          onmouseleave: () => pointAt(openName, true),
-          onfocus: () => pointAt(t.name, false),
-          onkeydown: (e) => rowKey(e),
+          title: rowTitle(t),
+          onclick: () => toggleDialog(t.name),
+          onkeydown: (e) => rowKey(e, t),
         },
-        mark(t),
+        el('span.token-mark', {}, mark(t)),
         typo
-          ? el('span.token-name.two', {}, el('span.mono', {}, t.name), el('span.token-typo', {}, summary(t, value)))
+          ? el('span.token-name.two', {}, el('span.token-line', {}, el('span.mono', {}, t.name), warn), el('span.token-typo', {}, summary(t, value)))
           : el('span.token-name.mono', {}, t.name),
-        typo ? null : el(`span.token-value.mono${t.error ? '.danger' : ''}`, {}, t.error ? 'error' : summary(t, value)),
+        typo ? null : warn,
+        typo ? null : el('span.token-fill'),
+        typo ? null : el('span.token-end', {}, rowEnd(t, value)),
+        eye,
       );
-      const box = el(`div.token${isOpen ? '.open' : ''}${t.error ? '.failed' : ''}`, {}, head);
-      if (isOpen) {
-        box.append(details(t));
-      }
-      return box;
+      return el(`div.token${isOpen ? '.open' : ''}${t.error ? '.failed' : ''}${dialog?.name === t.name ? '.editing' : ''}`, {}, head);
     }
 
-    function rowKey(e) {
+    /** The open token, as much of it as fits, in view. */
+    function scrollOpenIntoView() {
+      const box = openName && body.querySelector(`[data-key="row:${CSS.escape(openName)}"]`)?.parentElement;
+      if (!box) {
+        return;
+      }
+      const b = box.getBoundingClientRect();
+      const view = body.getBoundingClientRect();
+      if (b.bottom > view.bottom || b.top < view.top) {
+        // Its top in view, and as much under it as there is room for.
+        body.scrollTop += b.height > view.height ? b.top - view.top : b.bottom > view.bottom ? b.bottom - view.bottom : b.top - view.top;
+      }
+    }
+
+    function rowKey(e, t) {
+      if (e.target !== e.currentTarget) {
+        return;
+      }
       const all = rows();
       const i = all.indexOf(/** @type {HTMLElement} */ (e.currentTarget));
       if (e.key === 'ArrowDown' && i < all.length - 1) {
@@ -1046,84 +1635,617 @@
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         (i > 0 ? all[i - 1] : filter).focus();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        // Enter opens a token's dialog, or closes it.
+        e.preventDefault();
+        toggleDialog(t.name);
+      } else if (e.key === 'e' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        // E opens or shuts its eye.
+        e.preventDefault();
+        toggleEye(t.name);
+      } else if (e.key === 'Escape' && openName) {
+        // Escape closes the dialog; the next one closes the drawer.
+        e.stopPropagation();
+        e.preventDefault();
+        closeDialog();
       }
     }
 
-    function details(t) {
-      const box = el('div.token-details', {
-        // Escape puts back what was there when it opened.
-        onkeydown: (e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            const had = trying.size > 0 || errors.size > 0;
-            cancelTrying();
-            if (had) {
-              draw();
-            } else {
-              openName = undefined;
-              ctx.save({ tokenOpen: undefined });
-              draw();
-              body.querySelector(`[data-key="row:${CSS.escape(t.name)}"]`)?.focus();
+    // ---- The dialog -----------------------------------------------------------------
+
+    /** What is wrong with each token now: a value that doesn't work, a text that fails its contrast, a font kaku can't find. */
+    function problems() {
+      const out = new Map();
+      const failing = contrastFailures(ctx.map(), list, (n) => {
+        const o = token(n);
+        return o ? shownValue(o) : undefined;
+      });
+      for (const t of list.tokens) {
+        if (t.error) {
+          out.set(t.name, t.error);
+          continue;
+        }
+        const f = failing[t.name];
+        if (f) {
+          const against = f.fg === t.name ? `on ${f.bg}` : `under ${f.fg}`;
+          out.set(t.name, `Low contrast ${against}: ${(Math.floor(f.ratio * 10) / 10).toFixed(1)}:1, ${f.needed}:1 needed`);
+          continue;
+        }
+        const font = missingFont(t);
+        if (font) {
+          out.set(t.name, `kaku finds no font called ${font}`);
+        }
+      }
+      return out;
+    }
+
+    /** The family a font or typography token names, when kaku can't find it. */
+    function missingFont(t) {
+      if (!fonts || fonts.google?.error) {
+        return undefined;
+      }
+      const v = t.type === 'font-family' ? t.value : t.class === 'typography' ? t.value?.font : undefined;
+      const family = typeof v === 'string' ? v.split(',')[0].trim().replace(/^["']|["']$/g, '') : '';
+      return family && fontSource(fonts, family) === 'missing' ? family : undefined;
+    }
+
+    /** Where it is written: a click goes to the line (in an editor), or copies it. */
+    function lineLink(d) {
+      const where = `${d.file ? shortFile(d.file) : fileName}:${d.line}`;
+      return el(
+        'button.link-button.mono',
+        {
+          title: ctx.caps().goToLine ? `Show line ${d.line} in the code` : `Copy ${where}`,
+          onclick: () =>
+            ctx.caps().goToLine
+              ? ctx.post({ type: 'reveal', line: d.line, source: d.file || undefined, focus: true })
+              : ctx.post({ type: 'copy', text: `${d.file || fileName}:${d.line}`, done: `Copied ${where}` }),
+        },
+        where,
+      );
+    }
+
+    /** Lay the dialog beside the drawer, its top level with the open row, inside the drawer's height. */
+    function placeDialog() {
+      if (!dialog || dialogEl.hidden) {
+        return;
+      }
+      const rowEl = body.querySelector(`[data-key="row:${CSS.escape(dialog.name)}"]`);
+      const box = root.getBoundingClientRect();
+      const h = dialogEl.offsetHeight;
+      const top = rowEl ? rowEl.getBoundingClientRect().top - box.top - 8 : 52;
+      dialogEl.style.top = `${Math.round(Math.max(8, Math.min(top, box.height - h - 8)))}px`;
+    }
+
+    function drawDialog() {
+      const t = dialog && dialog.name === openName ? token(dialog.name) : undefined;
+      if (!t) {
+        dialog = undefined;
+        dialogEl.hidden = true;
+        return;
+      }
+      dialogEl.tabIndex = -1;
+      dialogEl.setAttribute('aria-label', t.name);
+      const f = fields(t, list.shown)[0];
+      const def = f?.def;
+      const theme = t.varies && (list.shown || []).length > 0 ? ` · ${list.shown.map(themeName).join(' + ')}` : '';
+      dialogEl.append(
+        el(
+          'div.dialog-head',
+          {},
+          el('span.dialog-name.mono', { title: t.name }, `${t.name}${theme}`),
+          el('button.icon-button.dialog-close', { title: 'Close (Esc)', 'aria-label': 'Close the dialog', html: svg('close'), onclick: () => closeDialog() }),
+        ),
+      );
+      if (dialog.kind === 'problem') {
+        dialogEl.append(problemDetails(t, def));
+      } else {
+        if (def) {
+          dialogEl.append(el('div.dialog-where', {}, `${reach(list, def)} · `, lineLink(def)));
+          // Another theme's line: a click shows the drawing in that theme, where it is edited.
+          for (const o of fields(t, list.shown).slice(1)) {
+            const th = !o.shown && ctx.showTheme ? o.themes.find((x) => (list.themes || []).includes(x)) : undefined;
+            if (th) {
+              dialogEl.append(
+                el('div.dialog-where', {}, `${andList(o.themes.map(themeName))} has its own, in the ${o.label} set: `, el('button.link-button', { onclick: () => ctx.showTheme(th) }, `show ${themeName(th)}`)),
+              );
             }
           }
-        },
-      });
-      const defs = t.defs;
-      const first = defs[0];
-      const where = (d) => `${d.file ? shortFile(d.file) : fileName}:${d.line}`;
-      const facts = [];
-      if (defs.length === 1) {
-        facts.push(`${first.set} set`, where(first));
-      } else {
-        facts.push(`${defs.length} sets: ${defs.map((d) => d.set).join(', ')}`);
+          const imported = def.file;
+          if (imported && editable()) {
+            dialogEl.append(
+              el('div.token-imported', {}, el('span.ico', { html: svg('info') }), el('span', {}, `From ${shortFile(imported)}, which this drawing imports: other drawings that import it change too.`)),
+            );
+          }
+        }
+        if (t.error) {
+          dialogEl.append(el('div.field-error', {}, t.error));
+        }
+        if (editable() && def) {
+          dialogEl.append(editorIn(t, def));
+        } else {
+          dialogEl.append(readOnly(t));
+        }
+        const end = foot(t);
+        if (end) {
+          dialogEl.append(end);
+        }
       }
+      dialogEl.hidden = false;
+      placeDialog();
+    }
+
+    /** The values of a token the drawer can't edit: each theme's. */
+    function readOnly(t) {
       const themes = list.themes || [];
-      if (themes.length > 1 && !t.varies && defs.length === 1) {
-        facts.push('the same in every theme');
-      }
-      box.append(el('div.token-facts', {}, facts.join(' · ')));
-      const imported = defs.find((d) => d.file);
-      if (imported && editable()) {
-        box.append(
-          el(
-            'div.token-imported',
-            {},
-            el('span.ico', { html: svg('info') }),
-            el('span', {}, `From ${shortFile(imported.file)}:${imported.line}, which this drawing imports: other drawings that import it change too.`),
-          ),
-        );
-      }
-      if (t.error) {
-        box.append(el('div.field-error', {}, t.error));
-      }
-      if (editable()) {
-        box.append(editors(t));
-      } else if (themes.length > 1 && t.varies) {
-        // Read-only: each theme's value.
-        const per = el('div.token-themes');
+      const per = el('div.token-themes');
+      if (themes.length > 1 && t.varies) {
         for (const path of themes) {
           per.append(el('span.muted', {}, themeName(path)), el('span.mono', {}, summary(t, t.values?.[path])));
         }
-        box.append(per);
+      } else {
+        per.append(el('span.muted', {}, 'Value'), el('span.mono', {}, t.defs[0] ? written(t.defs[0].value) : summary(t)));
       }
-      const layers = users(ctx.map(), list, t.name);
-      const refs = referrers(list, t.name);
-      let used = layers.length === 0 ? 'Not used on this page.' : `Used by ${layers.length} layer${layers.length === 1 ? '' : 's'} on this page.`;
-      if (refs.length > 0) {
-        used += ` ${refs.join(', ')} ${refs.length === 1 ? 'refers' : 'refer'} to it.`;
+      return per;
+    }
+
+    /** Under the editor: the tokens that refer to it, if any. */
+    function foot(t) {
+      const used = usage(t);
+      return used ? el('div.dialog-foot', {}, used) : null;
+    }
+
+    /** What is wrong with a token, and how to put it right. */
+    function problemDetails(t, def) {
+      const box = el('div.dialog-problem');
+      if (t.error) {
+        box.append(el('div.field-error', {}, t.error));
       }
-      box.append(el('div.token-used', {}, used));
-      const actions = el('div.token-actions');
-      actions.append(
-        el('button.chip-button', { onclick: () => ctx.post({ type: 'copy', text: `{${t.name}}`, done: `Copied {${t.name}}` }) }, `Copy {${t.name}}`),
+      const contrastBox = contrastLines(t);
+      if (contrastBox) {
+        box.append(contrastBox);
+      }
+      if (def && (t.type === 'font-family' || t.class === 'typography')) {
+        const callout = fontCallout(t, def, t.class === 'typography' ? 'font' : undefined);
+        if (callout) {
+          box.append(callout);
+        }
+      }
+      if (box.children.length === 0) {
+        box.append(el('div.field-hint', {}, 'Nothing is wrong with it now.'));
+      }
+      if (editable() && def) {
+        box.append(el('button.link-button.dialog-switch', { onclick: () => openDialog(t.name, 'edit') }, `Edit ${t.name}`));
+      }
+      return box;
+    }
+
+    /** A link that changes the dialog's editor: a colour of its own, or a token to refer to. */
+    function switchTo(label, mode, before) {
+      return el(
+        'button.link-button.dialog-switch',
+        {
+          onclick: () => {
+            before?.();
+            if (dialog) {
+              dialog.mode = mode;
+            }
+            draw();
+          },
+        },
+        label,
       );
-      if (ctx.caps().goToLine) {
-        const d = fields(t, list.shown)[0]?.def || first;
-        actions.append(
-          el('button.chip-button', { onclick: () => ctx.post({ type: 'reveal', line: d.line, source: d.file || undefined, focus: true }) }, 'Show in the code'),
+    }
+
+    /** The editor its value calls for. */
+    function editorIn(t, def) {
+      if (t.class === 'typography') {
+        return typographyParts(t, def);
+      }
+      const ref = referenceIn(current(t, def));
+      const mode = dialog.mode || (ref ? 'refer' : 'own');
+      if (t.class === 'color') {
+        if (mode === 'refer') {
+          return el(
+            'div.dialog-editor',
+            {},
+            tokenChoices(t, def, undefined, {
+              candidates: list.tokens.filter((o) => o.class === 'color'),
+              chosen: ref,
+              noun: 'colour',
+              sample: (o) => el('span.swatch', {}, el('i', { style: { background: typeof o.value === 'string' ? cssColor(o.value) : 'transparent' } })),
+            }),
+            ref
+              ? switchTo('Use a colour of its own', 'own', () => {
+                  const v = shownValue(t);
+                  if (typeof v === 'string') {
+                    write(t, def, undefined, v);
+                  }
+                })
+              : switchTo('Back to the picker', 'own'),
+          );
+        }
+        return el('div.dialog-editor', {}, colorEditor(t, def), switchTo('Refer to a token instead', 'refer'));
+      }
+      switch (t.type) {
+        case 'font-weight':
+          return weightEditor(t, def);
+        case 'text-case':
+          return choiceList(t, def, undefined, CASES);
+        case 'text-decoration':
+          return choiceList(t, def, undefined, DECORATIONS);
+        case 'font-family':
+          return fontEditor(t, def);
+      }
+      if (mode === 'refer') {
+        const kinds = new Set([t.type, ...(ref && token(ref) ? [token(ref).type] : [])]);
+        return el(
+          'div.dialog-editor',
+          {},
+          tokenChoices(t, def, undefined, {
+            candidates: list.tokens.filter((o) => kinds.has(o.type)),
+            chosen: ref,
+            noun: (LABELS[t.type] || t.type).toLowerCase(),
+            sample: (o) => numberSample(o),
+          }),
+          ref
+            ? switchTo('Use a value of its own', 'own', () => {
+                if (typeof t.value === 'number') {
+                  write(t, def, undefined, fmt(t.value));
+                }
+              })
+            : switchTo('Back to its value', 'own'),
         );
       }
-      box.append(actions);
+      return numberEditor(t, def);
+    }
+
+    /** A number token drawn small in a list: a span for a length, a corner for a radius. */
+    function numberSample(o) {
+      const v = typeof o.value === 'number' ? o.value : 0;
+      if (o.type === 'border-radius') {
+        return el('span.sample-box', {}, el('span.sample-corner', { style: { borderTopLeftRadius: `${Math.min(14, v)}px` } }));
+      }
+      if (['spacing', 'sizing', 'dimension', 'letter-spacing', 'font-size'].includes(o.type)) {
+        return el('span.sample-box', {}, el('span.sample-span', { style: { width: `${Math.max(2, Math.min(32, v))}px` } }));
+      }
+      return el('span.sample-box', { html: svg(ICON_OF[o.type] || 'number') });
+    }
+
+    /**
+     * The tokens a value can refer to, as a list: each one's sample, name
+     * and value, the one it names ringed, a search when there are many.
+     * A token that refers to this one is greyed: naming it would make a loop.
+     */
+    function tokenChoices(t, def, part, opts) {
+      const loops = standsFor(list, t.name, false);
+      const candidates = opts.candidates.filter((o) => o.name !== t.name);
+      const k = key(def.set, t.name, part);
+      const box = el('div.ref-choices');
+      if (candidates.length === 0) {
+        box.append(el('div.field-hint', {}, `This drawing has no other ${opts.noun} tokens.`));
+        return box;
+      }
+      const options = el('div.ref-options', { role: 'listbox', 'aria-label': `${opts.noun} tokens` });
+      const fill = () => {
+        const q = refQuery.trim().toLowerCase();
+        const shown = candidates.filter((o) => !q || o.name.toLowerCase().includes(q) || summary(o).toLowerCase().includes(q));
+        options.replaceChildren(
+          ...shown.map((o) => {
+            const looped = loops.has(o.name);
+            const chosen = o.name === opts.chosen;
+            return el(
+              `button.ref-option${chosen ? '.chosen' : ''}`,
+              {
+                role: 'option',
+                'aria-selected': String(chosen),
+                'aria-disabled': looped ? 'true' : undefined,
+                title: looped ? `${o.name} refers to ${t.name}: naming it would make a loop` : `Refer to {${o.name}}`,
+                onclick: () => {
+                  if (looped) {
+                    return;
+                  }
+                  if (dialog) {
+                    dialog.mode = undefined;
+                    dialog.sub = undefined;
+                  }
+                  write(t, def, part, `{${o.name}}`);
+                },
+              },
+              opts.sample ? opts.sample(o) : null,
+              el('span.ref-option-name.mono', {}, o.name),
+              el('span.ref-option-value.mono', {}, looped ? `refers to ${chipName(list, t.name)}` : summary(o)),
+            );
+          }),
+        );
+        if (shown.length === 0) {
+          options.append(el('div.font-note', {}, `No ${opts.noun} token matches “${refQuery.trim()}”.`));
+        }
+      };
+      if (candidates.length > 8) {
+        const search = el('input.font-search-input', {
+          type: 'search',
+          value: refQuery,
+          placeholder: `Search ${candidates.length} ${opts.noun} tokens`,
+          'aria-label': `Search ${opts.noun} tokens`,
+          spellcheck: 'false',
+          'data-key': `refsearch:${k}`,
+        });
+        search.addEventListener('input', () => {
+          refQuery = search.value;
+          fill();
+        });
+        search.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            options.querySelector('.ref-option:not([aria-disabled])')?.click();
+          }
+        });
+        box.append(el('label.drawer-filter.font-search', {}, el('span.ico', { html: svg('search') }), search));
+      }
+      fill();
+      box.append(options);
+      const problem = errorOf(t, def, part);
+      if (problem) {
+        box.append(problem);
+      }
+      return box;
+    }
+
+    /** A choice of a few (a case, a decoration), each drawn as it looks; then the tokens of its kind. */
+    function choiceList(t, def, part, options) {
+      const now = current(t, def, part);
+      const box = el('div.dialog-editor');
+      const list1 = el('div.ref-options', { role: 'listbox', 'aria-label': PART_LABELS[part] || t.name });
+      for (const [value, style] of options) {
+        const chosen = now === value;
+        list1.append(
+          el(
+            `button.ref-option.choice${chosen ? '.chosen' : ''}`,
+            {
+              role: 'option',
+              'aria-selected': String(chosen),
+              // Pointing at one shows it on the canvas; a click writes it.
+              onmouseenter: () => tryValue(t, def.set, part, value),
+              onmouseleave: () => untry(t, def.set, part),
+              onclick: () => write(t, def, part, value),
+            },
+            el('span.choice-sample', { style }, 'The quick brown fox'),
+            el('span.ref-option-value.mono', {}, value),
+          ),
+        );
+      }
+      box.append(list1);
+      const type = part ? partClass(part) : t.type;
+      const same = list.tokens.filter((o) => o.type === type && o.name !== t.name);
+      if (same.length > 0) {
+        box.append(
+          el('div.field-caption', {}, 'Or refer to a token'),
+          tokenChoices(t, def, part, { candidates: same, chosen: referenceIn(now), noun: (LABELS[type] || type).toLowerCase() }),
+        );
+      }
+      const problem = errorOf(t, def, part);
+      if (problem) {
+        box.append(problem);
+      }
+      return box;
+    }
+
+    // ---- Typography, by part ---------------------------------------------------------
+
+    /** The value a part has when the token doesn't set it: kaku's default. */
+    const PART_DEFAULTS = { font: 'Source Sans Pro', size: '14', weight: '400', lh: '1.2', ls: '0', case: 'none', decoration: 'none' };
+    /** The token types a part can refer to. */
+    const PART_TYPES = {
+      font: ['font-family'],
+      size: ['font-size', 'dimension'],
+      weight: ['font-weight'],
+      lh: ['number'],
+      ls: ['letter-spacing', 'dimension'],
+      case: ['text-case'],
+      decoration: ['text-decoration'],
+    };
+
+    /** The sample, in the token's style and in the colours of a text that uses it. */
+    function typoSample(t) {
+      const value = shownValue(t) || {};
+      const size = value.size || 16;
+      const shownSize = Math.min(32, size);
+      const sample = el(
+        'div.typo-sample',
+        {
+          style: {
+            fontFamily: cssFont(value.font),
+            fontWeight: String(value.weight ?? ''),
+            fontSize: `${shownSize}px`,
+            letterSpacing: value.ls !== undefined ? `${(value.ls * shownSize) / size}px` : undefined,
+            lineHeight: value.lh !== undefined ? String(value.lh) : undefined,
+            textTransform: { uppercase: 'uppercase', lowercase: 'lowercase', capitalize: 'capitalize' }[value.case] || undefined,
+            textDecoration: { underline: 'underline', 'strike-through': 'line-through' }[value.decoration] || undefined,
+          },
+        },
+        'The quick brown fox',
+      );
+      const ink = textColours(t.name);
+      const box = el('div.typo-sample-box', { style: ink ? { background: ink.bg, color: ink.fg } : {} }, sample);
+      if (size > 32) {
+        box.append(el('div.field-hint', { style: ink ? { color: 'inherit', opacity: '0.7' } : {} }, `Shown at ${Math.round((32 / size) * 100)}% to fit: ${fmt(size)}px`));
+      }
+      return box;
+    }
+
+    /**
+     * A typography's dialog: its sample, then a row for each part. A part
+     * written out is a field with the tokens button; a part that names a
+     * token is a chip, which opens the list of those tokens.
+     */
+    function typographyParts(t, def) {
+      const box = el('div.typo-editor', {}, typoSample(t));
+      const set = def.value && typeof def.value === 'object' ? def.value : {};
+      const extra = ['ls', 'case', 'decoration'];
+      const parts = ['font', 'size', 'weight', 'lh', ...extra.filter((p) => set[p] !== undefined || dialog.more)];
+      for (const part of parts) {
+        box.append(partRow(t, def, part));
+      }
+      if (!dialog.more && extra.some((p) => set[p] === undefined)) {
+        box.append(
+          el(
+            'button.link-button.dialog-switch',
+            {
+              onclick: () => {
+                dialog.more = true;
+                draw();
+              },
+            },
+            andList(extra.filter((p) => set[p] === undefined).map((p) => PART_LABELS[p])).replace(/^./, (c) => c.toUpperCase()),
+          ),
+        );
+      }
+      return box;
+    }
+
+    function toggleSub(name) {
+      if (dialog) {
+        dialog.sub = dialog.sub === name ? undefined : name;
+        refQuery = '';
+      }
+      draw();
+    }
+
+    function partRow(t, def, part) {
+      const text = current(t, def, part);
+      const form = valueForm(text);
+      const value = (shownValue(t) || {})[part];
+      const kinds = PART_TYPES[part];
+      const candidates = list.tokens.filter((o) => kinds.includes(o.type));
+      const label = el('span.part-label', {}, PART_LABELS[part]);
+      let field;
+      if (form === 'ref') {
+        const ref = referenceIn(text);
+        field = el(
+          'button.part-chip',
+          {
+            title: `Refers to {${ref}}${token(ref) ? ` = ${summary(token(ref))}` : ''}: the list of those tokens`,
+            'aria-expanded': String(dialog.sub === `${part}:tokens`),
+            onclick: () => toggleSub(`${part}:tokens`),
+          },
+          el('span.row-chip.mono', {}, `→ ${chipName(list, ref)}`),
+          el('span.part-resolved.mono', {}, value === undefined ? '' : String(part === 'font' ? value : fmt(value))),
+        );
+      } else if (part === 'case' || part === 'decoration') {
+        field = segments(t, def, part, part === 'case' ? CASE_SEGMENTS : DECORATION_SEGMENTS);
+      } else {
+        const numeric = PART_NUMERIC[part];
+        const after = [];
+        if (form === 'formula' && value !== undefined) {
+          after.push(el('span.field-result.mono', {}, `= ${fmt(value)}`));
+        }
+        if (text === '') {
+          after.push(el('span.field-result', {}, 'not set'));
+        }
+        if (part === 'font' || part === 'weight') {
+          const sub = `${part}:list`;
+          after.push(
+            el('button.icon-button.field-caret', {
+              title: part === 'font' ? 'The fonts kaku can find' : "The font's weights",
+              'aria-expanded': String(dialog.sub === sub),
+              html: svg('caret'),
+              onclick: (e) => {
+                e.stopPropagation();
+                toggleSub(sub);
+              },
+            }),
+          );
+        }
+        field = el(
+          'div.part-field',
+          {},
+          textField(t, def, part, {
+            numeric,
+            label: PART_LABELS[part],
+            placeholder: PART_DEFAULTS[part],
+            datalist: part === 'font' ? fontList() : undefined,
+            parse: numeric
+              ? (v) => {
+                  const x = typedNumber(v, typeof value === 'number' ? value : undefined);
+                  return x === undefined ? v.trim() : fmt(x);
+                }
+              : undefined,
+            after: after.length > 0 ? el('span.field-after', {}, after) : undefined,
+          }),
+        );
+      }
+      const refer =
+        form !== 'value' || candidates.length === 0
+          ? el('span.tokens-gap')
+          : el('button.icon-button.tokens-button', {
+              title: `Refer to a ${(LABELS[kinds[0]] || kinds[0]).toLowerCase()} token instead`,
+              'aria-label': `Refer the ${PART_LABELS[part].toLowerCase()} to a token`,
+              'aria-expanded': String(dialog.sub === `${part}:tokens`),
+              html: svg('tokens'),
+              onclick: () => toggleSub(`${part}:tokens`),
+            });
+      const box = el('div.part', {}, el('div.part-row', {}, label, field, refer));
+      if (form !== 'ref') {
+        const problem = errorOf(t, def, part);
+        if (problem) {
+          box.append(problem);
+        }
+      }
+      if (dialog.sub === `${part}:tokens`) {
+        box.append(
+          el(
+            'div.part-sub',
+            {},
+            tokenChoices(t, def, part, {
+              candidates,
+              chosen: referenceIn(text),
+              noun: (LABELS[kinds[0]] || kinds[0]).toLowerCase(),
+              sample: part === 'font' ? (o) => el('span.glyph', { style: { fontFamily: cssFont(String(o.value)) } }, 'Ag') : part === 'weight' ? (o) => el('span.glyph', { style: { fontWeight: String(o.value) } }, 'Aa') : (o) => numberSample(o),
+            }),
+            form === 'ref' && value !== undefined
+              ? switchTo('Use a value of its own', undefined, () => {
+                  dialog.sub = undefined;
+                  write(t, def, part, part === 'font' ? String(value) : fmt(value));
+                })
+              : null,
+          ),
+        );
+      } else if (dialog.sub === 'font:list' && part === 'font' && ctx.caps().fonts) {
+        const callout = fontCallout(t, def, 'font');
+        box.append(el('div.part-sub', {}, callout, fontPicker(t, def, 'font', usedFonts())));
+      } else if (dialog.sub === 'weight:list' && part === 'weight') {
+        box.append(el('div.part-sub', {}, weightEditor(t, def, 'weight', (shownValue(t) || {}).font)));
+      }
+      return box;
+    }
+
+    /** A datalist of the drawing's fonts, for typing a family. */
+    function fontList() {
+      const id = 'fonts-font';
+      let dl = document.getElementById(id);
+      if (!dl) {
+        dl = el('datalist', { id });
+        root.append(dl);
+      }
+      dl.replaceChildren(...usedFonts().map((f) => el('option', { value: f })));
+      return id;
+    }
+
+    /**
+     * Where a token is used: the layers on this page (each a click away on
+     * the canvas), the other pages, and the tokens that refer to it.
+     */
+    /** The tokens that refer to this one, each a click from its dialog: the eye shows the layers. */
+    function usage(t) {
+      const refs = referrers(list, t.name);
+      if (refs.length === 0) {
+        return null;
+      }
+      const box = el('div.token-used');
+      const r = el('div', {});
+      refs.forEach((n, i) => r.append(i > 0 ? ', ' : '', el('button.link-button.mono', { onclick: () => goTo(n) }, n)));
+      r.append(` ${refs.length === 1 ? 'refers' : 'refer'} to it.`);
+      box.append(r);
       return box;
     }
 
@@ -1132,51 +2254,6 @@
     }
 
     // ---- Editors -----------------------------------------------------------------
-
-    /** A field for each line the token is written on: one per theme set. */
-    function editors(t) {
-      const box = el('div.token-editors');
-      const fs = fields(t, list.shown);
-      fs.forEach((f, i) => {
-        const editor = editorFor(t, f.def, i > 0);
-        if (fs.length > 1) {
-          box.append(el('div.field-row', {}, el('span.field-label', {}, f.label), editor));
-        } else {
-          box.append(editor);
-        }
-      });
-      return box;
-    }
-
-    /** The editor for one line of a token; `compact` for a theme's second field. */
-    function editorFor(t, def, compact) {
-      if (t.class === 'typography') {
-        return typographyEditor(t, def);
-      }
-      if (t.class === 'color') {
-        return compact ? compactColor(t, def) : colorEditor(t, def);
-      }
-      switch (t.type) {
-        case 'font-weight':
-          return weightEditor(t, def);
-        case 'text-case':
-          return segments(t, def, undefined, [
-            ['none', 'None'],
-            ['uppercase', 'AA'],
-            ['lowercase', 'aa'],
-            ['capitalize', 'Aa'],
-          ]);
-        case 'text-decoration':
-          return segments(t, def, undefined, [
-            ['none', 'None'],
-            ['underline', 'Underline'],
-            ['line-through', 'Strike'],
-          ]);
-        case 'font-family':
-          return fontEditor(t, def);
-      }
-      return numberEditor(t, def);
-    }
 
     /** The value a field holds: what is tried, else what is written. */
     function current(t, def, part) {
@@ -1223,14 +2300,13 @@
         opts.onInput?.(v);
       });
       const commit = () => {
-        if (committed) {
+        // A field taken away by a redraw writes nothing: the list comes back with what was typed.
+        if (committed || redrawing || !drafts.has(k)) {
           return;
         }
         committed = true;
         const v = opts.parse ? opts.parse(input.value) : input.value;
-        if (v !== value || trying.has(k)) {
-          write(t, def, part, v);
-        }
+        write(t, def, part, v);
       };
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -1238,6 +2314,13 @@
           commit();
         } else if (e.key === 'Escape') {
           committed = true;
+          if (drafts.has(k)) {
+            e.stopPropagation();
+            untry(t, def.set, part);
+            const was = part ? def.value?.[part] : def.value;
+            input.value = was === undefined || was === null ? '' : String(was);
+            input.removeAttribute('aria-invalid');
+          }
         } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && opts.numeric) {
           const n = typedNumber(input.value, undefined);
           if (n !== undefined) {
@@ -1251,32 +2334,49 @@
       input.addEventListener('blur', commit);
       const ref = referenceIn(value);
       const box = el(`div.field${errors.has(k) ? '.invalid' : ''}`, {}, opts.before || null, input);
-      if (ref && !errors.has(k)) {
+      if (ref && !errors.has(k) && document.activeElement?.dataset?.key !== `field:${k}`) {
+        // The reference reads as a chip; a click anywhere on it types over it,
+        // and the arrow beside it opens the token it refers to.
+        const edit = () => {
+          box.classList.remove('has-ref');
+          input.classList.remove('behind');
+          chip.remove();
+          input.focus();
+          input.select();
+        };
         const chip = el(
-          'button.ref-chip.mono',
+          'span.ref-chip.mono',
           {
-            title: `Go to ${ref}; click the field to type a value`,
-            onclick: (e) => {
-              e.stopPropagation();
-              goTo(ref);
-            },
+            title: `Refers to {${ref}}${token(ref) ? ` = ${summary(token(ref))}` : ''}. Click to type another value.`,
           },
           `{${ref}}`,
         );
         input.classList.add('behind');
         box.classList.add('has-ref');
         box.addEventListener('click', (e) => {
-          if (e.target === box) {
-            box.classList.remove('has-ref');
-            input.classList.remove('behind');
-            input.focus();
+          if (box.classList.contains('has-ref') && !(/** @type {HTMLElement} */ (e.target).closest('.ref-go'))) {
+            edit();
           }
         });
         input.addEventListener('focus', () => {
-          box.classList.remove('has-ref');
-          input.classList.remove('behind');
+          if (box.classList.contains('has-ref')) {
+            edit();
+          }
         });
         box.append(chip);
+        if (token(ref)) {
+          box.append(
+            el('button.ref-go.icon-button', {
+              title: `Open ${ref}`,
+              'aria-label': `Open the token ${ref}`,
+              html: svg('go'),
+              onclick: (e) => {
+                e.stopPropagation();
+                goTo(ref);
+              },
+            }),
+          );
+        }
       }
       if (opts.after) {
         box.append(opts.after);
@@ -1296,19 +2396,20 @@
       return id;
     }
 
+    /** Open `name`'s dialog from elsewhere (a chip, a layer's tokens), its section unfolded and the filter cleared. */
     function goTo(name) {
-      if (!token(name)) {
+      const t = token(name);
+      if (!t) {
         return;
       }
-      openName = name;
       query = '';
       filter.value = '';
-      const t = token(name);
       folded.delete(t.type);
-      ctx.save({ tokenOpen: openName, tokensFolded: [...folded] });
-      draw();
-      pointAt(name, true);
-      body.querySelector(`[data-key="row:${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'nearest' });
+      ctx.save({ tokensFolded: [...folded] });
+      openDialog(name, 'edit');
+      if (chosenLayer) {
+        showLayerTokens(chosenLayer);
+      }
     }
 
     /** Track a pointer drag on `target`: `move(e)` while it lasts, `done()` when let go. */
@@ -1320,6 +2421,8 @@
         e.preventDefault();
         target.setPointerCapture(e.pointerId);
         dragging = true;
+        // The outlines would stand between the eye and the value being dragged.
+        document.body.classList.add('tokens-dragging');
         move(e);
         const onMove = (ev) => move(ev);
         const onUp = () => {
@@ -1327,6 +2430,7 @@
           target.removeEventListener('pointerup', onUp);
           target.removeEventListener('pointercancel', onUp);
           dragging = false;
+          document.body.classList.remove('tokens-dragging');
           done();
           takeDeferred();
         };
@@ -1337,25 +2441,6 @@
     }
 
     // Colour ---------------------------------------------------------------------
-
-    /** Another theme's colour: its swatch and hex, the picker staying with the first. */
-    function compactColor(t, def) {
-      const swatch = el('span.swatch', {}, el('i'));
-      const paint = (v) => {
-        const p = parseHex(v);
-        swatch.firstChild.style.background = p ? cssColor(hexWithAlpha(p.hex, p.alpha)) : 'transparent';
-      };
-      const field = textField(t, def, undefined, { before: swatch, datalist: referenceList('color', t.name), label: `${t.name} in ${def.set}`, onInput: paint });
-      const text = current(t, def);
-      const ref = referenceIn(text);
-      paint(ref ? token(ref)?.values?.[def.themes?.[0]] ?? '' : text);
-      const box = el('div.color-editor', {}, field);
-      const problem = errorOf(t, def);
-      if (problem) {
-        box.append(problem);
-      }
-      return box;
-    }
 
     function colorEditor(t, def) {
       const k = key(def.set, t.name);
@@ -1470,82 +2555,89 @@
         );
       }
       box.append(square, hue, tools);
+      if (ref) {
+        box.append(el('div.field-hint', {}, `Picking a colour replaces the reference {${ref}}.`));
+      }
       if (errors.has(k)) {
         box.append(errorOf(t, def));
-      }
-      // Or refer to another colour token.
-      const others = list.tokens.filter((o) => o.class === 'color' && o.name !== t.name && !(o.refs || []).includes(t.name));
-      if (others.length > 0) {
-        const refs = el('div.ref-swatches');
-        for (const o of others.slice(0, 24)) {
-          refs.append(
-            el(
-              `button.swatch.pick${ref === o.name ? '.chosen' : ''}`,
-              { title: `{${o.name}}`, 'aria-label': `Refer to ${o.name}`, onclick: () => write(t, def, undefined, `{${o.name}}`) },
-              el('i', { style: { background: typeof o.value === 'string' ? cssColor(o.value) : 'transparent' } }),
-            ),
-          );
-        }
-        box.append(el('div.field-caption', {}, 'Or refer to a colour token'), refs);
-      }
-      const contrastBox = contrastLines(t);
-      if (contrastBox) {
-        box.append(contrastBox);
       }
       place();
       return box;
     }
 
     /**
-     * Contrast with the colours a colour is used with: for a colour used as
-     * a background, the text colour tokens used on layers inside it. Only
-     * what the layer map shows: texts whose box is within a layer filled
-     * with the colour.
+     * Contrast where the colour meets text: for each text whose colour is
+     * a token, the layer painted under it (the topmost shape before it
+     * that covers it and has a fill); a pair when either is this colour
+     * (or a token standing for it). Graded in each theme where it differs.
      */
-    function contrastLines(t) {
+    /** The text and background colours of the first text on the page that uses `name`, as CSS. */
+    function textColours(name) {
       const map = ctx.map();
-      if (!map || typeof t.value !== 'string') {
+      if (!map || !map.layers) {
         return undefined;
       }
-      const fills = users(map, list, t.name).filter((l) => l.kind !== 'text');
-      const pairs = new Map();
-      for (const l of map.layers) {
-        if (l.kind !== 'text') {
-          continue;
+      const i = map.layers.findIndex((l) => l.kind === 'text' && (l.tokens || []).includes(name) && l.fillToken);
+      if (i < 0) {
+        return undefined;
+      }
+      const under = underLayer(map.layers, i);
+      const fg = token(map.layers[i].fillToken)?.value;
+      const bg = under ? (under.fillToken ? token(under.fillToken)?.value : under.fill) : undefined;
+      return typeof fg === 'string' && typeof bg === 'string' ? { fg: cssColor(fg), bg: cssColor(bg) } : undefined;
+    }
+
+    function contrastLines(t) {
+      const pairs = contrastPairs(ctx.map(), list, t.name);
+      if (pairs.length === 0) {
+        return undefined;
+      }
+      const box = el('div.contrast', {}, el('div.field-caption', {}, 'Contrast where it meets text'));
+      const themes = list.themes && list.themes.length > 0 ? list.themes : [undefined];
+      const shown = list.shown || [];
+      const valueIn = (name, theme) => {
+        if (name === t.name && (theme === undefined || shown.includes(theme))) {
+          return shownValue(t);
         }
-        const inside = fills.some((f) => l.x >= f.x && l.y >= f.y && l.x + l.width <= f.x + f.width && l.y + l.height <= f.y + f.height);
-        if (!inside) {
-          continue;
-        }
-        for (const name of l.tokens || []) {
-          const o = token(name);
-          if (o && o.class === 'color' && typeof o.value === 'string' && o.name !== t.name) {
-            pairs.set(o.name, o);
+        const o = token(name);
+        return o ? (theme !== undefined ? o.values?.[theme] ?? o.value : o.value) : undefined;
+      };
+      for (const p of pairs.slice(0, 6)) {
+        const grades = [];
+        const seen = new Set();
+        // The theme shown first, then the others where the ratio differs.
+        const order = [...themes.filter((x) => x === undefined || shown.includes(x)), ...themes.filter((x) => x !== undefined && !shown.includes(x))];
+        for (const theme of order) {
+          const fg = parseHex(String(valueIn(p.fg, theme) ?? ''))?.hex;
+          const bg = parseHex(String(p.bgToken ? valueIn(p.bgToken, theme) ?? '' : p.bgHex ?? ''))?.hex;
+          if (!fg || !bg) {
+            continue;
           }
+          const r = Math.round(contrast(fg, bg) * 10) / 10;
+          if (seen.has(r)) {
+            continue;
+          }
+          seen.add(r);
+          grades.push({ theme, r });
         }
-      }
-      if (pairs.size === 0) {
-        return undefined;
-      }
-      const box = el('div.contrast', {}, el('div.field-caption', {}, 'Contrast where it is used'));
-      const mine = parseHex(String(shownValue(t)))?.hex;
-      for (const o of [...pairs.values()].slice(0, 4)) {
-        const other = parseHex(o.value)?.hex;
-        if (!mine || !other) {
+        if (grades.length === 0) {
           continue;
         }
-        const r = contrast(mine, other);
-        const grade = r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : r >= 3 ? 'large text' : 'too low';
-        box.append(
-          el(
-            'div.contrast-line',
-            {},
-            el('span', {}, `${o.name} text on it`),
-            el(`span.grade${r >= 4.5 ? '.good' : r >= 3 ? '.fair' : '.poor'}`, {}, `${(Math.round(r * 10) / 10).toFixed(1)}:1 · ${grade}`),
-          ),
-        );
+        const label = p.bgToken === undefined ? `${p.fg} on ${p.bgHex}` : p.role === 'background' ? `${p.fg} text on it` : `on ${p.bgToken}`;
+        const chips = el('span.grades');
+        for (const g of grades.slice(0, 3)) {
+          const grade = g.r >= 7 ? 'AAA' : g.r >= 4.5 ? 'AA' : g.r >= 3 ? 'AA large' : 'low';
+          chips.append(
+            el(
+              `span.grade${g.r >= 4.5 ? '.good' : g.r >= 3 ? '.fair' : '.poor'}`,
+              { title: `${g.theme ? `${themeName(g.theme)}: ` : ''}${g.r.toFixed(1)}:1 (${grade}; 4.5:1 for body text, 3:1 for large)` },
+              `${grades.length > 1 && g.theme ? `${themeName(g.theme)} ` : ''}${g.r.toFixed(1)} · ${grade}`,
+            ),
+          );
+        }
+        box.append(el('div.contrast-line', {}, el('span.contrast-name.mono', { title: label }, label), chips));
       }
-      return box;
+      return box.children.length > 1 ? box : undefined;
     }
 
     // Numbers --------------------------------------------------------------------
@@ -1579,12 +2671,17 @@
       });
       const input = field.querySelector('input');
       let redraw = () => undefined;
-      if (n === undefined && text && !referenceIn(text)) {
-        // An expression keeps its text, with the result beside it.
+      // A formula keeps its text, with the result beside it, and is never
+      // dragged: a drag would write a number over the tokens it names.
+      const formula = n === undefined && !!text && !referenceIn(text);
+      if (formula) {
         field.append(el('span.field-result.mono', {}, `= ${summary(t)}`));
       }
 
       const set = (x, final) => {
+        if (formula) {
+          return;
+        }
         const v = fmt(x);
         input.value = v;
         tryValue(t, def.set, undefined, v);
@@ -1599,35 +2696,42 @@
       } else if (snaps) {
         box.append(spacingVisual(t, resolved, set, (f) => (redraw = f)));
       } else if (t.type === 'opacity') {
-        box.append(opacityVisual(resolved, set, (f) => (redraw = f)));
+        box.append(opacityVisual(t, resolved, set, (f) => (redraw = f)));
       } else if (t.type === 'rotation') {
         box.append(rotationVisual(resolved, set, (f) => (redraw = f)));
       } else if (t.type === 'stroke-width') {
         box.append(choices(t, def, [0.5, 1, 1.5, 2, 3], (v) => el('span.stroke-sample', { style: { height: `${v}px` } }), resolved));
       }
-      // Presets: the other tokens of this type, and for radius the values in use.
-      const presets = scaleOf(t).filter((p) => p.name !== t.name);
-      if (presets.length > 0 && t.type !== 'stroke-width') {
-        const chips = el('div.presets');
-        for (const p of presets.slice(0, 8)) {
-          chips.append(
-            el(
-              `button.preset${p.value === resolved ? '.chosen' : ''}`,
-              {
-                title: `${p.name}: ${fmt(p.value)} (a value, not a reference)`,
-                onhover: () => tryValue(t, def.set, undefined, fmt(p.value)),
-                onunhover: () => untry(t, def.set),
-                onclick: () => set(p.value, true),
-              },
-              fmt(p.value),
-            ),
-          );
+      if (formula && box.lastChild) {
+        box.lastChild.classList.add('fixed');
+        box.lastChild.title = 'A formula: edit it as text';
+        const said = box.lastChild.querySelector('.visual .field-hint');
+        if (said) {
+          said.textContent = 'A formula: drawn, not dragged';
         }
-        box.append(chips);
       }
-      const hint = snaps ? '⇧ steps by 10, ⌥ by 0.1; drags snap to 4' : '↑↓ step by 1, ⇧ by 10, ⌥ by 0.1; +4 or *1.5 does the maths';
-      // Drag the label to scrub.
-      const scrub = el('span.scrub', { title: 'Drag to change' }, '↔');
+      const ref = referenceIn(text);
+      const hint = formula
+        ? 'A formula: edit it as text, Enter writes it'
+        : `↑↓ ±1, ⇧ ±10, ⌥ ±0.1; +4 or *1.5 does the maths${snaps ? '; drags snap to 4 (⌥: free)' : ''}`;
+      // The tokens button: refer to a token of its kind instead.
+      const others = list.tokens.filter((o) => o.type === t.type && o.name !== t.name);
+      const refer =
+        others.length > 0 && !formula
+          ? el('button.icon-button.tokens-button', {
+              title: `Refer to a ${(LABELS[t.type] || t.type).toLowerCase()} token instead`,
+              'aria-label': 'Refer to a token instead',
+              html: svg('tokens'),
+              onclick: () => {
+                if (dialog) {
+                  dialog.mode = 'refer';
+                }
+                draw();
+              },
+            })
+          : null;
+      // The handle left of the field: drag it sideways to scrub the value.
+      const scrub = el('span.scrub', { title: 'Drag sideways to change the value', 'aria-hidden': 'true', html: svg('scrub') });
       let start;
       drag(
         scrub,
@@ -1644,10 +2748,15 @@
           write(t, def, undefined, input.value);
         },
       );
-      box.append(el('div.number-row', {}, scrub, field, el('span.field-hint', {}, hint)));
+      box.append(el('div.number-row', {}, formula ? null : scrub, field, refer), el('div.field-hint', {}, hint));
       const problem = errorOf(t, def);
       if (problem) {
         box.append(problem);
+      }
+      // Two tokens of a type with one value: one may be meant to refer to the other.
+      const same = n !== undefined && !ref ? scaleOf(t).filter((p) => p.name !== t.name && p.value === n) : [];
+      if (same.length > 0) {
+        box.append(el('div.field-hint.warn', {}, `The same as ${same.map((p) => p.name).join(', ')}: refer to it instead, if it is meant to stay the same.`));
       }
       return box;
     }
@@ -1677,7 +2786,7 @@
         },
         () => set(last, true),
       );
-      return el('div.visual', {}, area, el('div', {}, label, el('div.field-hint', {}, 'Drag the corner (drawn at 2×), or pick one')));
+      return el('div.visual', {}, area, el('div', {}, label, el('div.field-hint', {}, 'Drag the corner (drawn at 2×)')));
     }
 
     /** A gap to drag wider, and the spacing scale under it. */
@@ -1688,8 +2797,15 @@
       const handle = el('div.gap-handle', { title: 'Drag the edge; it snaps to 4' });
       const blocks = el('div.gap-blocks', {}, el('div.gap-block'), gap, handle, el('div.gap-block'));
       const track = el('div.scale-track', {}, el('div.scale-fill'), el('div.scale-knob'));
+      let lastLabel = -Infinity;
       for (const s of scale) {
-        track.append(el('span.scale-tick', { style: { left: `${(s.value / max) * 100}%` }, title: `${s.name}: ${fmt(s.value)}` }, el('span.mono', {}, s.short)));
+        const at = (s.value / max) * 100;
+        // A name only where it has room: ticks close together keep theirs in the tooltip.
+        const room = at - lastLabel >= 9;
+        if (room) {
+          lastLabel = at;
+        }
+        track.append(el('span.scale-tick', { style: { left: `${at}%` }, title: `${s.name}: ${fmt(s.value)}` }, room ? el('span.mono', {}, s.short) : null));
       }
       const redraw = (v) => {
         gap.style.width = `${Math.min(160, Math.max(2, v))}px`;
@@ -1727,15 +2843,24 @@
       return el('div.spacing-visual', {}, el('div.visual', {}, blocks, el('div.field-hint', {}, 'Drag the edge; it snaps to 4')), track);
     }
 
-    function opacityVisual(value, set, onRedraw) {
+    function opacityVisual(t, value, set, onRedraw) {
       const percent = value > 1;
       const frac = percent ? value / 100 : value;
       const sample = el('span.swatch.checker.large', {}, el('i', { style: { background: 'var(--vscode-foreground)' } }));
+      const label = el('div.big-value', {});
       const track = el('div.scale-track', {}, el('div.scale-fill'), el('div.scale-knob'));
+      // A tick for each of the other opacity tokens.
+      for (const s of scaleOf(t)) {
+        if (s.name !== t.name) {
+          const at = clamp01(s.value > 1 ? s.value / 100 : s.value) * 100;
+          track.append(el('span.scale-tick', { style: { left: `${at}%` }, title: `${s.name}: ${fmt(s.value)}` }, el('span.mono', {}, s.short)));
+        }
+      }
       const redraw = (v) => {
-        const f = percent ? v / 100 : v;
-        sample.firstChild.style.opacity = String(clamp01(f));
-        track.children[0].style.width = track.children[1].style.left = `${clamp01(f) * 100}%`;
+        const f = clamp01(percent ? v / 100 : v);
+        sample.firstChild.style.opacity = String(f);
+        track.children[0].style.width = track.children[1].style.left = `${f * 100}%`;
+        label.textContent = `${Math.round(f * 100)}%`;
       };
       onRedraw(redraw);
       redraw(value);
@@ -1749,7 +2874,7 @@
         },
         () => set(percent ? last * 100 : last, true),
       );
-      return el('div.visual.row', {}, sample, track);
+      return el('div.spacing-visual', {}, el('div.visual', {}, sample, el('div', {}, label, el('div.field-hint', {}, 'Drag the slider'))), track);
     }
 
     function rotationVisual(value, set, onRedraw) {
@@ -1768,17 +2893,14 @@
         (e) => {
           const r = dial.getBoundingClientRect();
           const a = (Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))) * 180) / Math.PI;
-          const deg = (a + 360) % 360;
+          // 0° is up and clockwise is positive, as rotate= is: a turn left of up is negative.
+          const deg = a > 180 ? a - 360 : a;
           last = e.shiftKey ? Math.round(deg / 15) * 15 : Math.round(deg);
           set(last, false);
         },
         () => set(last, true),
       );
-      const right = el('div.presets');
-      for (const a of [0, 45, 90, 180]) {
-        right.append(el('button.preset', { onclick: () => set(a, true) }, String(a)));
-      }
-      return el('div.visual.row', {}, dial, el('div', {}, label, right));
+      return el('div.visual.row', {}, dial, el('div', {}, label, el('div.field-hint', {}, 'Turn it · ⇧ 15°')));
     }
 
     /** A row of fixed choices that write a value: stroke widths. */
@@ -1789,8 +2911,6 @@
           el(
             `button.seg-choice${v === now ? '.chosen' : ''}`,
             {
-              onhover: () => tryValue(t, def.set, undefined, fmt(v)),
-              onunhover: () => untry(t, def.set),
               onclick: () => write(t, def, undefined, fmt(v)),
             },
             sample(v),
@@ -1812,8 +2932,6 @@
             {
               role: 'radio',
               'aria-checked': String(now === value),
-              onhover: () => tryValue(t, def.set, part, value),
-              onunhover: () => untry(t, def.set, part),
               onclick: () => write(t, def, part, value),
             },
             label,
@@ -1835,8 +2953,6 @@
               role: 'radio',
               'aria-checked': String(now === w || weightNumber(now) === w),
               style: { fontWeight: w, fontFamily: font ? cssFont(font) : undefined },
-              onhover: () => tryValue(t, def.set, part, w),
-              onunhover: () => untry(t, def.set, part),
               onclick: () => write(t, def, part, w),
             },
             el('span', {}, 'Aa'),
@@ -1859,8 +2975,34 @@
       dl.replaceChildren(...[...used, ...refs].map((f) => el('option', { value: f })));
       const field = textField(t, def, part, { datalist: id, label: 'Font family' });
       const box = el('div.font-editor', {}, field, errorOf(t, def, part));
+      // A typography's font can refer to a font-family token: those first.
+      const familyTokens = list.tokens.filter((o) => o.type === 'font-family' && o.name !== t.name);
+      const ref = referenceIn(current(t, def, part));
+      if (part && familyTokens.length > 0) {
+        box.append(
+          el(
+            'div.presets',
+            {},
+            familyTokens.map((o) =>
+              el(
+                `button.preset${ref === o.name ? '.chosen' : ''}`,
+                { title: `Refer to {${o.name}} (${o.value})`, onclick: () => write(t, def, part, `{${o.name}}`) },
+                el('span.mono', {}, o.name.split('.').pop()),
+                el('small', { style: { fontFamily: cssFont(String(o.value)) } }, String(o.value)),
+              ),
+            ),
+          ),
+        );
+      }
       if (ctx.caps().fonts) {
-        box.append(fontCallout(t, def, part), fontPicker(t, def, part, used));
+        const callout = fontCallout(t, def, part);
+        if (callout) {
+          box.append(callout);
+        }
+        if (ref) {
+          box.append(el('div.field-hint', {}, `Picking a font below replaces the reference {${ref}}; to change ${ref} everywhere, open it.`));
+        }
+        box.append(fontPicker(t, def, part, used));
       }
       return box;
     }
@@ -2027,7 +3169,6 @@
       const kinds = el('div.font-kinds', { role: 'radiogroup', 'aria-label': 'Kinds of Google font' });
       const listBox = el('div.font-list', { role: 'listbox', 'aria-label': 'Fonts' });
       const written = String(part ? def.value?.[part] ?? '' : def.value ?? '');
-      const tried = trying.get(k);
       const observer =
         typeof IntersectionObserver === 'undefined'
           ? undefined
@@ -2058,7 +3199,6 @@
               inFace(name, r);
             }
             const chosen = sameFamily(r.family, written);
-            const trial = tried !== undefined && sameFamily(r.family, tried) && !chosen;
             rows.push(
               el(
                 'button.font-row',
@@ -2066,15 +3206,9 @@
                   role: 'option',
                   'aria-selected': String(chosen),
                   title: r.source === 'google' ? `${r.family}: from Google Fonts` : r.family,
-                  onhover: () => tryValue(t, def.set, part, r.family),
-                  onunhover: () => untry(t, def.set, part),
-                  onclick: () => {
-                    fontKeyTried = false;
-                    write(t, def, part, r.family);
-                  },
+                  onclick: () => write(t, def, part, r.family),
                 },
                 name,
-                trial ? el('span.font-trial', {}, 'Previewing') : null,
                 r.weights.length > 0 ? el('small.font-meta', {}, `${r.weights.length} weight${r.weights.length === 1 ? '' : 's'}`) : null,
                 chosen ? el('span.font-mark', {}, '✓') : null,
               ),
@@ -2154,21 +3288,6 @@
           }
         }
       });
-      // Previewed by keyboard as by pointer: the focused row is tried.
-      listBox.addEventListener('focusin', (e) => {
-        const row = /** @type {any} */ (e.target).closest?.('.font-row');
-        const name = row?.querySelector('.font-name')?.fontRow?.family;
-        if (name && row.matches(':focus-visible')) {
-          fontKeyTried = true;
-          tryValue(t, def.set, part, name);
-        }
-      });
-      listBox.addEventListener('focusout', (e) => {
-        if (fontKeyTried && !listBox.contains(/** @type {Node} */ (e.relatedTarget))) {
-          fontKeyTried = false;
-          untry(t, def.set, part);
-        }
-      });
       listBox.addEventListener('scroll', () => {
         fontScroll = listBox.scrollTop;
       });
@@ -2189,7 +3308,7 @@
           ),
         );
       }
-      box.append(el('div.field-caption', {}, 'Point at a font to preview it on the canvas, click to use it.'));
+      box.append(el('div.field-caption', {}, 'Click a font to use it.'));
       requestAnimationFrame(() => {
         listBox.scrollTop = fontScroll;
       });
@@ -2197,68 +3316,6 @@
     }
 
     // Typography ----------------------------------------------------------------
-
-    function typographyEditor(t, def) {
-      const box = el('div.typo-editor');
-      const value = shownValue(t) || {};
-      const sample = el(
-        'div.typo-sample',
-        {
-          style: {
-            fontFamily: cssFont(value.font),
-            fontWeight: String(value.weight ?? ''),
-            fontSize: `${Math.min(40, (value.size || 16) / 2)}px`,
-            letterSpacing: value.ls !== undefined ? `${value.ls / 2}px` : undefined,
-            lineHeight: value.lh !== undefined ? String(value.lh) : undefined,
-            textTransform: { uppercase: 'uppercase', lowercase: 'lowercase', capitalize: 'capitalize' }[value.case] || undefined,
-          },
-        },
-        'The quick brown fox',
-      );
-      box.append(el('div.typo-sample-box', {}, sample, el('div.field-hint', {}, `At half size: ${fmt(value.size)} → ${fmt((value.size || 0) / 2)}`)));
-      box.append(el('div.field-caption', {}, 'Font'), fontEditor(t, def, 'font'));
-      const grid = el('div.typo-grid');
-      const sizes = [...new Set(list.tokens.filter((o) => o.class === 'typography' && typeof o.value?.size === 'number').map((o) => o.value.size))].sort((a, b) => a - b);
-      grid.append(
-        el(
-          'div',
-          {},
-          el('div.field-caption', {}, 'Size'),
-          partNumber(t, def, 'size', value.size),
-          el(
-            'div.presets',
-            {},
-            sizes.slice(0, 6).map((s) => el(`button.preset${s === value.size ? '.chosen' : ''}`, { onclick: () => write(t, def, 'size', fmt(s)), onhover: () => tryValue(t, def.set, 'size', fmt(s)), onunhover: () => untry(t, def.set, 'size') }, fmt(s))),
-          ),
-        ),
-        el('div', {}, el('div.field-caption', {}, 'Line height'), partNumber(t, def, 'lh', value.lh)),
-        el('div', {}, el('div.field-caption', {}, 'Letter spacing'), partNumber(t, def, 'ls', value.ls)),
-      );
-      box.append(grid, el('div.field-caption', {}, 'Weight'), weightEditor(t, def, 'weight', value.font));
-      box.append(
-        el('div.field-caption', {}, 'Text case'),
-        segments(t, def, 'case', [
-          ['none', 'None'],
-          ['uppercase', 'AA'],
-          ['lowercase', 'aa'],
-          ['capitalize', 'Aa'],
-        ]),
-      );
-      return box;
-    }
-
-    function partNumber(t, def, part, resolved) {
-      const field = textField(t, def, part, {
-        numeric: true,
-        label: PART_LABELS[part],
-        placeholder: part === 'ls' ? '0' : undefined,
-        parse: (v) => {
-          const x = typedNumber(v, typeof resolved === 'number' ? resolved : undefined);
-          return x === undefined ? v.trim() : fmt(x);
-        },
-      });
-      return el('div', {}, field, errorOf(t, def, part));
-    }
 
     // ---- Wiring ------------------------------------------------------------------
 
@@ -2270,16 +3327,32 @@
       open,
       close,
       isOpen,
+      /** A layer was clicked on the canvas (none: undefined). */
+      layerChosen: (l) => {
+        if (isOpen()) {
+          showLayerTokens(l);
+        }
+      },
       toggle: () => (isOpen() ? close() : open()),
       /** The layer map changed: the counts and outlines with it. */
       mapChanged: () => {
-        if (isOpen() && !dragging) {
-          draw();
-          pointAt(openName, true);
+        if (!isOpen()) {
+          return;
         }
+        if (busy()) {
+          // Not under a drag or a field being typed in: after.
+          mapStale = true;
+          return;
+        }
+        draw();
+        showUses();
       },
       /** Escape anywhere closes the drawer, unless an editor took it. */
       escape: () => {
+        if (isOpen() && dialog) {
+          closeDialog();
+          return true;
+        }
         if (isOpen()) {
           close();
           return true;
@@ -2291,6 +3364,30 @@
 
   const PART_LABELS = { font: 'Font', size: 'Size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', case: 'Text case', decoration: 'Decoration' };
   const PART_NUMERIC = { size: true, lh: true, ls: true };
+  /** A text case's and a decoration's values, each with how it looks. */
+  const CASES = [
+    ['none', {}],
+    ['uppercase', { textTransform: 'uppercase' }],
+    ['lowercase', { textTransform: 'lowercase' }],
+    ['capitalize', { textTransform: 'capitalize' }],
+  ];
+  const DECORATIONS = [
+    ['none', {}],
+    ['underline', { textDecoration: 'underline' }],
+    ['strike-through', { textDecoration: 'line-through' }],
+  ];
+  /** The same, as segments in a typography's row. */
+  const CASE_SEGMENTS = [
+    ['none', 'None'],
+    ['uppercase', 'AA'],
+    ['lowercase', 'aa'],
+    ['capitalize', 'Aa'],
+  ];
+  const DECORATION_SEGMENTS = [
+    ['none', 'None'],
+    ['underline', 'U'],
+    ['strike-through', 'S'],
+  ];
 
   /** The class of a typography part's value, for the quick check. */
   function partClass(part) {

@@ -1,0 +1,1066 @@
+# The number tokens of the Tokens drawer (radius, spacing, sizing, stroke
+# width, opacity, rotation and plain numbers), as a prototype to play.
+# Open it in the preview and press Play (▷), or turn on Notes and Flows
+# to read it. It follows colour-picker.kaku and type-tokens.kaku: a click
+# on a token's row opens the dialog its value calls for, and the eye at
+# the row's end outlines the layers that use it.
+#
+#   kaku serve number-tokens.kaku
+#   kaku number-tokens.kaku -e number-tokens.png -s 1.5
+#
+# A value is one of three things, and the row and the dialog show which:
+#
+# - a number written out (radius.lg = 12): the dialog draws it at 2×,
+#   to drag, with a field and the token's kind on a scale;
+# - a formula (spacing.md = {spacing.base} * 4): the field shows it as
+#   written, its references as chips, and what it comes to. It is edited
+#   as text and never dragged, which would write a number over the
+#   reference. A chip in it opens the token it names;
+# - a reference (card.padding = {spacing.lg}): the list of the tokens it
+#   can refer to, the one it names ringed.
+#
+# Each screen is the preview cut down to what matters here, 780x660: the
+# canvas on the left (460), with a card that uses the tokens, and the
+# drawer on the right, 320 wide. The dialogs open on the canvas under the card (52,256), clear
+# of the card (60,40, 280 wide). Three flows:
+#
+# - Change a radius (radius.lg): drag its corner from 12 to 16.
+# - Change the spacing scale (spacing.base): from spacing.md's formula to
+#   the token it names, which the scale follows.
+# - Refer to another token (card.padding): from spacing.lg to
+#   spacing.xl; a token that refers to card.padding is not offered.
+#
+# The tokens, styles and the drawer's parts come from tokens-drawer.kaku.
+# Judge this file's lint findings alone with:
+#   kaku lint number-tokens.kaku | grep '^number-tokens'
+# Expected among them: the dialogs drawn over the canvas and the drawer.
+import "tokens-drawer.kaku"
+
+# The card on the canvas.
+style nTitle font={font.art} size=20 weight=700 lh=1.3 {color.pal.gray900}
+style nBody font={font.ui} size=15 weight=400 lh=1.5 {color.pal.gray500}
+style nBtn font={font.ui} size=14 weight=600 lh=1.2 {color.pal.gray0}
+style off typo={type.small} {color.fg.muted}
+
+page "Numbers"
+
+note "How a number token is edited in the Tokens drawer. A click on a token's row opens the dialog its value calls for; the eye at its end outlines the layers that use it. A number written out opens the dialog that draws it, to drag or type; a formula is shown as written, with what it comes to, and edited as text; a reference opens the list of the tokens it can name. The dialog says which set the value is written in, and so which themes a change reaches. Chips leave out the start all tokens of the kind share, and show whole names when there is none. Radius and spacing are drawn here; sizing is drawn as spacing is, a stroke width as a line, an opacity as a square over a checker, a rotation as a dial, and a plain number (a line height) has the field alone. Every write can be undone."
+
+# ---- Change a radius --------------------------------------------------------
+
+board "Radius list" 780x660 0,0 {color.bg.editor} layout=row start="Change a radius"
+  note "The drawer on the number tokens: a section for each kind, Radius open. Each row has the mark of its kind, its name and its value; the other kinds are folded under it."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3"
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.sm" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.md" style=mono
+          board Spacer w=fill h=1 none
+          text Value "8" style=monoMuted
+        board Lg w=fill h=28 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Radius picking" "Opens its dialog"
+          on Eye click go "Radius shown" "Opens its eye: the layers that use it are outlined on the canvas"
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.lg" style=mono
+          board Spacer w=fill h=1 none
+          text Value "12" style=monoMuted
+          use Icon name=Eye Glyph=EyeOff
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Radius shown" 780x660 880,0 {color.bg.editor} layout=row
+  note "radius.lg's eye is open: the card it rounds is outlined on the canvas, until the eye is shut. A click on the row opens its dialog, which draws the radius, since its value is a number written out."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Uses 60,40 280x164.5 none r=12 stroke={color.accent.base}/1.5
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3"
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.sm" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.md" style=mono
+          board Spacer w=fill h=1 none
+          text Value "8" style=monoMuted
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Radius picking" "Opens the dialog: its value is a number written out"
+          on Eye click go "Radius list" "Shuts its eye"
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.lg" style=mono
+          board Spacer w=fill h=1 none
+          text Value "12" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Radius picking" 780x660 1760,0 {color.bg.editor} layout=row
+  note "The dialog draws the radius at 2×: drag the corner, or type in the field. The scale shows the other radius tokens, so a value can be put among them. The canvas follows as it moves."
+  on key=Escape go "Radius shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Uses 60,40 280x164.5 none r=12 stroke={color.accent.base}/1.5
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3"
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.sm" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.md" style=mono
+          board Spacer w=fill h=1 none
+          text Value "8" style=monoMuted
+        board Lg w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.lg" style=mono
+          board Spacer w=fill h=1 none
+          text Value "12" style=mono
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board RadiusPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "radius.lg" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      path Corner "M24,62 V38 A24,24 0 0 1 48,14 H150" none stroke={color.accent.base}/2 cap=round
+      circle Handle 31.0,21.0 6 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+      text Big 176,12 "12" style=big
+      text Hint 176,42 "Drag it · at 2×" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "12" style=mono
+        text Unit "px" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 129x4 {color.accent.base} r=2
+      rect Tick0 49.5,4 1x10 {color.fg.muted}
+      text TickLabel0 26,18 w=48 "sm 4" style=tickLabel align=center
+      rect Tick1 92.5,4 1x10 {color.fg.muted}
+      text TickLabel1 69,18 w=48 "md 8" style=tickLabel align=center
+      rect Tick2 264.5,4 1x10 {color.fg.muted}
+      text TickLabel2 241,18 w=48 "24" style=tickLabel align=center
+      circle Knob 136,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    on Preview/Handle click go "Radius changed" "Drag it: the canvas and the row follow; letting go writes the value to its line"
+    note Value/Field "Type a number and press Enter, or drag up and down on it; ⇧ steps by 10. Escape puts the old value back."
+    on Value/Refer click "Opens the radius tokens, to refer to one instead, as the third flow does for a spacing"
+    note Scale "A tick for each of the other radius tokens; the knob drags as the corner does."
+    on Head/Close click go "Radius shown"
+
+board "Radius changed" 780x660 2640,0 {color.bg.editor} layout=row
+  note "After a drag to 16: the card is rounder on the canvas, the file has it on the token's line, and the dialog is still open for more."
+  on key=Escape go "Radius shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=16 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Uses 60,40 280x164.5 none r=16 stroke={color.accent.base}/1.5
+    use Toast 24,616 Msg="Wrote radius.lg = 16"
+      on Undo click go "Radius picking" "Puts 12 back; ⌘Z does the same"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3"
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.sm" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.md" style=mono
+          board Spacer w=fill h=1 none
+          text Value "8" style=monoMuted
+        board Lg w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Radius
+          text Name "radius.lg" style=mono
+          board Spacer w=fill h=1 none
+          text Value "16" style=mono
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board RadiusPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "radius.lg" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      path Corner "M24,62 V46 A32,32 0 0 1 56,14 H150" none stroke={color.accent.base}/2 cap=round
+      circle Handle 33.4,23.4 6 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+      text Big 176,12 "16" style=big
+      text Hint 176,42 "Drag it · at 2×" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "16" style=mono
+        text Unit "px" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 172x4 {color.accent.base} r=2
+      rect Tick0 49.5,4 1x10 {color.fg.muted}
+      text TickLabel0 26,18 w=48 "sm 4" style=tickLabel align=center
+      rect Tick1 92.5,4 1x10 {color.fg.muted}
+      text TickLabel1 69,18 w=48 "md 8" style=tickLabel align=center
+      rect Tick2 264.5,4 1x10 {color.fg.muted}
+      text TickLabel2 241,18 w=48 "24" style=tickLabel align=center
+      circle Knob 179,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    on Head/Close click go "Radius shown"
+
+# ---- Change the spacing scale ------------------------------------------------
+
+board "Spacing list" 780x660 0,760 {color.bg.editor} layout=row start="Change the spacing scale"
+  note "The Spacing section open. spacing.base is written out; the rest of the scale are formulas of it, shown as chips ({base} * 4) beside what they come to. card.padding refers to spacing.lg, and card.inset is a formula of card.padding."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Md dialog" "Opens its dialog"
+          on Eye click go "Md shown" "Opens its eye"
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+          use Icon name=Eye Glyph=EyeOff
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Padding choose" "Opens its dialog: the spacing tokens"
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=monoMuted
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Md shown" 780x660 880,760 {color.bg.editor} layout=row
+  note "spacing.md's eye is open: the gaps of the card that use it are shaded on the canvas."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Gap1 84,90 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    rect Gap2 84,128.5 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    use GapTag 64,210.5 Label="spacing.md · 16"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Md dialog" "Opens the dialog: its value is a formula"
+          on Eye click go "Spacing list" "Shuts its eye"
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=monoMuted
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Md dialog" 780x660 1760,760 {color.bg.editor} layout=row
+  note "A formula, shown as written: the token it names is a chip, the rest is text, and what it comes to is at the end. The gap is drawn, but not dragged, and the scale's knob is grey: a drag would write a number over the formula."
+  on key=Escape go "Md shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Gap1 84,90 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    rect Gap2 84,128.5 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    use GapTag 64,210.5 Label="spacing.md · 16"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=mono
+          use Icon name=Eye Glyph=Eye
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=monoMuted
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board SpacingPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "spacing.md" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      rect A 16,14 40x44 {color.bg.well} r=4
+      rect Gap 56,14 32x44 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+      rect B 88,14 40x44 {color.bg.well} r=4
+      text Size 176,12 "16" style=big
+      text Hint 176,42 "Formula · at 2×" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        board Ref w=hug h=18 {color.bg.well} r=3 layout=row align-items=center padding=0,6
+          text To "{spacing.base}" style=monoLink
+        text Rest w=fill "* 4" style=mono
+        text Result "= 16" style=monoMuted
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 64.5x4 {color.fg.muted} r=2
+      rect Tick0 38.75,4 1x10 {color.fg.muted}
+      text TickLabel0 15.25,18 w=48 "sm" style=tickLabel align=center
+      rect Tick1 103.25,4 1x10 {color.fg.muted}
+      text TickLabel1 79.75,18 w=48 "lg" style=tickLabel align=center
+      rect Tick2 135.5,4 1x10 {color.fg.muted}
+      text TickLabel2 112,18 w=48 "xl" style=tickLabel align=center
+      circle Knob 71.5,9 7 {color.bg.field} stroke={color.fg.muted}/1.5 shadow=0,1,3,0,#00000040
+    on Value/Field/Ref click go "Base dialog" "Opens spacing.base, the token it names"
+    note Value/Field/Rest "A click puts the cursor in the formula, to edit it as text; Enter writes it and Escape puts it back. A formula that doesn't work (a token it names that isn't there, or one that refers back to this one) is not written, and the field says why."
+    on Head/Close click go "Md shown"
+
+board "Base dialog" 780x660 2640,760 {color.bg.editor} layout=row
+  note "spacing.base, written out: drawn at 2× to drag, like a radius. Under it, the tokens that follow it, and what each comes to now; pointing at one shows its formula."
+  on key=Escape go "Md dialog" "Back to spacing.md"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Gap1 84,90 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    rect Gap2 84,128.5 232x16 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    use GapTag 64,210.5 Label="spacing.md · 16"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=mono
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=monoMuted
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board SpacingPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "spacing.base" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      rect A 16,14 40x44 {color.bg.well} r=4
+      rect Gap 56,14 8x44 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+      rect B 64,14 40x44 {color.bg.well} r=4
+      rect Handle 62,26 4x20 {color.gap.base} r=2
+      text Size 176,12 "4" style=big
+      text Hint 176,42 "Drag it · at 2×" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "4" style=mono
+        text Unit "px" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 16.125x4 {color.accent.base} r=2
+      rect Tick0 38.75,4 1x10 {color.fg.muted}
+      text TickLabel0 15.25,18 w=48 "sm" style=tickLabel align=center
+      rect Tick1 71,4 1x10 {color.fg.muted}
+      text TickLabel1 47.5,18 w=48 "md" style=tickLabel align=center
+      rect Tick2 103.25,4 1x10 {color.fg.muted}
+      text TickLabel2 79.75,18 w=48 "lg" style=tickLabel align=center
+      rect Tick3 135.5,4 1x10 {color.fg.muted}
+      text TickLabel3 112,18 w=48 "xl" style=tickLabel align=center
+      circle Knob 23.125,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    rect Rule w=fill h=1 {color.divider}
+    text FollowHead w=fill "Followed by 4 tokens, and the 2 that refer to them" style=groupLabel
+    board Follows w=fill h=hug none layout=column gap=2
+      board Line1 w=fill h=20 none layout=row align-items=center gap=16
+        board F1 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.sm" style=mono
+          text V "8" style=mono
+        board F2 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.md" style=mono
+          text V "16" style=mono
+      board Line2 w=fill h=20 none layout=row align-items=center gap=16
+        board F3 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.lg" style=mono
+          text V "24" style=mono
+        board F4 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.xl" style=mono
+          text V "32" style=mono
+      board Line3 w=fill h=20 none layout=row align-items=center gap=16
+        board F5 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "card.padding" style=mono
+          text V "24" style=mono
+        board F6 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "card.inset" style=mono
+          text V "16" style=mono
+    on Preview/Handle click go "Base changed" "Drag it to 5: the scale and the canvas follow as it moves; letting go writes 5 to its line"
+    note Follows "Each a click from its own dialog. They follow because their lines name it: only spacing.base's line is written."
+    on Head/Close click go "Spacing list"
+
+board "Base changed" 780x660 3520,760 {color.bg.editor} layout=row
+  note "spacing.base is 5 now. Its line is the only one written; the scale follows it, and so do the card's gaps and padding on the canvas."
+  on key=Escape go "Spacing list" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=20 padding=30
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Gap1 90,96 220x20 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    rect Gap2 90,138.5 220x20 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+    use GapTag 64,230.5 Label="spacing.md · 20"
+    use Toast 24,616 Msg="Wrote spacing.base = 5 · 6 tokens follow"
+      on Undo click go "Base dialog" "Puts 4 back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "5" style=mono
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "10" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "20" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "30" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "40" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "30" style=monoMuted
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "22" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board SpacingPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "spacing.base" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      rect A 16,14 40x44 {color.bg.well} r=4
+      rect Gap 56,14 10x44 {color.gap.soft} stroke={color.gap.base}/1/inner dash=dashed
+      rect B 66,14 40x44 {color.bg.well} r=4
+      rect Handle 64,26 4x20 {color.gap.base} r=2
+      text Size 176,12 "5" style=big
+      text Hint 176,42 "Drag it · at 2×" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "5" style=mono
+        text Unit "px" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 20.1562x4 {color.accent.base} r=2
+      rect Tick0 46.8125,4 1x10 {color.fg.muted}
+      text TickLabel0 23.3125,18 w=48 "sm" style=tickLabel align=center
+      rect Tick1 87.125,4 1x10 {color.fg.muted}
+      text TickLabel1 63.625,18 w=48 "md" style=tickLabel align=center
+      rect Tick2 127.438,4 1x10 {color.fg.muted}
+      text TickLabel2 103.938,18 w=48 "lg" style=tickLabel align=center
+      rect Tick3 167.75,4 1x10 {color.fg.muted}
+      text TickLabel3 144.25,18 w=48 "xl" style=tickLabel align=center
+      circle Knob 27.1562,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    rect Rule w=fill h=1 {color.divider}
+    text FollowHead w=fill "Followed by 4 tokens, and the 2 that refer to them" style=groupLabel
+    board Follows w=fill h=hug none layout=column gap=2
+      board Line1 w=fill h=20 none layout=row align-items=center gap=16
+        board F1 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.sm" style=mono
+          text V "10" style=mono
+        board F2 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.md" style=mono
+          text V "20" style=mono
+      board Line2 w=fill h=20 none layout=row align-items=center gap=16
+        board F3 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.lg" style=mono
+          text V "30" style=mono
+        board F4 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "spacing.xl" style=mono
+          text V "40" style=mono
+      board Line3 w=fill h=20 none layout=row align-items=center gap=16
+        board F5 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "card.padding" style=mono
+          text V "30" style=mono
+        board F6 w=fill h=20 none layout=row align-items=center gap=6
+          text Name w=fill "card.inset" style=mono
+          text V "22" style=mono
+    on Head/Close click go "Spacing list"
+
+# ---- Refer to another token -------------------------------------------------
+
+board "Padding shown" 780x660 0,1520 {color.bg.editor} layout=row start="Refer to another token"
+  note "card.padding's eye is open: it refers to spacing.lg, so its row has the chip, and the card's padding is shaded on the canvas. A click on the row opens the list of spacing tokens."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Pad 60,40 280x164.5 none r=12 stroke={color.gap.soft}/24/inner
+    use GapTag 64,210.5 Label="card.padding · 24"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Padding choose" "Opens the spacing tokens: its value names one"
+          on Eye click go "Spacing list" "Shuts its eye"
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Padding choose" 780x660 880,1520 {color.bg.editor} layout=row
+  note "The spacing tokens it can refer to, each drawn as a span, the one it names ringed. card.inset is listed but greyed: it refers to card.padding, and naming it would make a loop. card.padding itself is not listed. Nothing changes until a click."
+  on key=Escape go "Padding shown" "Closes the list unchanged"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=24
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Pad 60,40 280x164.5 none r=12 stroke={color.gap.soft}/24/inner
+    use GapTag 64,210.5 Label="card.padding · 24"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.lg" style=monoLink
+          text Value "24" style=mono
+          use Icon name=Eye Glyph=Eye
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "16" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board ReferPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=8 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "card.padding" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Search w=fill h=26 {color.bg.well} r={radius.md} layout=row align-items=center gap=6 padding=0,8
+      use Icon name=Lens Glyph=Search
+      text Hint w=fill "Search spacing tokens" style=small
+    board Options w=fill h=hug none layout=column gap=2
+      board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+          rect Span 15,8 4x8 {color.gap.base} r=1
+        text Name w=fill "spacing.base" style=mono
+        text Value "4" style=monoMuted
+      board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+          rect Span 13,8 8x8 {color.gap.base} r=1
+        text Name w=fill "spacing.sm" style=mono
+        text Value "8" style=monoMuted
+      board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+          rect Span 9,8 16x8 {color.gap.base} r=1
+        text Name w=fill "spacing.md" style=mono
+        text Value "16" style=monoMuted
+      board Lg w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+          rect Ring 0,0 34x24 none r=6 stroke={color.accent.base}/2/inner
+          rect Span 5,8 24x8 {color.gap.base} r=1
+        text Name w=fill "spacing.lg" style=monoStrong
+        text Value "24" style=monoMuted
+      board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+          rect Span 1,8 32x8 {color.gap.base} r=1
+        text Name w=fill "spacing.xl" style=mono
+        text Value "32" style=monoMuted
+      board Inset w=fill h=28 none r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+        board Bar w=34 h=24 none
+        text Name "card.inset" style=monoMuted
+        text Why w=fill "refers to card.padding" style=off align=right
+    rect Rule w=fill h=1 {color.divider}
+    board Own w=fill h=26 none r={radius.sm} layout=row align-items=center padding=0,6
+      text Label "Use a value of its own" style=link
+    on Options/Xl click go "Padding fixed" "Writes {spacing.xl} on card.padding's line, and closes the list"
+    note Options/Inset "Not a click: its tooltip says it refers to card.padding."
+    on Own click "Writes 24, the value it has now, to change in the dialog"
+    note Search "Filters by name or value as you type; Enter takes the first."
+    on Head/Close click go "Padding shown"
+
+board "Padding fixed" 780x660 1760,1520 {color.bg.editor} layout=row
+  note "card.padding refers to spacing.xl now: 32 on the canvas, and card.inset, a formula of it, follows to 24. The list closed; the eye stays open."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=16 padding=32
+      text Title "Weekly report" style=nTitle
+      text Body w=fill "Sales are up 12% this week." style=nBody
+      board Btn w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+        text Label "Open report" style=nBtn
+    rect Pad 60,40 280x180.5 none r=12 stroke={color.gap.soft}/32/inner
+    use GapTag 64,226.5 Label="card.padding · 32"
+    use Toast 24,616 Msg="Wrote card.padding = {spacing.xl}"
+      on Undo click go "Padding shown" "Puts {spacing.lg} back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7"
+        board Base w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.base" style=mono
+          board Spacer w=fill h=1 none
+          text Value "4" style=monoMuted
+        board Sm w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.sm" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 2" style=monoLink
+          text Value "8" style=monoMuted
+        board Md w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.md" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 4" style=monoLink
+          text Value "16" style=monoMuted
+        board Lg w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.lg" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 6" style=monoLink
+          text Value "24" style=monoMuted
+        board Xl w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "spacing.xl" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{spacing.base} * 8" style=monoLink
+          text Value "32" style=monoMuted
+        board Padding w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Padding choose" "Opens the spacing tokens, spacing.xl ringed"
+          on Eye click go "Spacing list" "Shuts its eye"
+          use Swatch name=Mark Kind=Space
+          text Name "card.padding" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "→ spacing.xl" style=monoLink
+          text Value "32" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Inset w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Space
+          text Name "card.inset" style=mono
+          board Spacer w=fill h=1 none
+          board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6
+            text To "{card.padding} - 8" style=monoLink
+          text Value "24" style=monoMuted
+        use SectionHead name=Sizing w=fill Label="Sizing" Count="3" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2" Open=No
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No

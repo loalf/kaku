@@ -34,10 +34,12 @@ pub(crate) fn token_cmd(
                 bail!("--token: {msg}");
             }
             let mut list = token_list::list(&doc, &fonts.theme);
-            absolute_files(&mut list);
             match format {
-                TokensFormat::Json => format!("{list}\n"),
-                TokensFormat::Text => text(&list),
+                TokensFormat::Json => {
+                    absolute_files(&mut list);
+                    format!("{list}\n")
+                }
+                TokensFormat::Text => text(&list, input.base_dir()),
             }
         }
         Some(o) => {
@@ -59,11 +61,13 @@ pub(crate) fn token_cmd(
                 let changed = edit.apply(&source).map_err(|e| anyhow::anyhow!(e))?;
                 std::fs::write(&path, changed)
                     .with_context(|| format!("cannot write {}", path.display()))?;
-                format!("{}:{}: {}\n", path.display(), edit.line, o.value)
-            } else {
+                change(input, &edit)
+            } else if format == TokensFormat::Json {
                 let mut json = edit.to_json();
                 absolute(&mut json["file"]);
                 format!("{json}\n")
+            } else {
+                change(input, &edit)
             }
         }
     };
@@ -86,6 +90,29 @@ fn absolute_files(list: &mut Value) {
     }
 }
 
+/// The change for people: `FILE:LINE: before → after`.
+fn change(input: &Input, edit: &token_list::Edit) -> String {
+    let file = match &edit.file {
+        Some(f) => shown_path(f, input.base_dir()),
+        None => input.label(),
+    };
+    if edit.before.is_empty() {
+        format!("{file}:{}: adds {}\n", edit.line, edit.text.trim())
+    } else {
+        format!("{file}:{}: {} → {}\n", edit.line, edit.before, edit.text)
+    }
+}
+
+/// An imported file as a path from the drawing's folder, when it is in it;
+/// else as it is given.
+fn shown_path(file: &str, base: &Path) -> String {
+    let abs = |p: &Path| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    match abs(Path::new(file)).strip_prefix(abs(base)) {
+        Ok(rel) if !rel.as_os_str().is_empty() => rel.display().to_string(),
+        _ => file.to_string(),
+    }
+}
+
 fn absolute(file: &mut Value) {
     if let Some(f) = file.as_str()
         && let Ok(p) = std::path::absolute(Path::new(f))
@@ -94,9 +121,10 @@ fn absolute(file: &mut Value) {
     }
 }
 
-/// The tokens as lines for people: name, type, value in the theme shown,
-/// and where each value is written.
-fn text(list: &Value) -> String {
+/// The tokens as lines for people: name, type, value in the theme shown
+/// (as written too, when it refers to other tokens), and where each value
+/// is written.
+fn text(list: &Value, base: &Path) -> String {
     let tokens = list["tokens"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     if tokens.is_empty() {
         return "no tokens\n".into();
@@ -109,13 +137,26 @@ fn text(list: &Value) -> String {
             v => v.to_string(),
         }
     }
-    let show = |v: &Value| match v {
+    // `{ref} → value` where the value written is a reference.
+    fn shown(written: Option<&Value>, value: &Value) -> String {
+        match written.and_then(Value::as_str) {
+            Some(w) if w.contains('{') => format!("{w} → {}", one(value)),
+            _ => one(value),
+        }
+    }
+    let show = |written: &Value, v: &Value| match v {
         Value::Object(m) => m
             .iter()
-            .map(|(k, v)| format!("{k}={}", one(v)))
+            .map(|(k, v)| {
+                let w = written.get(k).and_then(Value::as_str);
+                match w {
+                    Some(w) if w.contains('{') => format!("{k}={w}→{}", one(v)),
+                    _ => format!("{k}={}", one(v)),
+                }
+            })
             .collect::<Vec<_>>()
             .join(" "),
-        v => one(v),
+        v => shown(Some(written), v),
     };
     let width = tokens
         .iter()
@@ -135,7 +176,7 @@ fn text(list: &Value) -> String {
         let ty = t["type"].as_str().unwrap_or_default();
         let value = match t["error"].as_str() {
             Some(e) => format!("error: {e}"),
-            None => show(&t["value"]),
+            None => show(&t["written"], &t["value"]),
         };
         let places: Vec<String> = t["defs"]
             .as_array()
@@ -144,7 +185,7 @@ fn text(list: &Value) -> String {
             .iter()
             .map(|d| {
                 let at = match d["file"].as_str() {
-                    Some(f) => format!("{f}:{}", d["line"]),
+                    Some(f) => format!("{}:{}", shown_path(f, base), d["line"]),
                     None => format!("line {}", d["line"]),
                 };
                 format!("{} {at}", d["set"].as_str().unwrap_or_default())

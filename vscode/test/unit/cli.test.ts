@@ -31,6 +31,7 @@ const {
   layerAt,
   layerName,
   layersOnLine,
+  layersFrom,
   links,
   noteSummary,
   overlayAt,
@@ -101,6 +102,22 @@ test('layerAt lets thin lines be hit with some slop', () => {
 
 test('layersOnLine finds every copy a line made', () => {
   assert.deepEqual(layersOnLine(map, 3).map((l: { id: string }) => l.id), ['r1', 'r2']);
+});
+
+test('a layer from an imported file is found by where it is written there', () => {
+  // Everything imported has the `import` line, 1.
+  const m = {
+    ...map,
+    layers: [
+      { id: 'c1', path: 'B/Chip', kind: 'board', line: 1, imported: 'ds.kaku:1', x: 0, y: 0, width: 40, height: 20 },
+      { id: 'l1', path: 'B/Chip/Label', kind: 'text', line: 1, imported: 'ds.kaku:2', x: 4, y: 4, width: 30, height: 12 },
+      { id: 'l2', path: 'B/Chip/Label', kind: 'text', line: 1, imported: 'ds.kaku:2', x: 4, y: 44, width: 30, height: 12 },
+      { id: 'own', path: 'B/Own', kind: 'rect', line: 2, x: 0, y: 80, width: 40, height: 20 },
+    ],
+  };
+  assert.deepEqual(layersFrom(m, 'ds.kaku:2').map((l: { id: string }) => l.id), ['l1', 'l2']);
+  assert.deepEqual(layersOnLine(m, 1), [], 'the import line outlines nothing');
+  assert.deepEqual(layersOnLine(m, 2).map((l: { id: string }) => l.id), ['own']);
 });
 
 test('parseLayers accepts a map and nothing else', () => {
@@ -567,6 +584,8 @@ test('tokens: listed as JSON, tried on renders, and an edit read back', () => {
     '/w/a.kaku',
     '--set',
     'Dark:color.bg=#000000',
+    '--format',
+    'json',
   ]);
   assert.deepEqual(parseTokenEdit('{"end":25,"file":null,"line":47,"start":24,"text":"7"}'), {
     file: null,

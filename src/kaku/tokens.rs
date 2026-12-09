@@ -480,7 +480,8 @@ impl<'a> Resolver<'a> {
             return r.clone();
         }
         let Some(def) = self.defs.get(name).copied() else {
-            return Err(format!("unknown token '{{{name}}}'"));
+            let mean = did_you_mean(name, self.defs.keys().copied());
+            return Err(format!("unknown token '{{{name}}}'{mean}"));
         };
         if self.stack.iter().any(|s| s == name) {
             return Err(format!(
@@ -490,7 +491,7 @@ impl<'a> Resolver<'a> {
         }
         self.stack.push(name.to_string());
         let r = match &def.value {
-            TValue::Str(s) => self.value(def.ty.class, s),
+            TValue::Str(s) => self.value(def.ty, s),
             TValue::Typo(parts) => self.typo(parts),
         };
         self.stack.pop();
@@ -506,7 +507,7 @@ impl<'a> Resolver<'a> {
                 .find(|(key, _, _)| key == k)
                 .and_then(|(_, ty, _)| type_for(ty))
                 .ok_or_else(|| format!("typography doesn't take '{k}='"))?;
-            let r = self.value(ty.class, v)?;
+            let r = self.value(ty, v)?;
             if let Some(name) = reference(v.trim()) {
                 let attr = if k == "lh" { "line-height" } else { ty.keyword };
                 t.refs.insert(attr.to_string(), name.to_string());
@@ -527,7 +528,8 @@ impl<'a> Resolver<'a> {
 
     /// A value of `class`: a literal, a `{reference}`, or (numbers) maths
     /// over numbers and references.
-    fn value(&mut self, class: Class, s: &str) -> Result<Resolved, String> {
+    fn value(&mut self, ty: TType, s: &str) -> Result<Resolved, String> {
+        let class = ty.class;
         let s = s.trim();
         if let Some(r) = reference(s) {
             let v = self.token(r)?;
@@ -571,9 +573,17 @@ impl<'a> Resolver<'a> {
                     rest = &rest[start + end + 1..];
                 }
                 expr.push_str(rest);
-                eval(&expr)
-                    .map(Resolved::Num)
-                    .map_err(|e| format!("can't work out '{s}': {e}"))
+                eval(&expr).map(Resolved::Num).map_err(|e| {
+                    // Words where a number goes: say what does go there.
+                    if e.starts_with("unexpected") && expr.contains(|c: char| c.is_alphabetic()) {
+                        format!(
+                            "'{s}' is not a number: a {} token takes a number, maths (such as 2 * 8) or a {{reference}}",
+                            ty.keyword
+                        )
+                    } else {
+                        format!("can't work out '{s}': {e}")
+                    }
+                })
             }
             Class::FontFamily => {
                 let first = s
@@ -752,9 +762,16 @@ pub fn resolve(sets: &[TokenSet], themes: &[ThemeDef], pick: &[String]) -> (Toke
             return (Tokens::default(), errors);
         }
     };
+    let shown_from = errors.len();
     let map = resolve_sets(sets, &active_sets, &mut errors);
+    let shown_to = errors.len();
     let mut varies = HashSet::new();
     // The other themes must resolve too: they are a click away in Penpot.
+    // Each finding is reported once, with the themes it fails in when
+    // that is not all of them.
+    let all: Vec<String> = themes.iter().map(ThemeDef::path).collect();
+    let mut shown_in: Vec<String> = Vec::new();
+    let mut others: Vec<(Diag, Vec<String>)> = Vec::new();
     for th in themes {
         let names: Vec<String> = sets
             .iter()
@@ -762,6 +779,7 @@ pub fn resolve(sets: &[TokenSet], themes: &[ThemeDef], pick: &[String]) -> (Toke
             .map(|s| s.name.clone())
             .collect();
         if names == active_sets {
+            shown_in.push(th.path());
             continue;
         }
         let mut errs = Vec::new();
@@ -771,10 +789,46 @@ pub fn resolve(sets: &[TokenSet], themes: &[ThemeDef], pick: &[String]) -> (Toke
                 varies.insert(k.clone());
             }
         }
-        for mut e in errs {
-            e.msg = format!("{} (theme {})", e.msg, th.path());
-            errors.push(e);
+        for e in errs {
+            match others
+                .iter_mut()
+                .find(|(o, _)| o.line == e.line && o.msg == e.msg)
+            {
+                Some((_, failing)) => failing.push(th.path()),
+                None => others.push((e, vec![th.path()])),
+            }
         }
+    }
+    let in_themes = |failing: &[String]| -> String {
+        let listed: Vec<&str> = all
+            .iter()
+            .filter(|t| failing.contains(t))
+            .map(String::as_str)
+            .collect();
+        match listed.as_slice() {
+            [] => String::new(),
+            l if l.len() == all.len() => String::new(),
+            [one] => format!(" (theme {one})"),
+            l => format!(" (themes {})", l.join(", ")),
+        }
+    };
+    for e in &mut errors[shown_from..shown_to] {
+        let mut failing = shown_in.clone();
+        if let Some(i) = others
+            .iter()
+            .position(|(o, _)| o.line == e.line && o.msg == e.msg)
+        {
+            failing.extend(others.remove(i).1);
+        }
+        // Shown as a mix of themes (several groups), no one theme is the
+        // one shown: the finding stands as it is.
+        if !shown_in.is_empty() {
+            e.msg.push_str(&in_themes(&failing));
+        }
+    }
+    for (mut e, failing) in others {
+        e.msg.push_str(&in_themes(&failing));
+        errors.push(e);
     }
     let mut seen = HashSet::new();
     errors.retain(|e| seen.insert((e.line, e.msg.clone())));
@@ -1114,7 +1168,13 @@ pub fn apply(sets: &mut [TokenSet], overrides: &[Override]) -> Vec<String> {
                 Some(p) => format!("typography token '{}' (for its {p})", o.name),
                 None => format!("token '{}'", o.name),
             };
-            unmatched.push(format!("no {what}{place}"));
+            let mean = did_you_mean(
+                &o.name,
+                sets.iter()
+                    .filter(|s| o.set.as_deref().is_none_or(|n| n == s.name))
+                    .flat_map(|s| s.tokens.iter().map(|t| t.name.as_str())),
+            );
+            unmatched.push(format!("no {what}{place}{mean}"));
         }
     }
     unmatched
@@ -1131,15 +1191,52 @@ pub fn check(sets: &[TokenSet], themes: &[ThemeDef], o: &Override) -> Result<(),
     let before: HashSet<String> = resolve(sets, themes, &[])
         .1
         .into_iter()
-        .map(|d| d.msg)
+        .map(|d| untagged(&d.msg).to_string())
         .collect();
     match resolve(&changed, themes, &[])
         .1
         .into_iter()
-        .find(|d| !before.contains(&d.msg))
+        .find(|d| !before.contains(untagged(&d.msg)))
     {
         Some(d) => Err(d.msg),
         None => Ok(()),
+    }
+}
+
+/// The names closest to a mistyped one: at most three, all as few typos
+/// away from it as the closest.
+pub fn closest<'a>(name: &str, names: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
+    let allowed = (name.chars().count() / 4).max(2);
+    let mut near: Vec<(usize, &str)> = names
+        .into_iter()
+        .map(|n| (crate::help::distance(name, n), n))
+        .filter(|(d, _)| *d <= allowed)
+        .collect();
+    near.sort_unstable();
+    near.dedup();
+    // Only the closest: one typo away beats two.
+    let best = near.first().map(|(d, _)| *d);
+    near.into_iter()
+        .take_while(|(d, _)| Some(*d) == best)
+        .take(3)
+        .map(|(_, n)| n)
+        .collect()
+}
+
+/// `" (did you mean a or b?)"` for the names closest to `name`, or nothing.
+pub fn did_you_mean<'a>(name: &str, names: impl IntoIterator<Item = &'a str>) -> String {
+    match closest(name, names).as_slice() {
+        [] => String::new(),
+        [one] => format!(" (did you mean {one}?)"),
+        [rest @ .., last] => format!(" (did you mean {} or {last}?)", rest.join(", ")),
+    }
+}
+
+/// A finding without the themes it fails in.
+fn untagged(msg: &str) -> &str {
+    match msg.rfind(" (theme") {
+        Some(i) if msg.ends_with(')') => &msg[..i],
+        _ => msg,
     }
 }
 
@@ -1394,6 +1491,96 @@ board B 10x10 {color.bg.page}
             value: TValue::Str(v.into()),
             line,
         }
+    }
+
+    fn theme3(name: &str, sets: &[&str], line: usize) -> ThemeDef {
+        ThemeDef {
+            group: "Mode".into(),
+            name: name.into(),
+            sets: sets.iter().map(|s| (*s).into()).collect(),
+            active: false,
+            line,
+        }
+    }
+
+    #[test]
+    fn a_finding_is_reported_once_with_the_themes_it_fails_in() {
+        let set = |name: &str, line, tokens| TokenSet {
+            name: name.into(),
+            line,
+            tokens,
+        };
+        let sets = vec![
+            set(
+                "Core",
+                1,
+                vec![
+                    def("broken", "color", "{nope}", 2),
+                    def("accent", "color", "{brand}", 3),
+                ],
+            ),
+            set("A", 4, vec![def("brand", "color", "#000000", 5)]),
+            set("B", 6, vec![def("brand", "color", "#FFFFFF", 7)]),
+            set("C", 8, vec![def("other", "color", "#FFFFFF", 9)]),
+        ];
+        let themes = vec![
+            theme3("A", &["Core", "A"], 10),
+            theme3("B", &["Core", "B"], 11),
+            theme3("C1", &["Core", "C"], 12),
+            theme3("C2", &["Core", "C"], 13),
+        ];
+        let (_, errors) = resolve(&sets, &themes, &[]);
+        let msgs: Vec<&str> = errors.iter().map(|e| e.msg.as_str()).collect();
+        assert_eq!(
+            msgs,
+            [
+                "token 'broken': unknown token '{nope}'",
+                "token 'accent': unknown token '{brand}' (themes Mode/C1, Mode/C2)",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_word_where_a_number_goes_says_what_does() {
+        let sets = vec![TokenSet {
+            name: "S".into(),
+            line: 1,
+            tokens: vec![
+                def("space.4", "spacing", "blue", 2),
+                def("space.5", "spacing", "2 +", 3),
+                def("space.6", "spacing", "{space.44}", 4),
+            ],
+        }];
+        let (_, errors) = resolve(&sets, &[], &[]);
+        let msgs: Vec<&str> = errors.iter().map(|e| e.msg.as_str()).collect();
+        assert_eq!(
+            msgs,
+            [
+                "token 'space.4': 'blue' is not a number: a spacing token takes a number, maths (such as 2 * 8) or a {reference}",
+                "token 'space.5': can't work out '2 +': expression ends early",
+                "token 'space.6': unknown token '{space.44}' (did you mean space.4?)",
+            ]
+        );
+    }
+
+    #[test]
+    fn closest_names() {
+        let names = [
+            "color.accent.fg",
+            "color.accent.bg",
+            "color.gray.50",
+            "space.4",
+        ];
+        assert_eq!(closest("color.accent.bh", names), ["color.accent.bg"]);
+        assert_eq!(
+            closest("color.accent.xg", names),
+            ["color.accent.bg", "color.accent.fg"]
+        );
+        assert_eq!(
+            did_you_mean("color.bg.pag", ["color.bg.page"]),
+            " (did you mean color.bg.page?)"
+        );
+        assert!(closest("radius.lg", names).is_empty());
     }
 
     #[test]

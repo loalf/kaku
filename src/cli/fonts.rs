@@ -10,14 +10,14 @@ use serde_json::Value;
 use ::kaku::fonts::list;
 use ::kaku::open::Input;
 
-use super::args::{FontArgs, TokensFormat};
+use super::args::{FontArgs, FontsFormat};
 use super::input::write_output;
 
 pub(crate) struct FontsArgs<'a> {
     pub sample: Option<&'a str>,
     pub copy: Option<&'a str>,
     pub out: &'a Path,
-    pub format: TokensFormat,
+    pub format: FontsFormat,
 }
 
 pub(crate) fn fonts_cmd(input: &Input, args: &FontsArgs, fonts: &FontArgs) -> Result<()> {
@@ -41,8 +41,8 @@ pub(crate) fn fonts_cmd(input: &Input, args: &FontsArgs, fonts: &FontArgs) -> Re
     }
     let listed = list::list(input.base_dir(), &opts.fonts_dirs, None, opts.download);
     let out = match args.format {
-        TokensFormat::Json => format!("{listed}\n"),
-        TokensFormat::Text => text(&listed),
+        FontsFormat::Json => format!("{listed}\n"),
+        FontsFormat::Text => text(&listed),
     };
     write_output(args.out, out.as_bytes())
 }

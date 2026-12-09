@@ -121,7 +121,7 @@ export function tokenListArgs(o: CommonOptions): string[] {
 
 /** Where to write a token's new value (`SET:NAME[/PART]=VALUE`): kaku checks it and prints the change. */
 export function tokenEditArgs(o: { fileName: string; token: string }): string[] {
-  return ['token', '-', '--stdin-filename', o.fileName, '--set', o.token];
+  return ['token', '-', '--stdin-filename', o.fileName, '--set', o.token, '--format', 'json'];
 }
 
 /** The fonts kaku can find for the drawing, as JSON: its fonts folders, Google Fonts, this computer. */

@@ -247,16 +247,23 @@ impl Picture {
             .iter()
             .map(|l| {
                 let b = l.shape.points_rect();
+                let origin = self.origins.get(&l.shape.id);
                 let mut layer = serde_json::json!({
                     "id": l.shape.id,
                     "path": l.path,
                     "kind": if l.shape.is_frame() { "board" } else { l.shape.kind.as_str() },
-                    "line": self.origins.get(&l.shape.id).map(|o| o.line),
+                    "line": origin.map(|o| o.line),
                     "x": b.x,
                     "y": b.y,
                     "width": b.width,
                     "height": b.height,
                 });
+                // From an imported file: its line is the `import` line, which
+                // every imported layer shares, so `imported` says where in
+                // that file it is written (the same for each copy of it).
+                if let Some((file, line)) = origin.and_then(|o| o.imported.as_ref()) {
+                    layer["imported"] = format!("{file}:{line}").into();
+                }
                 // The tokens its values come from, for the Tokens drawer.
                 let mut tokens: Vec<&str> = l
                     .shape
@@ -268,6 +275,26 @@ impl Picture {
                 tokens.dedup();
                 if !tokens.is_empty() {
                     layer["tokens"] = tokens.into();
+                }
+                // What it paints, for the drawer's contrast: the token of
+                // its fill (a text's colour), and a shape's solid fill, so
+                // the layer under a text is known even without a token.
+                if let Some(t) = l.shape.applied_tokens.get("fill").and_then(|v| v.as_str()) {
+                    layer["fillToken"] = t.into();
+                }
+                // Large text needs 3:1, not 4.5:1, as lint judges it.
+                if l.shape.is_text() && crate::lint::large_text(l.shape) {
+                    layer["large"] = true.into();
+                }
+                if !l.shape.is_text()
+                    && let Some(f) = l.shape.fills.iter().rev().find(|f| !f.hidden).filter(|f| {
+                        f.fill_color_gradient.is_none()
+                            && f.fill_image.is_none()
+                            && f.fill_opacity.unwrap_or(1.0) >= 0.5
+                    })
+                    && let Some(c) = &f.fill_color
+                {
+                    layer["fill"] = c.as_str().into();
                 }
                 let notes = self.annotations.of(&l.shape.id);
                 if !notes.is_empty() {

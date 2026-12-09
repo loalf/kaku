@@ -384,6 +384,22 @@ board B 400x300 {color.bg}
             .starts_with("7: '{c}' is a color token, but this needs border-radius or dimension")),
         "{e:?}"
     );
+    // Many tokens of the type: the closest, or none, never them all.
+    let many: String = (1..=9).map(|i| format!("  color c.n{i}=#fff\n")).collect();
+    let e = errs(&format!(
+        "tokens T\n{many}board B 10x10\n  rect R 0,0 5x5 {{c.m1}}\n  rect S 0,0 5x5 {{x}}\n"
+    ));
+    assert!(
+        e.iter()
+            .any(|m| m.starts_with("12: unknown token '{c.m1}' (did you mean c.n1?)")),
+        "{e:?}"
+    );
+    assert!(
+        e.iter().any(|m| m.starts_with(
+            "13: unknown token '{x}' (no color token is named like it; `kaku token` lists all 9)"
+        )),
+        "{e:?}"
+    );
     let e = errs("tokens T\n  colour c=#fff\nboard B 10x10\n");
     assert!(
         e.iter()

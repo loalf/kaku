@@ -37,6 +37,11 @@
   let map;
   /** The editor's cursor line, whose layers are outlined. */
   let cursorLine;
+  /**
+   * Or, after a click on a layer from an imported file, where it is
+   * written there (`ds.kaku:12`): every copy of it is outlined.
+   */
+  let cursorImported;
   /** The pin whose card is open, by its layer's id; `page` for the page's notes. */
   let openPin;
   /** Play: `{screen, overlays, history}` by board id while playing, else undefined. */
@@ -477,10 +482,10 @@
       place(outline, boxOf(l));
       marks.append(outline);
     }
-    if (cursorLine === undefined) {
+    if (cursorLine === undefined && cursorImported === undefined) {
       return;
     }
-    const layers = L.layersOnLine(map, cursorLine);
+    const layers = cursorImported ? L.layersFrom(map, cursorImported) : L.layersOnLine(map, cursorLine);
     layers.forEach((l, i) => {
       const b = boxOf(l);
       const outline = document.createElement('div');
@@ -496,6 +501,12 @@
         marks.append(tag);
       }
     });
+  }
+
+  /** Outline layer `l` and the others from where it is written. */
+  function pick(l) {
+    cursorImported = l.imported;
+    cursorLine = l.imported ? undefined : (l.line ?? undefined);
   }
 
   /** Canvas sizes as people type them: whole numbers, or one decimal. */
@@ -569,6 +580,10 @@
     $('play').setAttribute('aria-pressed', String(!!play));
   }
 
+  /** How close two pins' corners can be before they sit on one another; two dots'. */
+  const PIN_ROOM = 20;
+  const DOT_ROOM = 9;
+
   /** A small label on the canvas, at frame point (x, y). */
   function noteTag(cls, text, x, y, title) {
     const tag = document.createElement('div');
@@ -608,9 +623,8 @@
         // Left of the drawing's corner, clear of every screen.
         notesLayer.append(pinButton('page', map.pageNotes, 'The page', { x: -26, y: 18 }));
       }
-      // Pins that would sit on one another (a board and a scrim as big as
-      // it) move along to the left.
-      const placed = [];
+      // A pin by the top right corner of each layer with lines of its own.
+      const spots = [];
       for (const l of L.pinned(map)) {
         // A layer whose own lines all lead to a board, and say no more,
         // needs no pin while the arcs show where they lead.
@@ -619,13 +633,34 @@
           continue;
         }
         const b = boxOf(l);
-        let x = b.x + b.w - 6;
-        const y = b.y + 6;
-        while (placed.some((p) => Math.abs(p.x - x) < 20 && Math.abs(p.y - y) < 20)) {
-          x -= 22;
+        spots.push({ l, x: b.x + b.w - 6, y: b.y + 6, corner: `${Math.round(l.x + l.width)},${Math.round(l.y)}` });
+      }
+      // Pins on the same corner (a board and a scrim as big as it) sit on
+      // one another at any zoom: they move along to the left. A pin that
+      // would sit on another layer's is a dot where its layer is (moved
+      // aside, it would seem to be another layer's), till zooming in
+      // gives it room; dots close together move aside a little.
+      const near = (a, b, d) => Math.abs(a.x - b.x) < d && Math.abs(a.y - b.y) < d;
+      const seen = new Map();
+      for (const s of spots) {
+        const n = seen.get(s.corner) || 0;
+        seen.set(s.corner, n + 1);
+        s.whole = { x: s.x - n * (PIN_ROOM + 2), y: s.y };
+      }
+      const crowded = new Set(
+        spots.filter((s) => spots.some((o) => o.corner !== s.corner && near(o.whole, s.whole, PIN_ROOM))).map((s) => s.corner),
+      );
+      const dots = [];
+      for (const s of spots) {
+        const dot = crowded.has(s.corner);
+        const at = dot ? { x: s.x, y: s.y } : s.whole;
+        while (dot && dots.some((p) => near(p, at, DOT_ROOM))) {
+          at.x -= DOT_ROOM + 1;
         }
-        placed.push({ x, y });
-        notesLayer.append(pinButton(l.id, l.notes, l.path, { x, y }));
+        if (dot) {
+          dots.push(at);
+        }
+        notesLayer.append(pinButton(s.l.id, s.l.notes, s.l.path, at, dot));
       }
     }
     // The pins were drawn again: the open one opens again.
@@ -755,14 +790,15 @@
    * frame point `at`. Pointed at, it grows into one row with the first
    * line's words; clicked, into a card with every line (openNoteCard). Both
    * grow from the pin, whose icon stays where it is: to the right, or to
-   * the left where the stage has no room.
+   * the left where the stage has no room. With `dot`, a dot centred on
+   * `at`, which grows into the pin over it when pointed at.
    */
-  function pinButton(id, notes, title, at) {
+  function pinButton(id, notes, title, at, dot) {
     const spot = document.createElement('div');
-    spot.className = 'pin-spot';
+    spot.className = dot ? 'pin-spot dot' : 'pin-spot';
     spot.dataset.pin = id;
-    spot.style.left = `${at.x}px`;
-    spot.style.top = `${at.y - 18}px`;
+    spot.style.left = `${at.x - (dot ? 5 : 0)}px`;
+    spot.style.top = `${at.y - (dot ? 5 : 18)}px`;
     const pin = document.createElement('button');
     pin.className = 'note-pin';
     pin.innerHTML = PIN_ICON;
@@ -1778,13 +1814,15 @@
         segments.append(b);
       }
     } else {
+      // The first item is the drawing's own choice; with one group, its theme isn't listed again.
+      const oneGroup = groups.size === 1;
       fill(
         themeSelect,
-        themes.map((t) => ({ label: t, value: t })),
-        state.theme,
-        activeTheme ? `${activeTheme} (active)` : 'Active theme',
+        themes.filter((t) => !(oneGroup && t === activeTheme)).map((t) => ({ label: t, value: t })),
+        state.theme === activeTheme && oneGroup ? '' : state.theme,
+        oneGroup && activeTheme ? `${activeTheme} (active)` : 'Active themes',
       );
-      $('theme-label').textContent = state.theme || activeTheme || 'Active theme';
+      $('theme-label').textContent = state.theme || (oneGroup ? activeTheme : undefined) || 'Active themes';
     }
   }
 
@@ -1946,6 +1984,7 @@
         break;
       case 'highlight':
         cursorLine = m.line;
+        cursorImported = undefined;
         drawMarks();
         break;
       case 'problems':
@@ -2107,12 +2146,15 @@
     closeNoteCard();
     const l = !spaceDown && !justPanned && layerUnder(e);
     if (l) {
-      cursorLine = l.line ?? undefined;
+      pick(l);
       drawMarks();
-      if (l.line !== null) {
+      // An imported layer's line is the `import` line: nothing to select.
+      if (l.line !== null && !l.imported) {
         vscode.postMessage({ type: 'select', line: l.line });
       }
     }
+    // The Tokens drawer lists the tokens of the layer clicked.
+    drawer?.layerChosen(l || undefined);
   });
   stage.addEventListener('mousemove', showPointer);
   stage.addEventListener('mouseleave', () => (pointer.textContent = ''));
@@ -2340,7 +2382,15 @@
     if (screen) {
       items.push('separator', { label: 'Play from here', detail: L.shortPath(screen.path), run: () => startPlay(screen) });
     }
-    if (caps.goToLine && l.line !== null) {
+    const from = l.imported && /^(.*):(\d+)$/.exec(l.imported);
+    if (caps.goToLine && from) {
+      // Where an imported layer is written, in its own file.
+      items.push('separator', {
+        label: 'Go to line',
+        detail: `${from[1].split(/[\\/]/).pop()}:${from[2]}`,
+        run: () => vscode.postMessage({ type: 'reveal', line: Number(from[2]), source: from[1], focus: true }),
+      });
+    } else if (caps.goToLine && l.line !== null) {
       items.push('separator', {
         label: 'Go to line',
         detail: String(l.line),
@@ -2366,7 +2416,7 @@
   function openContextMenu(l, x, y) {
     closeMenus();
     const head = l
-      ? { title: L.shortPath(l.path), sub: l.line !== null ? `${l.kind} · line ${l.line}` : l.kind, tip: l.path }
+      ? { title: L.shortPath(l.path), sub: l.imported ? `${l.kind} · ${l.imported.split(/[\\/]/).pop()}` : l.line !== null ? `${l.kind} · line ${l.line}` : l.kind, tip: l.path }
       : { title: fileName(), sub: 'The whole drawing' };
     const items = menuItems(l);
     if (items.length) {
@@ -2635,7 +2685,7 @@
     }
     toast.hidden = false;
     if (m.kind !== 'busy') {
-      toastTimer = setTimeout(() => (toast.hidden = true), m.kind === 'error' ? 8000 : 4000);
+      toastTimer = setTimeout(() => (toast.hidden = true), m.hold ?? (m.kind === 'error' ? 8000 : 4000));
     }
   }
   // Kept while the pointer is on it, so its button can be reached.
@@ -2680,6 +2730,46 @@
       drawMarks();
     },
     toast: showToast,
+    /** The name of the page shown. */
+    page: () => {
+      const i = targets.findIndex((t) => t.id === state.target);
+      for (let j = i; j >= 0; j--) {
+        if (targets[j].kind === 'page') {
+          return targets[j].name;
+        }
+      }
+      return targets.find((t) => t.kind === 'page')?.name;
+    },
+    /** Show the page called `name`. */
+    showPage: (name) => {
+      const t = targets.find((x) => x.kind === 'page' && x.name === name);
+      if (t) {
+        targetSelect.value = t.id;
+        targetSelect.dispatchEvent(new Event('change'));
+      }
+    },
+    /** Bring layer `l` into view, outlined as its line is. */
+    showLayer: (l) => {
+      if (!map || !image.naturalWidth) {
+        return;
+      }
+      let b = boxOf(l);
+      const room = { w: stage.clientWidth - drawerWidth(), h: stage.clientHeight };
+      // Too small to see at this zoom: closer, up to actual size.
+      if (Math.max(b.w, b.h) < 24 && view.factor < 1) {
+        zoomTo(Math.min(1, view.factor * (48 / Math.max(b.w, b.h, 1))), room.w / 2, room.h / 2);
+        b = boxOf(l);
+      }
+      moveTo({ ...view, x: room.w / 2 - (b.x + b.w / 2), y: room.h / 2 - (b.y + b.h / 2) });
+      pick(l);
+      drawMarks();
+    },
+    /** Show the drawing in theme `path`. */
+    showTheme: (path) => {
+      save({ theme: path });
+      drawThemes();
+      vscode.postMessage({ type: 'theme', name: path });
+    },
     opened: (open) => {
       body.classList.toggle('drawer-open', open);
       if (zoom === 'fit') {

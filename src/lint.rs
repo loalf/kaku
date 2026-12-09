@@ -368,6 +368,19 @@ pub(crate) fn text_style(s: &Shape) -> Option<([f64; 3], f64, f64, u32)> {
     text_styles(s, false).into_iter().next()
 }
 
+/// Whether a text is large by WCAG's measure (24 px, or 18.66 px and
+/// bold), every part of it: lint asks it for 3:1 instead of 4.5:1.
+pub(crate) fn large_text(s: &Shape) -> bool {
+    let mut styles = text_styles(s, true);
+    if styles.is_empty() {
+        styles.extend(text_style(s));
+    }
+    !styles.is_empty()
+        && styles
+            .iter()
+            .all(|&(_, _, size, weight)| size >= 24.0 || (size >= 18.66 && weight >= 700))
+}
+
 /// Every text leaf's (colour, alpha, size, weight), in order: a text with
 /// `[text]{.style}` spans has several. `shown`: only leaves with something
 /// other than spaces.
@@ -1678,6 +1691,23 @@ mod tests {
             .into_iter()
             .map(|d| format!("{}: {}", d.line.unwrap_or(0), d.msg))
             .collect()
+    }
+
+    #[test]
+    fn large_text_is_24_px_or_bold_from_18_66() {
+        let built = build(
+            "board B 400x200\n  text Big 0,0 \"Big\" size=24\n  text Bold 0,40 \"Bold\" size=19 weight=700\n  text Small 0,80 \"Small\" size=19\n",
+        )
+        .unwrap();
+        let doc = built.into_document();
+        let pages = doc.load_pages().unwrap();
+        let large = |name: &str| {
+            let s = pages[0].objects.values().find(|s| s.name == name).unwrap();
+            large_text(s)
+        };
+        assert!(large("Big"));
+        assert!(large("Bold"));
+        assert!(!large("Small"));
     }
 
     #[test]

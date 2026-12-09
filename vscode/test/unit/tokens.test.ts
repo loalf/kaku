@@ -56,13 +56,19 @@ test('the filter matches names and values', () => {
 });
 
 test('rows show an alias as written, typography in one line', () => {
-  assert.equal(T.summary(LIST.tokens[2]), '{color.brand}');
+  assert.equal(T.rowText(LIST.tokens[2], LIST.shown), '{color.brand}');
+  assert.equal(T.rowText(LIST.tokens[2], LIST.shown, undefined, '#000000'), '#4338CA');
+  assert.equal(T.rowText(LIST.tokens[1], LIST.shown), '#4338CA');
+  assert.equal(T.summary(LIST.tokens[2]), '#4338CA');
   assert.equal(T.summary(LIST.tokens[4]), 'Inter 52/1.1 · 800 · −1.2');
   assert.equal(T.summary({ ...LIST.tokens[0], type: 'opacity', value: 0.4 }), '40%');
 });
 
 test('the theme note names the theme shown and the one a split swatch shows', () => {
-  assert.equal(T.themeNote(LIST), 'Values in Light; a split swatch differs in Dark.');
+  assert.equal(T.themeNote(LIST), 'Values in Light. A split swatch: Light | Dark.');
+  // Two groups: the split is within the group of the other theme.
+  const two = { ...LIST, themes: ['Mode/Light', 'Mode/Dark', 'Brand/A', 'Brand/B'], shown: ['Brand/A', 'Mode/Light'] };
+  assert.equal(T.themeNote(two), 'Values in A + Light. A split swatch: Light | Dark.');
   assert.equal(T.themeNote({ ...LIST, themes: [], shown: [] }), undefined);
 });
 
@@ -99,6 +105,59 @@ test("a token's layers include those of the tokens that refer to it", () => {
   );
   assert.deepEqual(T.referrers(LIST, 'color.brand'), ['color.focus']);
   assert.deepEqual(T.users(undefined, LIST, 'color.brand'), []);
+});
+
+test('a reference counts only in the themes shown', () => {
+  // color.text refers to color.brand in Dark only.
+  const text = {
+    name: 'color.text',
+    type: 'color',
+    class: 'color',
+    value: '#000000',
+    refs: ['color.brand'],
+    defs: [
+      { set: 'Light', value: '#000000', themes: ['Mode/Light'] },
+      { set: 'Dark', value: '{color.brand}', themes: ['Mode/Dark'] },
+    ],
+    usedOn: { Home: 3, Settings: 1 },
+  };
+  const list = { ...LIST, tokens: [...LIST.tokens.map((t) => ({ ...t, usedOn: t.name === 'color.brand' ? { Home: 2 } : {} })), text] };
+  const map = { layers: [{ id: 'a', tokens: ['color.text'] }] };
+  assert.deepEqual(T.users(map, list, 'color.brand'), []);
+  assert.deepEqual(T.referrers(list, 'color.brand'), ['color.focus']);
+  assert.deepEqual(T.usedOnPages(list, 'color.brand'), { Home: 2 });
+  const dark = { ...list, shown: ['Mode/Dark'] };
+  assert.equal(T.users(map, dark, 'color.brand').length, 1);
+  assert.deepEqual(T.usedOnPages(dark, 'color.brand'), { Home: 5, Settings: 1 });
+  // Loops are found through any theme.
+  assert.ok(T.standsFor(list, 'color.brand', false).has('color.text'));
+});
+
+test('contrast pairs a text with the layer painted under it', () => {
+  const map = {
+    layers: [
+      { id: 'page', kind: 'board', x: 0, y: 0, width: 400, height: 400, fillToken: 'color.bg' },
+      // A button filled with the brand, an outline only around a field.
+      { id: 'button', kind: 'rect', x: 10, y: 10, width: 100, height: 40, fillToken: 'color.brand' },
+      { id: 'label', kind: 'text', x: 20, y: 20, width: 40, height: 20, fillToken: 'color.bg' },
+      { id: 'field', kind: 'rect', x: 10, y: 100, width: 200, height: 40, tokens: ['color.brand'] },
+      { id: 'hint', kind: 'text', x: 20, y: 110, width: 40, height: 20, fillToken: 'color.focus' },
+      // A literal fill under a text.
+      { id: 'card', kind: 'rect', x: 10, y: 200, width: 200, height: 100, fill: '#FAFAFA' },
+      { id: 'title', kind: 'text', x: 20, y: 210, width: 40, height: 20, fillToken: 'color.brand' },
+    ],
+  };
+  const pairs = T.contrastPairs(map, LIST, 'color.brand');
+  assert.deepEqual(
+    pairs.map((p: { fg: string; bgToken?: string; bgHex?: string; role: string }) => [p.fg, p.bgToken ?? p.bgHex, p.role]),
+    [
+      ['color.bg', 'color.brand', 'background'],
+      // color.focus refers to color.brand: the hint on the page counts for it, not on the outlined field.
+      ['color.focus', 'color.bg', 'text'],
+      ['color.brand', '#FAFAFA', 'text'],
+    ],
+  );
+  assert.deepEqual(T.contrastPairs(undefined, LIST, 'color.brand'), []);
 });
 
 test('colours: hex in and out, HSV round trips, contrast', () => {
@@ -188,4 +247,50 @@ test('the picker lists each font once, in kaku order', () => {
   );
   assert.equal(T.fontKind('Handwriting'), 'display');
   assert.equal(T.fontCount(FONTS), 5);
+});
+
+test('a chip leaves out the start the tokens of its type share', () => {
+  assert.equal(T.sharedStart(['color.gray.50', 'color.gray.900', 'color.teal']), 'color.');
+  assert.equal(T.sharedStart(['space.sm', 'space.md']), 'space.');
+  // A start is never a whole name, and one name shares nothing.
+  assert.equal(T.sharedStart(['font', 'font.ui']), '');
+  assert.equal(T.sharedStart(['space.md']), '');
+  assert.equal(T.chipName(LIST, 'color.brand'), 'brand');
+  assert.equal(T.chipName(LIST, 'space.md'), 'space.md');
+  assert.equal(T.chipName(LIST, 'not.there'), 'not.there');
+  assert.equal(T.chipFormula(LIST, ' {color.brand} * 2 '), '{brand} * 2');
+});
+
+test('a written value is a reference, a formula or a value', () => {
+  assert.equal(T.valueForm('{color.brand}'), 'ref');
+  assert.equal(T.valueForm('{space.md} * 2'), 'formula');
+  assert.equal(T.valueForm('16'), 'value');
+  assert.equal(T.valueForm('#4338CA'), 'value');
+  assert.equal(T.valueForm(16), 'value');
+});
+
+test('the dialog says which themes a write reaches', () => {
+  assert.equal(T.reach(LIST, { set: 'Base', themes: ['Mode/Light', 'Mode/Dark'] }), 'In the Base set: every theme changes');
+  assert.equal(T.reach(LIST, { set: 'Base', themes: [] }), 'In the Base set: every theme changes');
+  assert.equal(T.reach(LIST, { set: 'Light', themes: ['Mode/Light'] }), 'In the Light set: Dark keeps its own');
+  assert.equal(T.reach({ ...LIST, themes: [] }, { set: 'Base', themes: [] }), 'In the Base set');
+});
+
+test('contrast failures go to the text colour and the colour under it', () => {
+  const map = {
+    layers: [
+      { id: 'page', kind: 'board', x: 0, y: 0, width: 400, height: 400, fillToken: 'color.bg' },
+      // #4338CA on white is 7.9: it passes. On #B0B0B0 it is 3.6: too little for a small text, enough for a large one.
+      { id: 'small', kind: 'text', x: 20, y: 20, width: 40, height: 20, fillToken: 'color.brand' },
+      { id: 'big', kind: 'text', x: 20, y: 60, width: 40, height: 20, fillToken: 'color.focus', large: true },
+    ],
+  };
+  const light = (n: string) => LIST.tokens.find((t: { name: string }) => t.name === n)?.value;
+  assert.deepEqual(T.contrastFailures(map, LIST, light), {});
+  const grey = (n: string) => (n === 'color.bg' ? '#B0B0B0' : light(n));
+  const out = T.contrastFailures(map, LIST, grey);
+  assert.deepEqual(Object.keys(out).sort(), ['color.bg', 'color.brand']);
+  assert.equal(out['color.brand'].needed, 4.5);
+  assert.equal(out['color.bg'].fg, 'color.brand');
+  assert.deepEqual(T.contrastFailures(undefined, LIST, grey), {});
 });

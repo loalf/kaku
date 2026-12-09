@@ -105,6 +105,9 @@ class Preview implements vscode.Disposable {
   private listed = false;
   /** Token values the Tokens drawer is trying, not yet written (`SET:NAME=VALUE`). */
   private trying: string[] = [];
+  /** A drawing of tried values running, and whether newer ones wait for it. */
+  private tryRunning = false;
+  private tryAgain = false;
   /** Whether the Tokens drawer is open: its list then follows every change. */
   private tokensOpen = false;
   private tokening: AbortController | undefined;
@@ -203,7 +206,7 @@ class Preview implements vscode.Disposable {
         break;
       case 'tryTokens':
         this.trying = Array.isArray(m.tokens) ? m.tokens.map(String) : [];
-        await Promise.all([this.render(), this.tokens()]);
+        await this.tryNow();
         break;
       case 'setToken':
         await this.setToken(m);
@@ -567,6 +570,29 @@ class Preview implements vscode.Disposable {
 
   themes(): string[] {
     return this.theme ? [this.theme] : [];
+  }
+
+  /**
+   * Draw the values the drawer tries: one drawing at a time, each finished,
+   * then the latest values. Cancelling each for the next would show nothing
+   * while a drag over a slow drawing goes on. (render() asks for the token
+   * list too.)
+   */
+  async tryNow(): Promise<void> {
+    if (this.tryRunning) {
+      this.tryAgain = true;
+      return;
+    }
+    this.tryRunning = true;
+    try {
+      await this.render();
+    } finally {
+      this.tryRunning = false;
+      if (this.tryAgain) {
+        this.tryAgain = false;
+        void this.tryNow();
+      }
+    }
   }
 
   async render(): Promise<void> {

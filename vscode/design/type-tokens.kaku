@@ -1,0 +1,664 @@
+# The typography tokens of the Tokens drawer, as a prototype to play.
+# Open it in the preview and press Play (▷), or turn on Notes and Flows
+# to read it. It follows colour-picker.kaku: a click on a token's row
+# opens the type dialog; the eye at the row's end outlines the layers
+# that use it; and the warning sign after its name, shown only while it
+# has a problem, opens the details.
+#
+#   kaku serve type-tokens.kaku
+#   kaku type-tokens.kaku -e type-tokens.png -s 1.5
+#
+# The type dialog shows the token's parts, a row each: font, size,
+# weight and line height (letter spacing, case and decoration a click
+# away). Each part shows what its value is, as the colours do: a value
+# written out is a field, with a button to refer to a token instead; a
+# value that names a token is a chip (→ size.md), which opens the list
+# of those tokens. The font opens the font list.
+#
+# Each screen is the preview cut down to what matters here, 780x660:
+# the canvas on the left (460), with a small card that uses the tokens,
+# and the drawer on the right, 320 wide (1 px edge + 319; rows inset 4,
+# so 311). The dialogs open on the canvas under the card (52,236; the
+# card is 60,40, 280 wide), so they never cover the row they edit; the
+# lists open under their field.
+# Three flows:
+#
+# - Change a typography token (type.heading): its font, from the list.
+# - Refer to font tokens (type.body): its size refers to font.size.md;
+#   it is changed to font.size.lg.
+# - A missing font (type.caption): Söhne is on neither Google Fonts nor
+#   this computer, so the canvas draws it in a fallback.
+#
+# The tokens, styles and most of the drawer's parts come from
+# tokens-drawer.kaku. Judge this file's lint findings alone with:
+#   kaku lint type-tokens.kaku | grep '^type-tokens'
+# Expected among them: the outlines drawn across the card's texts (the
+# canvas outlines what uses the token whose eye is open), the dialogs and lists drawn
+# over the drawer, and the missing font, which is the point of the third
+# flow.
+import "tokens-drawer.kaku"
+
+# The card's text, in each state of the tokens.
+style tTitle font={font.art} size=20 weight=700 lh=1.3 {color.pal.gray900}
+style tTitleSerif font=Fraunces size=20 weight=700 lh=1.3 {color.pal.gray900}
+style tBody font={font.ui} size=15 weight=400 lh=1.5 {color.pal.gray500}
+style tBodyLg font={font.ui} size=18 weight=400 lh=1.5 {color.pal.gray500}
+style tBodyMedium font={font.ui} size=15 weight=500 lh=1.5 {color.pal.gray500}
+style tCaption font="Söhne" size=12 weight=400 lh=1.4 {color.pal.gray400}
+style tCaptionInter font={font.ui} size=12 weight=400 lh=1.4 {color.pal.gray400}
+style tBtn font={font.ui} size=14 weight=600 lh=1.2 {color.pal.gray0}
+
+# The "Aa" at the start of a row, and of a font in the list, in its font.
+style aaJakarta font={font.art} size=15 weight=700 lh=1 {color.fg.default}
+style aaSerif font=Fraunces size=15 weight=700 lh=1 {color.fg.default}
+style aaInter font={font.ui} size=15 weight=400 lh=1 {color.fg.default}
+style aaInterBold font={font.ui} size=15 weight=600 lh=1 {color.fg.default}
+style aaSohne font="Söhne" size=15 weight=400 lh=1 {color.fg.default}
+style aaMono font={font.mono} size=14 weight=400 lh=1 {color.fg.default}
+style aaLora font=Lora size=15 weight=400 lh=1 {color.fg.default}
+style aaPlayfair font="Playfair Display" size=15 weight=400 lh=1 {color.fg.default}
+# The "Aa" of each font size, at that size.
+style aa13 font={font.ui} size=13 weight=400 lh=1 {color.fg.default}
+style aa15 font={font.ui} size=15 weight=400 lh=1 {color.fg.default}
+style aa18 font={font.ui} size=18 weight=400 lh=1 {color.fg.default}
+style aa20 font={font.ui} size=20 weight=400 lh=1 {color.fg.default}
+# The "Aa" of each font weight, in that weight.
+style aaW400 font={font.ui} size=15 weight=400 lh=1 {color.fg.default}
+style aaW500 font={font.ui} size=15 weight=500 lh=1 {color.fg.default}
+style aaW700 font={font.ui} size=15 weight=700 lh=1 {color.fg.default}
+
+# The dialog's sample: the token's own style.
+style dTitle font={font.art} size=20 weight=700 lh=1.3 {color.fg.default}
+style dTitleSerif font=Fraunces size=20 weight=700 lh=1.3 {color.fg.default}
+style dBody font={font.ui} size=15 weight=400 lh=1.5 {color.fg.default}
+style dBodyLg font={font.ui} size=18 weight=400 lh=1.5 {color.fg.default}
+style dBodyMedium font={font.ui} size=15 weight=500 lh=1.5 {color.fg.default}
+style dCaption font="Söhne" size=12 weight=400 lh=1.4 {color.fg.default}
+style dCaptionInter font={font.ui} size=12 weight=400 lh=1.4 {color.fg.default}
+
+page "Typography"
+
+note "How a typography token is edited in the Tokens drawer. A click on a token's row opens the type dialog, with a row for each part (font, size, weight, line height; the rest a click away). A part written out is a field, with a button to refer to a token instead; a part that names a token is a chip, which opens the list of those tokens. A chip leaves out the start all tokens of its kind share (font.), and nothing more, so names that share none are shown whole. A formula ({font.size.lg} + 2) is shown as written, with what it comes to, and edited as text. A part the token doesn't set shows the default that applies, as not set. A warning sign after the token's name, shown only while it has a problem, opens the details. Every write can be undone."
+
+# ---- Change a typography token -------------------------------------------
+
+board "Type list" 780x660 0,0 {color.bg.editor} layout=row start="Change a typography token"
+  note "The drawer on the Typography section; no token is open yet. Each row shows its font as Aa, and its parts in one line; pointing at one shows its eye, shut, at the end. The sections of the parts (font family, size, weight) are folded under it."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta State=Hover
+          on click go "Heading dialog" "Opens the type dialog"
+          on Eye click go "Heading shown" "Opens its eye: the layers that use it are outlined on the canvas"
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+          on click "Opens its dialog: the second flow shows how its parts refer to tokens"
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+
+board "Heading shown" 780x660 880,0 {color.bg.editor} layout=row
+  note "type.heading's eye is open: the layers that use it are outlined on the canvas, until the eye is shut. A click on the row opens the type dialog."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,57 246x32 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta State=Shown
+          on click go "Heading dialog" "Opens the type dialog"
+          on Eye click go "Type list" "Shuts its eye"
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+
+board "Heading dialog" 780x660 1760,0 {color.bg.editor} layout=row
+  note "The type dialog: the token's own text as a sample, then a row for each part. Its font, weight and line height are written out, so each is a field, with a button to refer to a token instead. Its size is a formula, {font.size.lg} + 2, shown as written with what it comes to."
+  on key=Escape go "Heading shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,57 246x32 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta State=Open
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute
+    on Font/Field click go "Heading font" "Opens the font list"
+    on Close click go "Heading shown"
+    note Size/Field "A formula is shown as written, with what it comes to; a click edits its text, and Enter writes it. It is never dragged, which would write a number in place of the reference. A number written out is typed, or dragged up and down."
+    note Weight/Field "A menu of the weights the font has."
+    on Line/Refer click "Opens the number tokens, to refer to one instead, as the second flow does for the weight"
+    note More "Shows the rows for letter spacing, case and decoration; a part that is set always has its row."
+
+board "Heading font" 780x660 2640,0 {color.bg.editor} layout=row
+  note "The font list, under the field: the drawing's fonts first, then Google Fonts, each name in its own font, the one used now ringed. Nothing changes until a click."
+  on key=Escape go "Heading dialog" "Closes the list unchanged"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,57 246x32 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta State=Open
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute
+  use FontMenu 152,366 absolute
+    on Fraunces click go "Heading changed" "Writes font=Fraunces on type.heading's line; the canvas and the sample follow"
+    note Search "Filters as you type: the drawing's fonts, the fonts folder, Google Fonts and this computer's."
+
+board "Heading changed" 780x660 3520,0 {color.bg.editor} layout=row
+  note "type.heading is in Fraunces now: the canvas, the sample and its row show it. The dialog stays open for more."
+  on key=Escape go "Heading shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40 State=Serif
+    rect Uses 77,57 246x32 style=uses r=4
+    use Toast 24,616 Msg="Wrote type.heading font = Fraunces"
+      on Undo click go "Heading dialog" "Puts Plus Jakarta Sans back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Fraunces 20/1.3 · 700" Font=Serif State=Open
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=HeadingSerif
+    on Close click go "Heading shown"
+
+# ---- Refer to font tokens ------------------------------------------------
+
+board "Body shown" 780x660 0,760 {color.bg.editor} layout=row start="Refer to font tokens"
+  note "type.body's eye is open. Its font and size name tokens (font.family.body, font.size.md); its weight and line height are written out."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,87 246x51 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter State=Shown
+          on click go "Body dialog" "Opens the type dialog"
+          on Eye click go "Type list" "Shuts its eye"
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+
+board "Body dialog" 780x660 880,760 {color.bg.editor} layout=row
+  note "The parts that name a token are chips: a click opens the list of those tokens. The parts written out are fields, each with the tokens button after it, which turns it into one."
+  on key=Escape go "Body shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,87 246x51 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter State=Open
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=Body
+    on Size/Chip click go "Body size" "Opens the font size tokens"
+    on Font/Chip click "Opens the font family tokens, likewise"
+    on Weight/Refer click go "Body weight" "Opens the font weight tokens, to refer to one instead of 400"
+    on Close click go "Body shown"
+
+board "Body size" 780x660 1760,760 {color.bg.editor} layout=row
+  note "The font size tokens, under the field: each Aa at its size, the one it refers to ringed. Nothing changes until a click."
+  on key=Escape go "Body dialog" "Closes the list unchanged"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,87 246x51 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter State=Open
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=Body
+  use SizeMenu 152,396 absolute
+    on Lg click go "Body bigger" "Writes size={font.size.lg} on type.body's line"
+    on Own click "Writes 15, the size it has now, to change in the field"
+
+board "Body bigger" 780x660 2640,760 {color.bg.editor} layout=row
+  note "type.body refers to font.size.lg now: 18 px, on the canvas and in the sample."
+  on key=Escape go "Body shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40 State=BodyLg
+    rect Uses 77,87 246x87 style=uses r=4
+    use Toast 24,616 Msg="Wrote type.body size = {font.size.lg}"
+      on Undo click go "Body dialog" "Puts {font.size.md} back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 18/1.5 · 400" Font=Inter State=Open
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=BodyLg
+    on Close click go "Body shown"
+
+board "Body weight" 780x660 3520,760 {color.bg.editor} layout=row
+  note "The font weight tokens, under the tokens button: each Aa in its weight. None is ringed, since the weight is written out; the one with the same value, 400, is first. Nothing changes until a click."
+  on key=Escape go "Body dialog" "Closes the list; the weight stays 400"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,87 246x51 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter State=Open
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=Body
+  use WeightMenu 112,426 absolute
+    on Medium click go "Body weight token" "Writes weight={font.weight.medium} on type.body's line"
+
+board "Body weight token" 780x660 4400,760 {color.bg.editor} layout=row
+  note "The weight refers to font.weight.medium now: its field has the chip, as the font and size have, and no tokens button of its own."
+  on key=Escape go "Body shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40 State=BodyMedium
+    rect Uses 77,87 246x51 style=uses r=4
+    use Toast 24,616 Msg="Wrote type.body weight = {font.weight.medium}"
+      on Undo click go "Body dialog" "Puts 400 back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 500" Font=Inter State=Open
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=BodyMedium
+    on Weight/Chip click "Opens the font weight tokens, the medium one ringed"
+    on Close click go "Body shown"
+
+# ---- A missing font -------------------------------------------------------
+
+board "Caption shown" 780x660 0,1520 {color.bg.editor} layout=row start="A missing font"
+  note "type.caption names Söhne, which is on neither Google Fonts nor this computer: the canvas draws it in a fallback, and a warning sign after its name says so."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,136 246x23 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne State=ShownWarn
+          on click "Opens the type dialog, as for type.heading"
+          on Eye click go "Type list" "Shuts its eye"
+          on Words/Head/Warn click go "Caption warning" "Opens the details"
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+
+board "Caption warning" 780x660 880,1520 {color.bg.editor} layout=row
+  note "The warning's details: what is missing, what the canvas draws instead, and two ways out."
+  on key=Escape go "Caption shown" "Closes the details"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,136 246x23 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne State=OpenWarn
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use FontPopup 52,236 absolute
+    on Choose click go "Caption font" "Opens the type dialog with the font list open"
+    on Close click go "Caption shown"
+    note Says "The fonts folder is fonts/ next to the drawing; kaku uses the files there before any other."
+
+board "Caption font" 780x660 1760,1520 {color.bg.editor} layout=row
+  note "The type dialog, the font list open: Söhne is not in it, so nothing is ringed."
+  on key=Escape go "Caption shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40
+    rect Uses 77,136 246x23 style=uses r=4
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Söhne 12/1.4 · 400" Font=Sohne State=OpenWarn
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=Caption
+    note Weight/Field "type.caption sets no weight, so the default applies, 400, shown as not set. Choosing one writes weight= on its line."
+  use FontMenu 152,366 absolute State=None
+    on Inter click go "Caption fixed" "Writes font={font.ui}: a font the drawing has as a token is written as a reference"
+
+board "Caption fixed" 780x660 2640,1520 {color.bg.editor} layout=row
+  note "type.caption refers to font.ui, Inter: the canvas draws what the token says, so the warning sign has gone."
+  on key=Escape go "Caption shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    use Card 60,40 State=CaptionInter
+    rect Uses 77,136 246x23 style=uses r=4
+    use Toast 24,616 Msg="Wrote type.caption font = {font.ui}"
+      on Undo click go "Caption shown" "Puts Söhne back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=TypeHead w=fill Label="Typography" Count="4"
+        use TypeLine name=Heading w=fill Name="type.heading" Spec="Plus Jakarta Sans 20/1.3 · 700" Font=Jakarta
+        use TypeLine name=Body w=fill Name="type.body" Spec="Inter 15/1.5 · 400" Font=Inter
+        use TypeLine name=Caption w=fill Name="type.caption" Spec="Inter 12/1.4 · 400" Font=Inter State=Open
+        use TypeLine name=Button w=fill Name="type.button" Spec="Inter 14/1.2 · 600" Font=InterBold
+        use SectionHead name=Fontfamily w=fill Label="Font family" Count="3" Open=No
+        use SectionHead name=Fontsize w=fill Label="Font size" Count="4" Open=No
+        use SectionHead name=Fontweight w=fill Label="Font weight" Count="3" Open=No
+  use TypeDialog 52,236 absolute Token=CaptionInter
+    on Close click go "Caption shown"
+
+# ---- Parts -----------------------------------------------------------------
+
+page "Prototype parts"
+
+# A typography token in the list: its font as Aa, its name and its parts
+# in one line. Pointed at, its eye (shut) at the end; its eye open, the
+# eye in the accent; its dialog open, highlighted; with a problem, a
+# warning sign after the name.
+component TypeLine w=311 h=40 0,0 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+  variant Font=Jakarta State=Rest Aa.style=aaJakarta
+  variant Font=Jakarta State=Hover Aa.style=aaJakarta {color.bg.hover} show=Eye
+  variant Font=Jakarta State=Shown Aa.style=aaJakarta show=Eye Eye.Glyph=Eye
+  variant Font=Jakarta State=ShownWarn Aa.style=aaJakarta show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Jakarta State=Open Aa.style=aaJakarta {color.accent.soft} show=Eye Eye.Glyph=Eye
+  variant Font=Jakarta State=OpenWarn Aa.style=aaJakarta {color.accent.soft} show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Serif State=Rest Aa.style=aaSerif
+  variant Font=Serif State=Hover Aa.style=aaSerif {color.bg.hover} show=Eye
+  variant Font=Serif State=Shown Aa.style=aaSerif show=Eye Eye.Glyph=Eye
+  variant Font=Serif State=ShownWarn Aa.style=aaSerif show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Serif State=Open Aa.style=aaSerif {color.accent.soft} show=Eye Eye.Glyph=Eye
+  variant Font=Serif State=OpenWarn Aa.style=aaSerif {color.accent.soft} show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Inter State=Rest Aa.style=aaInter
+  variant Font=Inter State=Hover Aa.style=aaInter {color.bg.hover} show=Eye
+  variant Font=Inter State=Shown Aa.style=aaInter show=Eye Eye.Glyph=Eye
+  variant Font=Inter State=ShownWarn Aa.style=aaInter show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Inter State=Open Aa.style=aaInter {color.accent.soft} show=Eye Eye.Glyph=Eye
+  variant Font=Inter State=OpenWarn Aa.style=aaInter {color.accent.soft} show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=InterBold State=Rest Aa.style=aaInterBold
+  variant Font=InterBold State=Hover Aa.style=aaInterBold {color.bg.hover} show=Eye
+  variant Font=InterBold State=Shown Aa.style=aaInterBold show=Eye Eye.Glyph=Eye
+  variant Font=InterBold State=ShownWarn Aa.style=aaInterBold show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=InterBold State=Open Aa.style=aaInterBold {color.accent.soft} show=Eye Eye.Glyph=Eye
+  variant Font=InterBold State=OpenWarn Aa.style=aaInterBold {color.accent.soft} show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Sohne State=Rest Aa.style=aaSohne
+  variant Font=Sohne State=Hover Aa.style=aaSohne {color.bg.hover} show=Eye
+  variant Font=Sohne State=Shown Aa.style=aaSohne show=Eye Eye.Glyph=Eye
+  variant Font=Sohne State=ShownWarn Aa.style=aaSohne show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  variant Font=Sohne State=Open Aa.style=aaSohne {color.accent.soft} show=Eye Eye.Glyph=Eye
+  variant Font=Sohne State=OpenWarn Aa.style=aaSohne {color.accent.soft} show=Words/Head/Warn,Eye Eye.Glyph=Eye
+  board Box 24x24 {color.bg.well} r={radius.sm} layout=row justify-content=center align-items=center
+    text Aa "Aa" style=aaInter
+  board Words w=fill h=hug none layout=column
+    board Head w=fill h=hug none layout=row align-items=center gap=6
+      text Name "type.heading" style=mono
+      use Icon name=Warn Glyph=Warn hidden
+    text Spec w=fill "Plus Jakarta Sans 20/1.3 · 700" style=small
+  use Icon name=Eye Glyph=EyeOff hidden
+
+# One part of a typography token in the dialog: its label, then its
+# value. Written out, a field (a menu for the font and the weight) and
+# the tokens button, which refers to a token instead; naming a
+# token, a chip in the field, which opens the list of those tokens.
+component PartRow w=296 h=24 0,200 none layout=row align-items=center gap=8
+  variant Kind=Value
+  variant Kind=Menu show=Field/Caret Field/Value.style=ui
+  variant Kind=Ref hide=Field/Value,Refer show=Field/Chip
+  variant Kind=Formula hide=Refer show=Field/Result Field/Value.style=monoLink
+  variant Kind=Unset show=Field/Caret,Field/Default Field/Value.style=small
+  text Label w=72 "Size" style=small
+  board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,4,0,8
+    text Value w=fill "20" style=mono
+    board Chip w=hug h=hug {color.bg.well} r=3 layout=row align-items=center padding=0,6 hidden
+      text To "→ size.md" style=monoLink
+    text Result "= 20" style=monoMuted hidden
+    text Default "not set" style=small hidden
+    use Icon name=Caret Glyph=Chevron hidden
+  use IconButton name=Refer Icon=Tokens w=24 h=24
+
+# The type dialog, over the screen: the token's name, its text as a
+# sample, a row for each part, and the rest of the parts a click away.
+component TypeDialog w=320 h=hug 0,300 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12
+  variant Token=Heading
+  variant Token=HeadingSerif Sample/Text.style=dTitleSerif Font/Value="Fraunces"
+  variant Token=Body Head/Name="type.body" Sample/Text="Sales are up 12% on last week." Sample/Text.style=dBody Font.Kind=Ref Font/To="→ family.body" Size.Kind=Ref Size/To="→ size.md" Weight/Value="Regular · 400" Line/Value="1.5"
+  variant Token=BodyLg Head/Name="type.body" Sample/Text="Sales are up 12% on last week." Sample/Text.style=dBodyLg Font.Kind=Ref Font/To="→ family.body" Size.Kind=Ref Size/To="→ size.lg" Weight/Value="Regular · 400" Line/Value="1.5"
+  variant Token=BodyMedium Head/Name="type.body" Sample/Text="Sales are up 12% on last week." Sample/Text.style=dBodyMedium Font.Kind=Ref Font/To="→ family.body" Size.Kind=Ref Size/To="→ size.md" Weight.Kind=Ref Weight/To="→ weight.medium" Line/Value="1.5"
+  variant Token=Caption Head/Name="type.caption" Sample/Text="Updated 2 hours ago" Sample/Text.style=dCaption Font/Value="Söhne" Size/Value="12" Size.Kind=Value Weight.Kind=Unset Weight/Value="400" Line/Value="1.4"
+  variant Token=CaptionInter Head/Name="type.caption" Sample/Text="Updated 2 hours ago" Sample/Text.style=dCaptionInter Font.Kind=Ref Font/To="→ ui" Size/Value="12" Size.Kind=Value Weight.Kind=Unset Weight/Value="400" Line/Value="1.4"
+  board Head w=fill h=24 none layout=row align-items=center gap=8
+    text Name w=fill "type.heading" style=monoStrong
+    use IconButton name=Close Icon=Close w=24 h=24
+  board Sample w=fill h=hug {color.bg.well} r={radius.md} layout=row padding=10,12
+    text Text w=fill "Weekly report" style=dTitle
+  board Parts w=fill h=hug none layout=column gap=6
+    use PartRow name=Font w=fill Label="Font" Value="Plus Jakarta Sans" Kind=Menu
+    use PartRow name=Size w=fill Label="Size" Value="{font.size.lg} + 2" Kind=Formula
+    use PartRow name=Weight w=fill Label="Weight" Value="Bold · 700" Kind=Menu
+    use PartRow name=Line w=fill Label="Line height" Value="1.3"
+  text More "Letter spacing, case, decoration" style=link
+
+# A font in the list: its name in its own font, after an Aa likewise.
+# The one used now ringed, as the colour tokens' swatches are.
+component FontOption w=232 h=32 0,700 none r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+  variant Font=Inter State=Rest Aa.style=aaInter
+  variant Font=Inter State=Chosen Aa.style=aaInter {color.accent.soft} show=Ring
+  variant Font=Jakarta State=Rest Aa.style=aaJakarta
+  variant Font=Jakarta State=Chosen Aa.style=aaJakarta {color.accent.soft} show=Ring
+  variant Font=Mono State=Rest Aa.style=aaMono
+  variant Font=Mono State=Chosen Aa.style=aaMono {color.accent.soft} show=Ring
+  variant Font=Serif State=Rest Aa.style=aaSerif
+  variant Font=Serif State=Chosen Aa.style=aaSerif {color.accent.soft} show=Ring
+  variant Font=Lora State=Rest Aa.style=aaLora
+  variant Font=Lora State=Chosen Aa.style=aaLora {color.accent.soft} show=Ring
+  variant Font=Playfair State=Rest Aa.style=aaPlayfair
+  variant Font=Playfair State=Chosen Aa.style=aaPlayfair {color.accent.soft} show=Ring
+  rect Ring 2,0 32x32 none r=7 stroke={color.accent.base}/2/inner absolute hidden
+  board Box 24x24 {color.bg.well} r={radius.sm} layout=row justify-content=center align-items=center
+    text Aa "Aa" style=aaInter
+  text Name w=fill "Inter" style=ui
+
+# The font list, under the font's field: a search, the drawing's fonts,
+# then Google Fonts.
+component FontMenu w=248 h=hug 0,800 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=2 padding=4
+  variant State=Jakarta Jakarta.State=Chosen
+  variant State=None
+  board Search w=fill h=26 {color.bg.well} r={radius.md} layout=row align-items=center gap=6 padding=0,8
+    use Icon name=Lens Glyph=Search
+    text Hint w=fill "Search fonts" style=small
+  text Drawing w=fill "In this drawing" style=groupLabel
+  use FontOption name=Inter w=fill Font=Inter Name="Inter"
+  use FontOption name=Jakarta w=fill Font=Jakarta Name="Plus Jakarta Sans"
+  use FontOption name=Mono w=fill Font=Mono Name="JetBrains Mono"
+  text Google w=fill "Google Fonts · 1,912" style=groupLabel
+  use FontOption name=Fraunces w=fill Font=Serif Name="Fraunces"
+  use FontOption name=Lora w=fill Font=Lora Name="Lora"
+  use FontOption name=Playfair w=fill Font=Playfair Name="Playfair Display"
+
+# A font size or weight token in the list: Aa at its size or in its
+# weight, its name and its value.
+component SizeOption w=232 h=32 0,1200 none r={radius.sm} layout=row align-items=center gap=8 padding=0,6
+  variant Size=S13 State=Rest Aa.style=aa13
+  variant Size=S13 State=Chosen Aa.style=aa13 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=S15 State=Rest Aa.style=aa15
+  variant Size=S15 State=Chosen Aa.style=aa15 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=S18 State=Rest Aa.style=aa18
+  variant Size=S18 State=Chosen Aa.style=aa18 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=S20 State=Rest Aa.style=aa20
+  variant Size=S20 State=Chosen Aa.style=aa20 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=W400 State=Rest Aa.style=aaW400
+  variant Size=W400 State=Chosen Aa.style=aaW400 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=W500 State=Rest Aa.style=aaW500
+  variant Size=W500 State=Chosen Aa.style=aaW500 {color.accent.soft} Name.style=monoStrong show=Ring
+  variant Size=W700 State=Rest Aa.style=aaW700
+  variant Size=W700 State=Chosen Aa.style=aaW700 {color.accent.soft} Name.style=monoStrong show=Ring
+  rect Ring 2,0 40x32 none r=7 stroke={color.accent.base}/2/inner absolute hidden
+  board Box 32x24 {color.bg.well} r={radius.sm} layout=row justify-content=center align-items=center
+    text Aa "Aa" style=aa15
+  text Name w=fill "font.size.md" style=mono
+  text Value "15" style=monoMuted
+
+# The font size tokens, under the size's chip; then a value of its own.
+component SizeMenu w=248 h=hug 0,1400 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=2 padding=4
+  use SizeOption name=Sm w=fill Size=S13 Name="font.size.sm" Value="13"
+  use SizeOption name=Md w=fill Size=S15 Name="font.size.md" Value="15" State=Chosen
+  use SizeOption name=Lg w=fill Size=S18 Name="font.size.lg" Value="18"
+  use SizeOption name=Xl w=fill Size=S20 Name="font.size.xl" Value="20"
+  rect Rule w=fill h=1 {color.divider}
+  board Own w=fill h=26 none r={radius.sm} layout=row align-items=center padding=0,8
+    text Label "Use a value of its own" style=link
+
+# The font weight tokens, under the weight's tokens button: none ringed, since
+# the weight is written out.
+component WeightMenu w=248 h=hug 400,1400 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=2 padding=4
+  use SizeOption name=Regular w=fill Size=W400 Name="font.weight.regular" Value="400"
+  use SizeOption name=Medium w=fill Size=W500 Name="font.weight.medium" Value="500"
+  use SizeOption name=Bold w=fill Size=W700 Name="font.weight.bold" Value="700"
+
+# The missing font's details: what is missing, what the canvas draws
+# instead, and the two ways out.
+component FontPopup w=320 h=hug 0,1700 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=14
+  board Head w=fill h=24 none layout=row align-items=center gap=6
+    use Icon name=Mark Glyph=Warn
+    text Title w=fill "Söhne isn't available" style=uiStrong
+    use IconButton name=Close Icon=Close w=24 h=24
+  text Says w=fill "It is on neither Google Fonts nor this computer, so the canvas draws type.caption in Source Sans Pro instead, on 3 layers." style=smallFg
+  text Hint w=fill "Put its files in the fonts folder next to the drawing, or choose another font." style=small
+  rect Rule w=fill h=1 {color.divider}
+  board Fix w=fill h=hug none layout=row justify-content=end align-items=center gap=8
+    use Button name=Choose Kind=Primary Label="Choose a font"
+
+# The card on the canvas, in each state of the tokens.
+component Card w=280 h=hug 0,2000 {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=4 padding=20
+  variant State=Start
+  variant State=Serif Title.style=tTitleSerif
+  variant State=BodyLg Body.style=tBodyLg
+  variant State=BodyMedium Body.style=tBodyMedium
+  variant State=CaptionInter Caption.style=tCaptionInter
+  text Title "Weekly report" style=tTitle
+  text Body w=fill "Sales are up 12% on last week, led by the new spring range." style=tBody
+  text Caption "Updated 2 hours ago" style=tCaption
+  board Gap w=fill h=8 none
+  board Button w=hug h=36 {color.pal.teal600} r=8 layout=row align-items=center padding=0,16
+    text Label "Open report" style=tBtn

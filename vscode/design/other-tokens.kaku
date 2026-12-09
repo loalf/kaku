@@ -1,0 +1,1099 @@
+# The last kinds of token in the Tokens drawer: text case and text
+# decoration (a choice from a short list), opacity (a fraction) and
+# rotation (an angle), as a prototype to play. Open it in the preview and
+# press Play (▷), or turn on Notes and Flows to read it. It follows
+# colour-picker.kaku, type-tokens.kaku and number-tokens.kaku: a click on
+# a token's row opens the dialog its value calls for, and the eye at the
+# row's end outlines the layers that use it.
+#
+#   kaku serve other-tokens.kaku
+#   kaku other-tokens.kaku -e other-tokens.png -s 1.5
+#
+# - A choice (case, decoration) opens the list of its values, each shown
+#   as it looks, then the tokens of its kind to refer to instead. A click
+#   writes it.
+# - An opacity is drawn as a square over a checker, with a slider from 0
+#   to 100%. It is written the way the line has it: 0.4 stays a fraction,
+#   40% stays a percentage.
+# - A rotation is a dial, to turn; ⇧ snaps it to 15°.
+#
+# Stroke width and sizing are edited as radius and spacing are in
+# number-tokens.kaku: a line and a span, drawn at 2×.
+#
+# Each screen is the preview cut down to what matters here, 780x660, as
+# in number-tokens.kaku: the canvas on the left (460) with a card that
+# uses the tokens, the drawer on the right (320), the dialogs on the
+# canvas under the card (52,256). Three flows:
+#
+# - Choose a text case (text.eyebrow): from none to uppercase.
+# - Change an opacity (opacity.disabled): from 0.4 to 0.6.
+# - Turn a rotation (rotation.sticker): from -8° to 6°.
+#
+# The tokens, styles and the drawer's parts come from tokens-drawer.kaku.
+# Judge this file's lint findings alone with:
+#   kaku lint other-tokens.kaku | grep '^other-tokens'
+import "tokens-drawer.kaku"
+
+# The card on the canvas.
+style oEyebrow font={font.ui} size=12 weight=700 lh=1.3 ls=0.6 {color.pal.teal600}
+style oTitle font={font.art} size=20 weight=700 lh=1.3 {color.pal.gray900}
+style oBody font={font.ui} size=15 weight=400 lh=1.5 {color.pal.gray500}
+style oBtn font={font.ui} size=14 weight=600 lh=1.2 {color.pal.gray0}
+style oBtn2 font={font.ui} size=14 weight=600 lh=1.2 {color.pal.gray900}
+style oSticker font={font.ui} size=12 weight=700 lh=1.2 {color.pal.gray0}
+# The marks at the start of a row, and the samples in the case list.
+style markAa font={font.ui} size=11 weight=600 lh=1 {color.fg.muted}
+style sample font={font.ui} size=15 weight=500 lh=1.2 {color.fg.default}
+style sampleLink font={font.ui} size=15 weight=500 lh=1.2 {color.accent.text}
+style off typo={type.small} {color.fg.muted}
+
+page "Other kinds"
+
+note "How the last kinds of token are edited in the Tokens drawer. A click on a token's row opens the dialog its value calls for; the eye at its end outlines the layers that use it. A text case or decoration opens the list of its values, each drawn as it looks, then the tokens of its kind to refer to instead; a click writes it. An opacity is a square over a checker with a slider, written in the form its line has (0.4, or 40%). A rotation is a dial to turn. A formula or a reference shows as in number-tokens.kaku: written as it is, or the list of tokens. The dialog says which set the value is written in. Every write can be undone."
+
+# ---- Choose a text case -----------------------------------------------------
+
+board "Other list" 780x660 0,0 {color.bg.editor} layout=row start="Choose a text case"
+  note "The drawer on the last kinds of token: a section each, the number kinds of number-tokens.kaku folded under them. A case or decoration has its look as its mark (Aa, AA, an underlined U); an opacity a square over a checker; a rotation the turn."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 {color.bg.hover} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Eyebrow case" "Opens its dialog: the list of cases"
+          on Eye click go "Eyebrow shown" "Opens its eye: the layers that use it are outlined on the canvas"
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+          use Icon name=Eye Glyph=EyeOff
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Eyebrow shown" 780x660 880,0 {color.bg.editor} layout=row
+  note "text.eyebrow's eye is open: the eyebrow that uses it is outlined on the canvas, and stays outlined until the eye is shut. A click on the row opens its dialog, the list of cases."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 81,61 71x21.6 style=uses r=3
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Eyebrow case" "Opens the list of cases"
+          on Eye click go "Other list" "Shuts its eye"
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Eyebrow case" 780x660 1760,0 {color.bg.editor} layout=row
+  note "The four cases, each drawn as it looks, the one written now ringed; then the text case tokens, to refer to one instead. Pointing at a case shows it on the canvas; nothing is written until a click."
+  on key=Escape go "Eyebrow shown" "Closes the list unchanged"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 81,61 71x21.6 style=uses r=3
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=mono
+          use Icon name=Eye Glyph=Eye
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board CasePopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "text.eyebrow" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Options w=fill h=hug none layout=column gap=2
+      board None w=fill h=32 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+        rect Ring 0,0 272x32 none r={radius.sm} stroke={color.accent.base}/2/inner absolute
+        text Sample w=fill "This week" style=sample
+        text Value "none" style=monoStrong
+      board Uppercase w=fill h=32 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+        text Sample w=fill "THIS WEEK" style=sample
+        text Value "uppercase" style=monoMuted
+      board Lowercase w=fill h=32 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+        text Sample w=fill "this week" style=sample
+        text Value "lowercase" style=monoMuted
+      board Capitalize w=fill h=32 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+        text Sample w=fill "This Week" style=sample
+        text Value "capitalize" style=monoMuted
+    rect Rule w=fill h=1 {color.divider}
+    text Tokens w=fill "Or refer to a token" style=groupLabel
+    board Label w=fill h=28 none r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+      text Name w=fill "text.label" style=mono
+      text Value "uppercase" style=monoMuted
+    on Options/Uppercase click go "Eyebrow upper" "Writes case=uppercase on text.eyebrow's line"
+    on Label click "Writes {text.label}: the eyebrow then follows text.label's case"
+    on Head/Close click go "Eyebrow shown"
+
+board "Eyebrow upper" 780x660 2640,0 {color.bg.editor} layout=row
+  note "text.eyebrow is uppercase now: the canvas and its row show it, and the list closed. A text decoration is chosen the same way, from none, underline and strike-through."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow upper
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 81,61 79x21.6 style=uses r=3
+    use Toast 24,616 Msg="Wrote text.eyebrow = uppercase"
+      on Undo click go "Eyebrow shown" "Puts none back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Eyebrow case" "Opens the list again"
+          on Eye click go "Other list" "Shuts its eye"
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+# ---- Change an opacity -------------------------------------------------------
+
+board "Disabled shown" 780x660 0,760 {color.bg.editor} layout=row start="Change an opacity"
+  note "opacity.disabled's eye is open: the Share button that uses it is outlined. At 0.4 it reads as switched off, perhaps too faintly."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 203,161 78x42 style=uses r=6
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Disabled dialog" "Opens its dialog"
+          on Eye click go "Other list" "Shuts its eye"
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Disabled dialog" 780x660 880,760 {color.bg.editor} layout=row
+  note "The opacity drawn as a square over a checker, as a percentage; the field keeps the form its line has, 0.4, with what it comes to. The slider runs from 0 to 100%, with a tick for the other opacity tokens."
+  on key=Escape go "Disabled shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 203,161 78x42 style=uses r=6
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=mono
+          use Icon name=Eye Glyph=Eye
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board OpacityPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "opacity.disabled" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner clip=yes
+      rect C0_0 16,12 8x8 {color.bg.well}
+      rect C0_2 16,28 8x8 {color.bg.well}
+      rect C0_4 16,44 8x8 {color.bg.well}
+      rect C1_1 24,20 8x8 {color.bg.well}
+      rect C1_3 24,36 8x8 {color.bg.well}
+      rect C1_5 24,52 8x8 {color.bg.well}
+      rect C2_0 32,12 8x8 {color.bg.well}
+      rect C2_2 32,28 8x8 {color.bg.well}
+      rect C2_4 32,44 8x8 {color.bg.well}
+      rect C3_1 40,20 8x8 {color.bg.well}
+      rect C3_3 40,36 8x8 {color.bg.well}
+      rect C3_5 40,52 8x8 {color.bg.well}
+      rect C4_0 48,12 8x8 {color.bg.well}
+      rect C4_2 48,28 8x8 {color.bg.well}
+      rect C4_4 48,44 8x8 {color.bg.well}
+      rect C5_1 56,20 8x8 {color.bg.well}
+      rect C5_3 56,36 8x8 {color.bg.well}
+      rect C5_5 56,52 8x8 {color.bg.well}
+      rect C6_0 64,12 8x8 {color.bg.well}
+      rect C6_2 64,28 8x8 {color.bg.well}
+      rect C6_4 64,44 8x8 {color.bg.well}
+      rect C7_1 72,20 8x8 {color.bg.well}
+      rect C7_3 72,36 8x8 {color.bg.well}
+      rect C7_5 72,52 8x8 {color.bg.well}
+      rect Over 16,12 64x48 {color.pal.teal600} opacity=0.4
+      text Big 176,12 "40%" style=big
+      text Hint 176,42 "Drag the slider" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "0.4" style=mono
+        text Result "= 40%" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 103.2x4 {color.accent.base} r=2
+      rect Tick0 6.5,4 1x10 {color.fg.muted}
+      text TickLabel0 3,18 w=48 "0" style=tickLabel align=left
+      rect Tick1 161.3,4 1x10 {color.fg.muted}
+      text TickLabel1 137.8,18 w=48 "overlay" style=tickLabel align=center
+      rect Tick2 264.5,4 1x10 {color.fg.muted}
+      text TickLabel2 221,18 w=48 "100%" style=tickLabel align=right
+      circle Knob 110.2,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    on Scale/Knob click go "Disabled changed" "Drag it to 60%: the canvas follows; letting go writes 0.6, a fraction, as the line has it"
+    note Value/Field "Type 0.6 or 60%: each is written as typed. A value past 0 to 1 is not written, and the field says why."
+    on Head/Close click go "Disabled shown"
+
+board "Disabled changed" 780x660 1760,760 {color.bg.editor} layout=row
+  note "opacity.disabled is 0.6: the Share button is easier to read and still reads as off."
+  on key=Escape go "Disabled shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.6 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 203,161 78x42 style=uses r=6
+    use Toast 24,616 Msg="Wrote opacity.disabled = 0.6"
+      on Undo click go "Disabled dialog" "Puts 0.4 back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=mono
+          use Icon name=Eye Glyph=Eye
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board OpacityPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "opacity.disabled" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=72 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner clip=yes
+      rect C0_0 16,12 8x8 {color.bg.well}
+      rect C0_2 16,28 8x8 {color.bg.well}
+      rect C0_4 16,44 8x8 {color.bg.well}
+      rect C1_1 24,20 8x8 {color.bg.well}
+      rect C1_3 24,36 8x8 {color.bg.well}
+      rect C1_5 24,52 8x8 {color.bg.well}
+      rect C2_0 32,12 8x8 {color.bg.well}
+      rect C2_2 32,28 8x8 {color.bg.well}
+      rect C2_4 32,44 8x8 {color.bg.well}
+      rect C3_1 40,20 8x8 {color.bg.well}
+      rect C3_3 40,36 8x8 {color.bg.well}
+      rect C3_5 40,52 8x8 {color.bg.well}
+      rect C4_0 48,12 8x8 {color.bg.well}
+      rect C4_2 48,28 8x8 {color.bg.well}
+      rect C4_4 48,44 8x8 {color.bg.well}
+      rect C5_1 56,20 8x8 {color.bg.well}
+      rect C5_3 56,36 8x8 {color.bg.well}
+      rect C5_5 56,52 8x8 {color.bg.well}
+      rect C6_0 64,12 8x8 {color.bg.well}
+      rect C6_2 64,28 8x8 {color.bg.well}
+      rect C6_4 64,44 8x8 {color.bg.well}
+      rect C7_1 72,20 8x8 {color.bg.well}
+      rect C7_3 72,36 8x8 {color.bg.well}
+      rect C7_5 72,52 8x8 {color.bg.well}
+      rect Over 16,12 64x48 {color.pal.teal600} opacity=0.6
+      text Big 176,12 "60%" style=big
+      text Hint 176,42 "Drag the slider" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "0.6" style=mono
+        text Result "= 60%" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    board Scale w=fill h=34 none
+      rect Track 7,7 258x4 {color.bg.well} r=2
+      rect Done 7,7 154.8x4 {color.accent.base} r=2
+      rect Tick0 6.5,4 1x10 {color.fg.muted}
+      text TickLabel0 3,18 w=48 "0" style=tickLabel align=left
+      rect Tick1 161.3,4 1x10 {color.fg.muted}
+      text TickLabel1 137.8,18 w=48 "overlay" style=tickLabel align=center
+      rect Tick2 264.5,4 1x10 {color.fg.muted}
+      text TickLabel2 221,18 w=48 "100%" style=tickLabel align=right
+      circle Knob 161.8,9 7 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+    on Head/Close click go "Disabled shown"
+
+# ---- Turn a rotation ---------------------------------------------------------
+
+board "Sticker shown" 780x660 0,1520 {color.bg.editor} layout=row start="Turn a rotation"
+  note "rotation.sticker's eye is open: the New sticker that uses it is outlined."
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 284,22 68x36 style=uses r=8
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          on click go "Sticker dialog" "Opens the dial"
+          on Eye click go "Other list" "Shuts its eye"
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=monoMuted
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+
+board "Sticker dialog" 780x660 880,1520 {color.bg.editor} layout=row
+  note "A dial: drag the handle round, and the sticker turns on the canvas as it goes. 0° is up, clockwise is positive, as kaku's rotate= is."
+  on key=Escape go "Sticker shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=-8
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 284,22 68x36 style=uses r=8
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "-8°" style=mono
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board RotationPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "rotation.sticker" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=96 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      circle Dial 64,48 34 none stroke={color.divider}/1.5
+      path Tick0 "M64.0,18.0 L64.0,14.0" none stroke={color.fg.muted}/1
+      path Tick45 "M85.2,26.8 L88.0,24.0" none stroke={color.fg.muted}/1
+      path Tick90 "M94.0,48.0 L98.0,48.0" none stroke={color.fg.muted}/1
+      path Tick135 "M85.2,69.2 L88.0,72.0" none stroke={color.fg.muted}/1
+      path Tick180 "M64.0,78.0 L64.0,82.0" none stroke={color.fg.muted}/1
+      path Tick225 "M42.8,69.2 L40.0,72.0" none stroke={color.fg.muted}/1
+      path Tick270 "M34.0,48.0 L30.0,48.0" none stroke={color.fg.muted}/1
+      path Tick315 "M42.8,26.8 L40.0,24.0" none stroke={color.fg.muted}/1
+      path Hand "M64,48 L59.3,14.3" none stroke={color.accent.base}/2 cap=round
+      circle Hub 64,48 3 {color.accent.base}
+      circle Handle 59.3,14.3 6 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+      text Big 176,24 "-8°" style=big
+      text Hint 176,54 "Turn it · ⇧ 15°" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "-8" style=mono
+        text Unit "°" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    on Preview/Handle click go "Sticker changed" "Turn it to 6°; letting go writes it"
+    note Value/Field "Type degrees, or drag up and down; ⇧ steps by 15."
+    on Head/Close click go "Sticker shown"
+
+board "Sticker changed" 780x660 1760,1520 {color.bg.editor} layout=row
+  note "rotation.sticker is 6° now: the sticker leans the other way."
+  on key=Escape go "Sticker shown" "Closes the dialog"
+  board Canvas w=fill h=fill {color.bg.canvas}
+    board Card 60,40 w=280 h=hug {color.pal.gray0} r=12 shadow=0,1,3,0,#00000026 layout=column gap=12 padding=24
+      text Eyebrow "This week" style=oEyebrow
+      text Title "Weekly report" style=oTitle
+      text Body w=fill "Sales are up 12% this week." style=oBody
+      board Actions w=fill h=36 none layout=row gap=8
+        board Open w=hug h=36 {color.pal.teal600} r=4 layout=row align-items=center padding=0,16
+          text Label "Open report" style=oBtn
+        board Share w=hug h=36 {color.pal.gray100} r=4 opacity=0.4 layout=row align-items=center padding=0,16
+          text Label "Share" style=oBtn2
+    group Sticker rotate=6
+      rect Pill 290,28 56x24 {color.pal.blue600} r=12
+      text Label 290,33 w=56 "New" style=oSticker align=center
+    rect Uses 284,22 68x36 style=uses r=8
+    use Toast 24,616 Msg="Wrote rotation.sticker = 6"
+      on Undo click go "Sticker dialog" "Puts -8 back"
+  board Drawer w=320 h=fill {color.bg.raised} layout=row
+    rect Edge w=1 h=fill {color.divider}
+    board Body w=fill h=fill none layout=column
+      use DrawerHead w=fill Count="52"
+      use Filter w=fill
+      rect Rule w=fill h=1 {color.divider}
+      board Rows w=fill h=fill none layout=column padding=4
+        use SectionHead name=Textcase w=fill Label="Text case" Count="2"
+        board Eyebrow w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "Aa" style=markAa
+          text Name "text.eyebrow" style=mono
+          board Spacer w=fill h=1 none
+          text Value "none" style=monoMuted
+        board Label w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "AA" style=markAa
+          text Name "text.label" style=mono
+          board Spacer w=fill h=1 none
+          text Value "uppercase" style=monoMuted
+        use SectionHead name=Textdecoration w=fill Label="Text decoration" Count="1"
+        board Link w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none layout=row justify-content=center align-items=center
+            text Aa "U" style=markAa underline
+          text Name "text.link" style=mono
+          board Spacer w=fill h=1 none
+          text Value "underline" style=monoMuted
+        use SectionHead name=Opacity w=fill Label="Opacity" Count="2"
+        board Disabled w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.4
+          text Name "opacity.disabled" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.4" style=monoMuted
+        board Overlay w=fill h=28 r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          board Mark 16x16 none r=3 clip=yes stroke={color.divider}/1/inner
+            rect C00 0,0 4x4 {color.fg.muted} opacity=0.35
+            rect C02 0,8 4x4 {color.fg.muted} opacity=0.35
+            rect C11 4,4 4x4 {color.fg.muted} opacity=0.35
+            rect C13 4,12 4x4 {color.fg.muted} opacity=0.35
+            rect C20 8,0 4x4 {color.fg.muted} opacity=0.35
+            rect C22 8,8 4x4 {color.fg.muted} opacity=0.35
+            rect C31 12,4 4x4 {color.fg.muted} opacity=0.35
+            rect C33 12,12 4x4 {color.fg.muted} opacity=0.35
+            rect Over 0,0 16x16 {color.fg.default} opacity=0.6
+          text Name "opacity.overlay" style=mono
+          board Spacer w=fill h=1 none
+          text Value "0.6" style=monoMuted
+        use SectionHead name=Rotation w=fill Label="Rotation" Count="1"
+        board Sticker w=fill h=28 {color.accent.soft} r={radius.sm} layout=row align-items=center gap=8 padding=0,8
+          use Swatch name=Mark Kind=Rotate
+          text Name "rotation.sticker" style=mono
+          board Spacer w=fill h=1 none
+          text Value "6°" style=mono
+          use Icon name=Eye Glyph=Eye
+        use SectionHead name=Radius w=fill Label="Radius" Count="3" Open=No
+        use SectionHead name=Spacing w=fill Label="Spacing" Count="7" Open=No
+        use SectionHead name=Strokewidth w=fill Label="Stroke width" Count="2" Open=No
+        use SectionHead name=Number w=fill Label="Number" Count="2" Open=No
+  board RotationPopup 52,256 w=296 h=hug {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column gap=10 padding=12 absolute
+    board Head w=fill h=24 none layout=row align-items=center gap=8
+      text Name w=fill "rotation.sticker" style=monoStrong
+      use IconButton name=Close Icon=Close w=24 h=24
+    text Where w=fill "In the Core set: every theme changes" style=small
+    board Preview w=fill h=96 {color.bg.field} r={radius.md} stroke={color.divider}/1/inner
+      circle Dial 64,48 34 none stroke={color.divider}/1.5
+      path Tick0 "M64.0,18.0 L64.0,14.0" none stroke={color.fg.muted}/1
+      path Tick45 "M85.2,26.8 L88.0,24.0" none stroke={color.fg.muted}/1
+      path Tick90 "M94.0,48.0 L98.0,48.0" none stroke={color.fg.muted}/1
+      path Tick135 "M85.2,69.2 L88.0,72.0" none stroke={color.fg.muted}/1
+      path Tick180 "M64.0,78.0 L64.0,82.0" none stroke={color.fg.muted}/1
+      path Tick225 "M42.8,69.2 L40.0,72.0" none stroke={color.fg.muted}/1
+      path Tick270 "M34.0,48.0 L30.0,48.0" none stroke={color.fg.muted}/1
+      path Tick315 "M42.8,26.8 L40.0,24.0" none stroke={color.fg.muted}/1
+      path Hand "M64,48 L67.6,14.2" none stroke={color.accent.base}/2 cap=round
+      circle Hub 64,48 3 {color.accent.base}
+      circle Handle 67.6,14.2 6 {color.bg.field} stroke={color.accent.base}/1.5 shadow=0,1,3,0,#00000040
+      text Big 176,24 "6°" style=big
+      text Hint 176,54 "Turn it · ⇧ 15°" style=small
+    board Value w=fill h=hug none layout=row align-items=center gap=8
+      board Field w=fill h=24 {color.bg.field} r={radius.sm} stroke={color.divider}/1/inner layout=row align-items=center gap=6 padding=0,8,0,4
+        text Text w=fill "6" style=mono
+        text Unit "°" style=monoMuted
+      use IconButton name=Refer Icon=Tokens w=24 h=24
+    on Head/Close click go "Sticker shown"

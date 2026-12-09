@@ -858,7 +858,7 @@ fn mentions(query: &str) -> Vec<Found> {
 }
 
 /// Edits (insert, delete, change, swap two letters) from one word to another.
-fn distance(a: &str, b: &str) -> usize {
+pub(crate) fn distance(a: &str, b: &str) -> usize {
     let a: Vec<char> = a.chars().collect();
     let b: Vec<char> = b.chars().collect();
     let mut d = vec![vec![0; b.len() + 1]; a.len() + 1];

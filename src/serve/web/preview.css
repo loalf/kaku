@@ -578,6 +578,46 @@ body.panning * {
   right: -6px;
 }
 
+/* Where whole pins would sit on one another: a dot at the layer, grown
+   into the pin over it when pointed at, focused or open. */
+.pin-spot.dot {
+  width: 10px;
+  height: 10px;
+}
+
+.pin-spot.dot .note-pin {
+  top: -4px;
+  left: -4px;
+}
+
+.pin-spot.dot.flip .note-pin {
+  left: auto;
+  right: -4px;
+}
+
+.pin-spot.dot:not(.open) .note-pin:not(:hover, :focus-visible) {
+  top: 0;
+  left: 0;
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.pin-spot.dot:not(.open) .note-pin:not(:hover, :focus-visible) .pin-icon {
+  display: none;
+}
+
+.pin-spot.dot .overlay.pin-card {
+  top: -10px;
+  left: -10px;
+}
+
+.pin-spot.dot.flip .overlay.pin-card {
+  left: auto;
+  right: -10px;
+}
+
 .pin-card-head {
   display: flex;
   align-items: center;
@@ -1490,6 +1530,147 @@ body.drawer-open .toast {
   cursor: pointer;
 }
 
+/* A group of a long section, by name (color.gray), folded to a strip of its colours. */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 4px 0 14px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-head:hover {
+  background: var(--hover-bg);
+}
+
+.group-head:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.group-label {
+  flex: none;
+}
+
+.group-strip {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.group-strip i {
+  flex: 1;
+}
+
+.group-body {
+  margin-left: 18px;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+}
+
+.group-head .section-count {
+  margin-left: auto;
+}
+
+/* The tokens of the layer clicked on the canvas. */
+.drawer-layer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 8px 14px 0;
+  padding: 6px 4px 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-size: 12px;
+  flex: none;
+}
+
+.drawer-layer[hidden] {
+  display: none;
+}
+
+.drawer-layer-head {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.drawer-layer .icon-button {
+  width: 20px;
+  height: 20px;
+}
+
+.drawer-layer .used-layers {
+  grid-column: 1 / -1;
+}
+
+.used-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.used-layer {
+  max-width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--vscode-editor-background);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.used-layer:hover,
+.used-layer.chosen {
+  border-color: var(--accent);
+}
+
+.token-used > div + div {
+  margin-top: 4px;
+}
+
+.token-facts .link-button {
+  font-size: 12px;
+}
+
+/* A colour that refers to another: the link, and the way to a colour of its own. */
+.contrast-name {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+.grades {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.grade {
+  white-space: nowrap;
+}
+
 .section-head:hover,
 .token-row:hover {
   background: var(--hover-bg);
@@ -1505,11 +1686,11 @@ body.drawer-open .toast {
 
 .token.open {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  margin: 2px 0;
 }
 
 .token-row {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -1524,6 +1705,361 @@ body.drawer-open .toast {
 
 .token.open > .token-row:hover {
   background: none;
+}
+
+.token-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.token.editing .token-mark {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.token-end {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 60%;
+}
+
+.token-end > .token-value {
+  flex: 0 1 auto;
+  max-width: none;
+}
+
+/* At the end of a row: shut, it shows on pointing at the row; open, it stays, in the accent. Its room is kept, so nothing moves. */
+.token-eye.icon-button {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: -2px;
+  color: var(--muted);
+  visibility: hidden;
+}
+
+.token-row:hover .token-eye,
+.token-row:focus-visible .token-eye,
+.token-eye.on {
+  visibility: visible;
+}
+
+.token-eye.on {
+  color: var(--accent);
+  background: none;
+  border-color: transparent;
+}
+
+.token-row > .token-name.mono {
+  flex: 0 1 auto;
+}
+
+.token-fill {
+  flex: 1;
+  min-width: 4px;
+}
+
+.token-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.token-line > .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* After the name, only while the token has a problem: the details. */
+.token-warn {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--warn, #c69026);
+  cursor: pointer;
+}
+
+.token-warn:hover {
+  background: var(--hover-bg);
+}
+
+/* A reference or a formula in a row: → gray.500, {spacing.base} * 4. */
+.row-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  color: var(--vscode-textLink-foreground, var(--accent));
+  background: color-mix(in srgb, var(--vscode-foreground) 9%, transparent);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The open token's dialog: on the canvas, 12 left of the drawer, level with its row. */
+.token-dialog {
+  position: absolute;
+  top: 52px;
+  right: calc(100% + 12px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 296px;
+  max-height: calc(100% - 16px);
+  padding: 12px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border: 1px solid var(--raised-border);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px var(--shadow);
+  font-size: 12px;
+  user-select: text;
+}
+
+.token-dialog:focus {
+  outline: none;
+}
+
+@media (max-width: 560px) {
+  .token-dialog {
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.dialog-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dialog-where,
+.dialog-foot {
+  color: var(--muted);
+}
+
+.dialog-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog-editor,
+.dialog-problem,
+.ref-choices,
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dialog-switch {
+  align-self: flex-start;
+  font-weight: 600;
+}
+
+/* A list of tokens to refer to, or of a choice's values: the one it names ringed. */
+.ref-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.ref-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ref-option:hover,
+.ref-option:focus-visible {
+  background: var(--hover-bg);
+  outline: none;
+}
+
+.ref-option.chosen {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ref-option.chosen > .swatch,
+.ref-option.chosen > .sample-box,
+.ref-option.chosen > .glyph {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ref-option.chosen .ref-option-name {
+  font-weight: 600;
+}
+
+.ref-option[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ref-option[aria-disabled='true']:hover {
+  background: none;
+}
+
+.ref-option-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ref-option-value {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.choice-sample {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* A number token drawn small: a span, a corner. */
+.sample-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.sample-span {
+  height: 6px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.sample-corner {
+  width: 14px;
+  height: 14px;
+  border-top: 1.5px solid var(--muted);
+  border-left: 1.5px solid var(--muted);
+}
+
+/* A typography's part: its label, its value, the tokens button. */
+.part-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 24px;
+  gap: 8px;
+  align-items: center;
+}
+
+.part-label {
+  color: var(--muted);
+}
+
+.part-field > .field,
+.part-row > .seg-group {
+  min-width: 0;
+}
+
+.part-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--vscode-input-border, var(--line));
+  border-radius: 4px;
+  background: var(--vscode-input-background, var(--vscode-editor-background));
+  color: inherit;
+  cursor: pointer;
+}
+
+.part-resolved {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.field-after {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.field-caret {
+  width: 20px;
+  height: 20px;
+}
+
+.tokens-button {
+  width: 24px;
+  height: 24px;
+}
+
+.part-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+
+/* A formula's drawing: shown, not dragged. */
+.fixed {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 .token-row:focus-visible,
@@ -1545,12 +2081,10 @@ body.drawer-open .toast {
   font-size: 12px;
 }
 
-.token.open .token-name {
-  font-weight: 600;
-}
-
 .token-name.two {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   padding: 2px 0;
 }
@@ -1637,16 +2171,6 @@ body.drawer-open .toast {
   color: var(--vscode-textLink-foreground, var(--accent));
 }
 
-.token-details {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 0 10px 10px 30px;
-  font-size: 12px;
-  user-select: text;
-}
-
 .token-facts,
 .token-used,
 .field-hint,
@@ -1675,7 +2199,6 @@ body.drawer-open .toast {
   gap: 4px 12px;
 }
 
-.token-actions,
 .presets {
   display: flex;
   flex-wrap: wrap;
@@ -1695,24 +2218,6 @@ body.drawer-open .toast {
 
 .chip-button:hover {
   background: color-mix(in srgb, var(--vscode-foreground) 16%, transparent);
-}
-
-.token-editors {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.field-row {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  gap: 8px;
-  align-items: start;
-}
-
-.field-label {
-  line-height: 26px;
-  color: var(--muted);
 }
 
 .field {
@@ -1764,19 +2269,36 @@ body.drawer-open .toast {
   pointer-events: none;
 }
 
+.field {
+  overflow: hidden;
+}
+
 .field.has-ref {
   cursor: text;
 }
 
 .ref-chip {
+  flex: 0 1 auto;
+  min-width: 0;
   height: 20px;
   padding: 0 6px;
-  border: none;
+  overflow: hidden;
   border-radius: 4px;
   color: var(--vscode-textLink-foreground, var(--accent));
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   font-size: 12px;
-  cursor: pointer;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+
+.ref-go {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  margin-right: -4px;
 }
 
 .field-result {
@@ -1851,24 +2373,6 @@ body.drawer-open .toast {
   flex: 1;
 }
 
-.ref-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.swatch.pick {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  cursor: pointer;
-}
-
-.swatch.pick.chosen {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .contrast {
   display: flex;
   flex-direction: column;
@@ -1877,8 +2381,9 @@ body.drawer-open .toast {
 
 .contrast-line {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .grade {
@@ -1910,14 +2415,21 @@ body.drawer-open .toast {
 }
 
 .number-row .field {
-  width: 96px;
-  flex: none;
+  flex: 1;
+  min-width: 0;
 }
 
 .scrub {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
   cursor: ew-resize;
   color: var(--muted);
   touch-action: none;
+}
+
+.field-hint.warn {
+  color: var(--warn);
 }
 
 .field-hint {
@@ -1975,6 +2487,11 @@ body.drawer-open .toast {
   gap: 18px;
 }
 
+/* In a column the track keeps its own height. */
+.spacing-visual > .scale-track {
+  flex: none;
+}
+
 .gap-blocks {
   display: flex;
   align-items: stretch;
@@ -1989,15 +2506,24 @@ body.drawer-open .toast {
 }
 
 .gap {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   box-sizing: border-box;
   border: 1px dashed #e5489b;
   background: color-mix(in srgb, #e5489b 18%, transparent);
   color: #e5489b;
   font-size: 11px;
+}
+
+.gap-label {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .gap-handle {
@@ -2075,6 +2601,11 @@ body.drawer-open .toast {
   margin-left: -1px;
   background: var(--vscode-textLink-foreground, var(--accent));
   transform-origin: 1px 22px;
+}
+
+.preset small {
+  margin-left: 4px;
+  color: var(--muted);
 }
 
 .preset,
@@ -2190,24 +2721,19 @@ body.drawer-open .toast {
   text-overflow: ellipsis;
 }
 
-.typo-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-}
-
-.typo-grid > :first-child {
-  grid-column: 1 / -1;
-}
-
-.typo-grid .presets {
-  margin-top: 6px;
-}
-
 /* The layers that use the token pointed at: the accent, with a light wash. */
 .outline.token-use {
   border: 1.5px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* While a token is open, only the outline: its colour on the canvas reads true; while dragging, not even that. */
+.tokens-editing .outline.token-use {
+  background: none;
+}
+
+.tokens-dragging .outline.token-use {
+  display: none;
 }
 
 /* The font picker: kaku's fonts in its order, each in its own face. */
@@ -2306,12 +2832,6 @@ body.drawer-open .toast {
 .font-meta {
   flex: none;
   color: var(--muted);
-  font-size: 11px;
-}
-
-.font-trial {
-  flex: none;
-  color: var(--vscode-textLink-foreground, var(--accent));
   font-size: 11px;
 }
 
