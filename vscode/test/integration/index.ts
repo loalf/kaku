@@ -110,7 +110,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
       await vscode.commands.executeCommand('kaku.showPreviewToSide');
       const ok = await first;
       assert.ok(ok.ok, ok.error);
-      assert.ok((ok.bytes ?? 0) > 1000, `a PNG of ${ok.bytes} bytes`);
+      assert.ok((ok.bytes ?? 0) > 1000, `a picture of ${ok.bytes} bytes`);
 
       // The layer map that click-to-source uses comes with the image.
       const body = ok.layers?.layers.find((l) => l.path === 'Cooking pot/Pot/Body');
@@ -118,7 +118,8 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
         body && [body.line, body.x, body.y, body.width, body.height],
         [7, 90, 172, 220, 152],
       );
-      assert.equal(ok.layers?.scale, 2);
+      // An SVG, by default: a unit of it per canvas unit.
+      assert.equal(ok.layers?.scale, 1);
 
       // A click on it selects its line in the code, which is open.
       api.previews.select(uri, 7);

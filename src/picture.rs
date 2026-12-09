@@ -453,6 +453,8 @@ pub fn draw(
     let preview = opts.preview.filter(|_| raster);
     let scale = match preview {
         Some(px) => preview_scale(rendered.width, rendered.height, opts.scale, px),
+        // An SVG has a unit per canvas unit, whatever the scale.
+        None if opts.format == Format::Svg => 1.0,
         None => opts.scale,
     };
     let bytes = if opts.outline_text {

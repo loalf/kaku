@@ -601,6 +601,7 @@ class Preview implements vscode.Disposable {
     const doc = await this.document();
     const config = vscode.workspace.getConfiguration('kaku');
     const scale = config.get<number>('preview.scale', 2);
+    const svg = config.get<boolean>('preview.svg', true);
     const mapFile = layersFile();
     if (this.tokensOpen) {
       void this.tokens();
@@ -614,6 +615,7 @@ class Preview implements vscode.Disposable {
       scale,
       maxSize: config.get<number>('preview.maxSize', 4000),
       target: this.target,
+      svg,
     });
     this.post({ type: 'busy' });
     const started = Date.now();
@@ -630,6 +632,7 @@ class Preview implements vscode.Disposable {
         }
         this.post({
           type: 'image',
+          format: svg ? 'svg' : 'png',
           data: result.stdout.toString('base64'),
           scale,
           layers,

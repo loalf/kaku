@@ -34,10 +34,12 @@ drawings in VS Code. You get:
   click never opens it; *Go to line* does). The other way round,
   the layers of the line the cursor is on are outlined in amber with their
   size.
-- **Sharp at any zoom.** A large drawing is rendered smaller than its
-  true size (`kaku.preview.maxSize`); zoom in and the part on screen, with
-  some room around it, is rendered again at the zoom's own resolution and
-  laid over it. What was sharp stays sharp as you pan.
+- **Sharp at any zoom.** kaku sends the preview the drawing as SVG, which
+  VS Code draws at any zoom. With `kaku.preview.svg` off, kaku draws a PNG
+  instead, exactly as its exports look: a large drawing is then rendered
+  smaller than its true size (`kaku.preview.maxSize`), and zoomed in, the
+  part on screen is rendered again at the zoom's own resolution and laid
+  over it.
 - **Right-click menu.** Right-click a layer to copy a
   reference to it for an agent (its path, kind, file, line and id in one
   line), its path or its id; to export it, or the whole page or board
@@ -131,8 +133,9 @@ use a kaku at least as new as the extension.
 | `kaku.path` | `kaku` | The kaku executable |
 | `kaku.preview.updateOn` | `change` | `change` re-renders as you type; `save` only when you save |
 | `kaku.preview.delay` | `300` | How long to wait after the last change before re-rendering (ms) |
-| `kaku.preview.scale` | `2` | Render scale (2 stays sharp on high-density screens) |
-| `kaku.preview.maxSize` | `4000` | Longest side of the preview image, in pixels |
+| `kaku.preview.svg` | `true` | Send the drawing as SVG for VS Code to draw; off, kaku draws a PNG |
+| `kaku.preview.scale` | `2` | A PNG preview's render scale (2 stays sharp on high-density screens) |
+| `kaku.preview.maxSize` | `4000` | Longest side of a PNG preview, in pixels |
 | `kaku.lint.enable` | `true` | Show lint findings as problems |
 | `kaku.lint.hints` | `true` | Include hints, not only errors and warnings |
 | `kaku.fonts.download` | `true` | Let kaku download fonts it cannot find |

@@ -459,7 +459,12 @@ from Claude Code in a terminal:
 ```sh
 kaku serve drawing.kaku              # opens http://127.0.0.1:<port>/
 kaku serve drawing.kaku --port 4000 --no-open --theme Dark
+kaku serve drawing.kaku --png        # kaku draws a PNG, as exports look
 ```
+
+The page gets the drawing as SVG, which the browser draws at any zoom;
+with `--png`, kaku draws it, and draws the part on screen again as you
+zoom in.
 
 Pick the page or board and the theme, zoom and pan, and point at a layer to
 see its path. The problems badge lists lint's findings. Right-click a layer

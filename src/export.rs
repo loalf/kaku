@@ -63,11 +63,17 @@ pub fn encode(svg: &str, format: Format, scale: f64, fast: bool, fonts: Fonts) -
 }
 
 /// `svg` with its text drawn as outlines in its fonts, for viewers that do
-/// not have them. The text can no longer be selected or searched.
+/// not have them. The text can no longer be selected or searched. Written
+/// without indentation, which would make it a third larger, and with its
+/// ids prefixed, so that it can go inside a web page without taking the
+/// page's own ids.
 pub fn outline_text(svg: &str, fonts: Fonts) -> Result<String> {
     let opts = usvg::WriteOptions {
         coordinates_precision: 2,
         transforms_precision: 4,
+        indent: usvg::Indent::None,
+        attributes_indent: usvg::Indent::None,
+        id_prefix: Some("kaku-".into()),
         ..Default::default()
     };
     Ok(parse(svg, fonts)?.to_string(&opts))

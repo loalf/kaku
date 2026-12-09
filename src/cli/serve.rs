@@ -12,8 +12,14 @@ use super::args::FontArgs;
 use super::input::{is_dash, warn};
 
 /// Serve `path` on 127.0.0.1 until interrupted, and open it in the browser
-/// unless `no_open`.
-pub(crate) fn serve_cmd(path: &Path, port: u16, no_open: bool, fonts: &FontArgs) -> Result<()> {
+/// unless `no_open`; as SVG when `svg`.
+pub(crate) fn serve_cmd(
+    path: &Path,
+    port: u16,
+    no_open: bool,
+    svg: bool,
+    fonts: &FontArgs,
+) -> Result<()> {
     if is_dash(path) {
         bail!("serve redraws a file when it changes: give its path, not `-`");
     }
@@ -21,7 +27,7 @@ pub(crate) fn serve_cmd(path: &Path, port: u16, no_open: bool, fonts: &FontArgs)
         bail!("cannot read {}: no such file", path.display());
     }
     fonts.check()?;
-    let server = Server::bind(path, fonts.open_options(), port, Box::new(warn))?;
+    let server = Server::bind(path, fonts.open_options(), port, Box::new(warn))?.with_svg(svg);
     let url = server.url();
     println!("Showing {} at {url}", path.display());
     println!("It redraws when the file changes. Press Ctrl+C to stop.");

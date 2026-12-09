@@ -49,6 +49,8 @@ kaku-viewer is a [Tauri](https://tauri.app) app over the kaku library
 server and page as `kaku serve`, listening on 127.0.0.1 for its one
 drawing. Closing the window stops it. The page's files are in
 `../src/serve/web/`; `welcome/` is the window shown with no drawing open.
+The page gets the drawing as SVG and draws it; started with
+`KAKU_PNG_PREVIEW=1`, it gets a PNG kaku draws, as `kaku serve --png`.
 
 ## Building
 

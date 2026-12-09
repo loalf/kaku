@@ -134,8 +134,9 @@ fn main() -> ExitCode {
             input,
             port,
             no_open,
+            png,
             fonts,
-        }) => serve_cmd(&input, port, no_open, &fonts).map(|_| ExitCode::SUCCESS),
+        }) => serve_cmd(&input, port, no_open, !png, &fonts).map(|_| ExitCode::SUCCESS),
         Some(Command::Help { topic, spec }) => help_cmd(&topic, spec).map(|_| ExitCode::SUCCESS),
         None => run(cli).map(|_| ExitCode::SUCCESS),
     };

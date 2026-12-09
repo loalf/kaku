@@ -165,6 +165,9 @@ struct Shared {
     /// that a newer one replaced while it waited is not drawn at all.
     looks: AtomicU64,
     looking: Mutex<()>,
+    /// Send the drawing as SVG, for the page to draw, instead of a PNG
+    /// (the default).
+    svg: bool,
 }
 
 impl Server {
@@ -189,6 +192,7 @@ impl Server {
             saved: Mutex::new(HashSet::new()),
             looks: AtomicU64::new(0),
             looking: Mutex::new(()),
+            svg: true,
         });
         Ok(Server { shared, listener })
     }
@@ -199,6 +203,16 @@ impl Server {
         Arc::get_mut(&mut self.shared)
             .expect("a server not yet answering is its own")
             .saver = Some(saver);
+        self
+    }
+
+    /// Send the drawing to the page as SVG, with its text as outlines, for
+    /// the page to draw at any zoom: no PNG to rasterize, and no closer
+    /// looks to render. On unless turned off; off, it is a PNG.
+    pub fn with_svg(mut self, svg: bool) -> Server {
+        Arc::get_mut(&mut self.shared)
+            .expect("a server not yet answering is its own")
+            .svg = svg;
         self
     }
 
@@ -426,7 +440,11 @@ impl Shared {
         opts: &open::Options,
         look: Option<(Rect, f64)>,
     ) -> serde_json::Value {
+        // Closer looks are of a PNG: an SVG is as sharp at any zoom.
+        let svg = self.svg && look.is_none();
         let picture = picture::Options {
+            format: if svg { Format::Svg } else { Format::Png },
+            outline_text: svg,
             scale: look.map_or(SCALE, |(_, scale)| scale),
             preview: Some(MAX_SIZE),
             node: target.map(String::from),
@@ -462,7 +480,12 @@ impl Shared {
                         },
                     })
                 } else {
-                    serde_json::json!({ "ok": true, "data": data, "layers": drawn.layer_map() })
+                    serde_json::json!({
+                        "ok": true,
+                        "format": if svg { "svg" } else { "png" },
+                        "data": data,
+                        "layers": drawn.layer_map(),
+                    })
                 }
             }
             Ok(Err(diags)) => self.compile_error(diags),
@@ -888,6 +911,57 @@ mod tests {
             url.trim_start_matches("http://").trim_end_matches('/'),
         ));
         assert_eq!(bad["ok"], false);
+        drop(handle);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn sends_the_drawing_as_svg_with_outlined_text_or_as_a_png() {
+        let dir = std::env::temp_dir().join(format!("kaku-serve-svg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("card.kaku");
+        std::fs::write(
+            &path,
+            "board Card 200x100 #FFFFFF\n  text Title 10,10 \"Hello\" size=16\n",
+        )
+        .unwrap();
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {})).unwrap();
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+        let drawn = body(&get(&url, "/api/render", &host));
+        assert_eq!(drawn["ok"], true, "{drawn}");
+        assert_eq!(drawn["format"], "svg");
+        let svg = base64::engine::general_purpose::STANDARD
+            .decode(drawn["data"].as_str().unwrap())
+            .unwrap();
+        let svg = String::from_utf8(svg).unwrap();
+        assert!(svg.starts_with("<svg"), "{svg}");
+        assert!(!svg.contains("<text"), "the text is outlines: {svg}");
+        // A unit of the SVG is a canvas unit, whatever the scale.
+        assert_eq!(drawn["layers"]["scale"], 1.0);
+        assert_eq!(drawn["layers"]["width"], 200.0);
+        drop(handle);
+
+        let server = Server::bind(&path, open::Options::default(), 0, Box::new(|_| {}))
+            .unwrap()
+            .with_svg(false);
+        let url = server.url();
+        let host = url
+            .trim_start_matches("http://")
+            .trim_end_matches('/')
+            .to_string();
+        let handle = server.spawn();
+        let drawn = body(&get(&url, "/api/render", &host));
+        assert_eq!(drawn["format"], "png");
+        let png = base64::engine::general_purpose::STANDARD
+            .decode(drawn["data"].as_str().unwrap())
+            .unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        assert_eq!(drawn["layers"]["scale"], SCALE);
         drop(handle);
         std::fs::remove_dir_all(&dir).ok();
     }

@@ -446,6 +446,7 @@
     if (r.ok) {
       send({
         type: 'image',
+        format: r.format,
         data: r.data,
         scale: r.layers?.scale,
         layers: r.layers,

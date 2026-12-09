@@ -201,11 +201,16 @@ fn show(app: &AppHandle, path: &Path) {
     static NEXT: AtomicUsize = AtomicUsize::new(1);
     let label = format!("drawing-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let warn = Box::new(|w: &str| eprintln!("warning: {w}"));
+    // The drawing as SVG, for the webview to draw; KAKU_PNG_PREVIEW=1 has
+    // kaku draw a PNG instead, as exports look.
+    let svg = std::env::var_os("KAKU_PNG_PREVIEW").is_none_or(|v| v != "1");
     let server = match Server::bind(&path, opts, 0, warn) {
-        Ok(s) => s.with_saver(Box::new(Dialogs {
-            app: app.clone(),
-            label: label.clone(),
-        })),
+        Ok(s) => s
+            .with_saver(Box::new(Dialogs {
+                app: app.clone(),
+                label: label.clone(),
+            }))
+            .with_svg(svg),
         Err(e) => return error(app, &format!("Cannot show {}: {e:#}.", path.display())),
     };
     let url = server.url().parse().expect("the server's address is a URL");

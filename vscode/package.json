@@ -153,13 +153,18 @@
           "default": 2,
           "minimum": 0.25,
           "maximum": 8,
-          "description": "Scale the preview is rendered at (2 stays sharp on high-density screens)."
+          "description": "Scale a PNG preview is rendered at (2 stays sharp on high-density screens), with kaku.preview.svg off."
         },
         "kaku.preview.maxSize": {
           "type": "number",
           "default": 4000,
           "minimum": 16,
-          "description": "Longest side of the preview image in pixels; larger drawings are rendered smaller."
+          "description": "Longest side of a PNG preview in pixels, with kaku.preview.svg off; larger drawings are rendered smaller."
+        },
+        "kaku.preview.svg": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Send the preview the drawing as SVG, for VS Code to draw: quick to redraw, and sharp at any zoom. Turn off to have kaku draw a PNG instead, exactly as its exports look (`#kaku.preview.scale#` and `#kaku.preview.maxSize#` then apply)."
         },
         "kaku.lint.enable": {
           "type": "boolean",

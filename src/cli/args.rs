@@ -561,6 +561,12 @@ pub(crate) enum Command {
         /// Don't open the browser; only print the address.
         #[arg(long = "no-open")]
         no_open: bool,
+        /// Send the page the drawing as a PNG kaku draws, instead of an SVG
+        /// for the browser to draw: slower to redraw, and sharp when zoomed
+        /// in only once kaku has drawn that part again, but exactly as
+        /// kaku's exports look.
+        #[arg(long)]
+        png: bool,
         #[command(flatten)]
         fonts: FontArgs,
     },

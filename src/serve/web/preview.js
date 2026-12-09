@@ -189,6 +189,10 @@
       laidOut = view.factor;
       image.style.width = `${Math.max(1, w * view.factor)}px`;
       image.style.height = `${Math.max(1, h * view.factor)}px`;
+      if (vectorEl) {
+        vectorEl.style.width = image.style.width;
+        vectorEl.style.height = image.style.height;
+      }
       zoomLevel.textContent = `${Math.round(view.factor * 100)}%`;
       drawMarks();
     }
@@ -271,10 +275,58 @@
   /** The request in flight (`id`), and the render it must belong to (`gen`). */
   let patchAsk = { id: 0, gen: 0 };
   let patchTimer;
+  /** How long a new picture is held for its closer look, at most (see `hold`). */
+  const HOLD_MS = 2000;
+  /** The picture held: its message, the look asked for (`id`), its density, and the timer that gives up on it. */
+  let held;
+  let heldIds = 0;
 
-  /** Device pixels the picture has per canvas unit. */
+  /** Whether the picture is an SVG, which the webview draws sharp at any zoom. */
+  let vector = false;
+  /** The SVG picture, drawn in the page over the (then invisible) image. */
+  let vectorEl;
+
+  /** An SVG sent as base64, as an element of this page; none if it doesn't parse. */
+  function parseSvg(data) {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const doc = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName !== 'svg' || doc.querySelector('parsererror')) {
+      return undefined;
+    }
+    // Sized by the page: its own size becomes the area it shows.
+    if (!svg.hasAttribute('viewBox')) {
+      svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width')} ${svg.getAttribute('height')}`);
+    }
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    // One group with all of it, for play's screens to show parts of.
+    const all = doc.createElementNS(svg.namespaceURI, 'g');
+    all.id = 'preview-drawing';
+    while (svg.firstChild) {
+      all.append(svg.firstChild);
+    }
+    svg.append(all);
+    svg.setAttribute('class', 'vector');
+    svg.setAttribute('aria-hidden', 'true');
+    return document.importNode(svg, true);
+  }
+
+  /** Show `svg` over the image, in place of the last one; none puts the image back. */
+  function setVector(svg) {
+    vectorEl?.remove();
+    vectorEl = svg;
+    frame.classList.toggle('vector', !!svg);
+    if (svg) {
+      svg.style.width = image.style.width;
+      svg.style.height = image.style.height;
+      frame.insertBefore(svg, marks);
+    }
+  }
+
+  /** Device pixels the picture has per canvas unit: as many as wanted for an SVG. */
   function pictureDensity() {
-    return image.naturalWidth / size().w;
+    return vector ? Infinity : image.naturalWidth / size().w;
   }
 
   /** Device pixels per canvas unit that the zoom shows. */
@@ -359,7 +411,8 @@
    */
   function schedulePatch(now = false) {
     clearTimeout(patchTimer);
-    if (!caps.detail || !map || !image.naturalWidth || play) {
+    // A held picture's look is on its way, and asking for another would cancel it.
+    if (!caps.detail || !map || !image.naturalWidth || play || held) {
       return;
     }
     const area = visibleArea();
@@ -378,9 +431,27 @@
   }
 
   function askPatch() {
+    const look = lookFor();
+    if (look) {
+      patchAsk = { id: patchAsk.id + 1, gen: patchAsk.gen, wanted: look.wanted };
+      postLook(look, patchAsk.id, patchAsk.gen);
+    }
+  }
+
+  function postLook(look, id, gen) {
+    const r = look.area;
+    vscode.postMessage({ type: 'detail', id, gen, x: r.x, y: r.y, w: r.w, h: r.h, scale: look.scale });
+  }
+
+  /**
+   * The closer look the view wants: the area on the stage and room around
+   * it, the density it is wanted at, and the scale it can have. None when
+   * the picture is sharp enough.
+   */
+  function lookFor() {
     const area = visibleArea();
     if (!area) {
-      return;
+      return undefined;
     }
     const { w, h } = size();
     const wanted = neededDensity();
@@ -399,10 +470,9 @@
     }
     const scale = Math.min(wanted, Math.sqrt(PATCH_PIXELS / (r.w * r.h)), PATCH_SIDE / Math.max(r.w, r.h));
     if (scale <= pictureDensity() * 1.05) {
-      return;
+      return undefined;
     }
-    patchAsk = { id: patchAsk.id + 1, gen: patchAsk.gen, wanted };
-    vscode.postMessage({ type: 'detail', id: patchAsk.id, gen: patchAsk.gen, x: r.x, y: r.y, w: r.w, h: r.h, scale });
+    return { area: r, wanted, scale };
   }
 
   /** A patch from the host: lay it over the picture if it is still the one asked for. */
@@ -441,6 +511,113 @@
       schedulePatch();
     };
     el.src = `data:image/png;base64,${m.data}`;
+  }
+
+  // ---- A new picture over closer looks --------------------------------------
+  // Zoomed in further than a new picture is sharp (as when a token is tried),
+  // showing it at once would blur the stage until its closer look came, and
+  // then sharpen it, a little apart: the drawing would seem to shake. The
+  // picture is held instead, its closer look asked for, and the two shown
+  // together. Only when the drawing keeps its size, so that the look the
+  // view asks for now fits the new picture; and for a while at most.
+
+  /** Whether to hold picture message `m` until its closer look comes. */
+  function holds(m) {
+    const next = m.layers;
+    if (m.format === 'svg' || !caps.detail || play || !map || !next || !patches.length) {
+      return false;
+    }
+    if (next.x !== map.x || next.y !== map.y || next.width !== map.width || next.height !== map.height) {
+      return false;
+    }
+    return (next.scale || m.scale || 1) < neededDensity() * 0.98;
+  }
+
+  /** Hold `m` and ask for its closer look; false when the view wants none. */
+  function hold(m) {
+    const look = lookFor();
+    if (!look) {
+      return false;
+    }
+    clearTimeout(patchTimer);
+    const h = { id: ++heldIds, m, wanted: look.wanted };
+    h.timer = setTimeout(() => {
+      if (held === h) {
+        release();
+      }
+    }, HOLD_MS);
+    held = h;
+    postLook(look, h.id, -2);
+    return true;
+  }
+
+  /** The held picture's closer look: once decoded, show the two together. */
+  function takeHeld(d) {
+    const h = held;
+    if (!h || d.id !== h.id || !d.area) {
+      return;
+    }
+    const el = document.createElement('img');
+    el.className = 'patch';
+    el.alt = '';
+    el.onload = () => {
+      if (held === h) {
+        release({ x: d.area.x, y: d.area.y, w: d.area.width, h: d.area.height, wanted: h.wanted, el });
+      }
+    };
+    el.src = `data:image/png;base64,${d.data}`;
+  }
+
+  /** Show the held picture, with `patch` over it when its look came. */
+  function release(patch) {
+    const h = held;
+    held = undefined;
+    clearTimeout(h.timer);
+    showImage(h.m, patch);
+  }
+
+  /** Show picture message `m`; a held one's `patch` replaces the patches as it appears. */
+  function showImage(m, patch) {
+    const vectorNext = m.format === 'svg';
+    const svg = vectorNext ? parseSvg(m.data) : undefined;
+    // The map knows the scale the image really has (a large drawing is
+    // shrunk to the maximum size); the setting is the fallback.
+    map = m.layers;
+    scale = (map && map.scale) || m.scale || 1;
+    renderMs = m.ms;
+    showHover(undefined);
+    if (!patch) {
+      dropPatches();
+    }
+    sharp = new Map();
+    playAsk = { id: playAsk.id + 1 };
+    image.onload = () => {
+      setVector(svg);
+      if (patch) {
+        // Until now the old patches covered the stage: the new picture is
+        // never seen without its own.
+        dropPatches();
+        patches = [patch];
+        frame.insertBefore(patch.el, marks);
+      }
+      frame.hidden = false;
+      empty.hidden = true;
+      $('zoombar').hidden = false;
+      renderedAt = Date.now();
+      paintMinimap();
+      // The drawing may have another size: lay everything out again.
+      laidOut = undefined;
+      layout();
+      schedulePatch(true);
+      drawDims();
+      drawer.mapChanged();
+      setStatus('check', `Rendered in ${renderMs} ms`);
+      if (play) {
+        drawPlay();
+      }
+    };
+    vector = vectorNext;
+    image.src = `data:image/${vector ? 'svg+xml' : 'png'};base64,${m.data}`;
   }
 
   // ---- Layers --------------------------------------------------------------
@@ -1351,15 +1528,35 @@
     const img = document.createElement('img');
     img.alt = '';
     img.hidden = true;
-    el.append(canvas, img);
-    return { el, canvas, img };
+    // An SVG picture's part, drawn from the one in the page.
+    const vec = document.createElementNS(SVG, 'svg');
+    vec.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(SVG, 'use');
+    use.setAttribute('href', '#preview-drawing');
+    vec.append(use);
+    el.append(canvas, img, vec);
+    return { el, canvas, img, vec };
   }
 
-  /** Draw a screen cut from the picture, and its sharp render over it when there is one. */
+  /**
+   * Draw a screen cut from the picture, and its sharp render over it when
+   * there is one. An SVG picture's screen is the part of the one in the
+   * page, drawn by the page as it is (not through the image, in which
+   * WebKit misplaces shadows), sharp at any size.
+   */
   function paintShot(sh) {
     const l = sh.layer;
     const k = sh.k;
     place(sh.el, { x: sh.x, y: sh.y, w: l.width * k, h: l.height * k });
+    sh.vec.style.display = vectorEl ? '' : 'none';
+    sh.canvas.hidden = !!vectorEl;
+    if (vectorEl) {
+      sh.img.hidden = true;
+      sh.vec.setAttribute('viewBox', `${l.x - map.x} ${l.y - map.y} ${l.width} ${l.height}`);
+      sh.vec.style.width = `${l.width * k}px`;
+      sh.vec.style.height = `${l.height * k}px`;
+      return;
+    }
     const dpr = window.devicePixelRatio || 1;
     const c = sh.canvas;
     c.width = Math.max(1, Math.round(l.width * k * dpr));
@@ -1921,39 +2118,25 @@
           setStatus('spinner', 'Rendering…');
         }
         break;
-      case 'image':
-        // The map knows the scale the image really has (a large drawing is
-        // shrunk to the maximum size); the setting is the fallback.
-        map = m.layers;
-        scale = (map && map.scale) || m.scale || 1;
-        renderMs = m.ms;
-        showHover(undefined);
-        dropPatches();
-        sharp = new Map();
-        playAsk = { id: playAsk.id + 1 };
-        image.onload = () => {
-          frame.hidden = false;
-          empty.hidden = true;
-          $('zoombar').hidden = false;
-          renderedAt = Date.now();
-          paintMinimap();
-          // The drawing may have another size: lay everything out again.
-          laidOut = undefined;
-          layout();
-          schedulePatch(true);
-          drawDims();
-          drawer.mapChanged();
-          setStatus('check', `Rendered in ${renderMs} ms`);
-          if (play) {
-            drawPlay();
-          }
-        };
-        image.src = `data:image/png;base64,${m.data}`;
+      case 'image': {
+        // A newer picture replaces one held.
+        if (held) {
+          clearTimeout(held.timer);
+          held = undefined;
+        }
+        if (!(holds(m) && hold(m))) {
+          showImage(m);
+        }
         $('error').hidden = true;
         showStale(false);
         body.classList.remove('busy', 'failed');
         break;
+      }
       case 'error': {
+        // The last picture that rendered is still the one to show.
+        if (held) {
+          release();
+        }
         const place = m.place;
         $('error-where').textContent = place
           ? `${place.file}${place.count > 1 ? ` · ${place.count - 1} more` : ''}`
@@ -1978,6 +2161,8 @@
       case 'detail':
         if (m.gen === -1) {
           takeSharp(m);
+        } else if (m.gen === -2) {
+          takeHeld(m);
         } else {
           takePatch(m);
         }

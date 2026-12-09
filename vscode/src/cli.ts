@@ -21,6 +21,8 @@ export interface RenderOptions extends CommonOptions {
   layersFile?: string;
   /** Only this area, as `X,Y,WxH` in canvas units (`--crop`): a closer look. */
   crop?: string;
+  /** SVG with its text as outlines, for the webview to draw, instead of a PNG. */
+  svg?: boolean;
 }
 
 export interface LintOptions extends CommonOptions {
@@ -43,9 +45,14 @@ function common(o: CommonOptions): string[] {
 
 /** Render the text on stdin to a PNG on stdout. */
 export function renderArgs(o: RenderOptions): string[] {
-  const args = ['-', ...common(o), '-e', '-', '-t', 'png', '-s', String(o.scale), '-b', 'none'];
-  // --preview caps the longest side and compresses fast: right for a preview.
-  args.push(`--preview=${Math.max(16, Math.round(o.maxSize))}`);
+  const args = ['-', ...common(o), '-e', '-', '-b', 'none'];
+  if (o.svg) {
+    // The webview draws it at any size: no scale, nor a largest one.
+    args.push('-t', 'svg', '--outline-text');
+  } else {
+    // --preview caps the longest side and compresses fast: right for a preview.
+    args.push('-t', 'png', '-s', String(o.scale), `--preview=${Math.max(16, Math.round(o.maxSize))}`);
+  }
   if (o.target) {
     args.push('-n', o.target);
   }

@@ -56,8 +56,13 @@ test('render reads stdin and writes a capped PNG to stdout', () => {
   });
   assert.deepEqual(args, [
     '-', '--stdin-filename', '/d/pot.kaku', '--theme', 'Dark', '--no-font-download',
-    '-e', '-', '-t', 'png', '-s', '2', '-b', 'none', '--preview=4000', '-n', 'abc',
+    '-e', '-', '-b', 'none', '-t', 'png', '-s', '2', '--preview=4000', '-n', 'abc',
   ]);
+});
+
+test('render writes an SVG with outlined text, at no scale or size, when asked to', () => {
+  const args = renderArgs({ fileName: 'a.kaku', themes: [], fontDownload: true, scale: 2, maxSize: 4000, svg: true });
+  assert.deepEqual(args.slice(3), ['-e', '-', '-b', 'none', '-t', 'svg', '--outline-text']);
 });
 
 test('render asks for the layer map when given a file for it', () => {

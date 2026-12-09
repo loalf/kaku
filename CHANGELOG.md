@@ -6,6 +6,18 @@ version number.
 
 ## Unreleased
 
+- The preview (VS Code, `kaku serve` and kaku-viewer) gets the drawing as
+  SVG, with its text as outlines, and draws it itself: a change, a theme
+  or a token tried shows several times sooner on large drawings, and the
+  drawing is sharp at any zoom without kaku drawing it again. The PNG kaku
+  draws, exactly as exports look, is still there: `kaku serve --png`, the
+  `kaku.preview.svg` setting off, or `KAKU_PNG_PREVIEW=1` for kaku-viewer.
+- With the PNG preview zoomed in, a new picture (a token tried, say) is
+  shown with its sharp close-up at once, not blurry first and then
+  sharpened a little apart.
+- `--outline-text` SVG is written without indentation, a third smaller or
+  more, and its ids start with `kaku-`.
+
 ## 0.3.0 — 2026-12-09
 
 - With Notes on, a note's pin stays at its layer at every zoom: where
