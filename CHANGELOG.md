@@ -6,6 +6,8 @@ version number.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-09
+
 - The preview (VS Code, `kaku serve` and kaku-viewer) gets the drawing as
   SVG, with its text as outlines, and draws it itself: a change, a theme
   or a token tried shows several times sooner on large drawings, and the
