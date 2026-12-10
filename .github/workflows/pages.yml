@@ -1,20 +1,12 @@
-# Builds the website (site/build.py) and publishes it on GitHub Pages, at
-# https://loalf.github.io/kaku/. The docs pages come from README.md,
-# docs/*.md and CHANGELOG.md; the gallery is rendered with the latest
-# released kaku. Needs Settings › Pages › Source set to "GitHub Actions".
+# The website is at https://trykaku.xyz/ (see site/README.md). This publishes
+# the pages that send its old address, https://loalf.github.io/kaku/, there.
 name: Pages
 
 on:
   push:
     branches: [master]
     paths:
-      - README.md
-      - CHANGELOG.md
-      - Cargo.toml
-      - docs/**
-      - site/**
-      - src/serve/web/**
-      - claude-plugin/skills/kaku/examples/**
+      - site/redirects.py
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -30,23 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # "Last changed" on each docs page comes from git log
-
-      - name: Install kaku (latest release)
-        run: |
-          curl -fsSL https://github.com/loalf/kaku/releases/latest/download/kaku-x86_64-unknown-linux-musl.tar.gz | tar xz
-          echo "$PWD/kaku-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
-
-      # The fonts the gallery's drawings use, downloaded once.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/kaku
-          key: kaku-fonts-${{ github.run_id }}
-          restore-keys: kaku-fonts-
-
-      - run: python3 site/build.py --kaku kaku
-
+      - run: python3 site/redirects.py site/dist
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

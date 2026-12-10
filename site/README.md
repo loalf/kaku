@@ -1,6 +1,6 @@
 # The kaku website
 
-The source of https://loalf.github.io/kaku/: the docs, the examples
+The source of https://trykaku.xyz/: the docs, the examples
 gallery and a home page.
 
 ```sh
@@ -30,8 +30,8 @@ just site-serve    # build it and serve it at http://127.0.0.1:8000/
   uses `target/release/kaku` if you built it, else `kaku` on your `PATH`;
   `--kaku PATH` picks another, and `--no-render` uses the committed PNGs.
 - **Each example opens in the preview** of VS Code and `kaku serve`, with
-  Notes, Flows and Play, at `examples/<slug>/`. GitHub Pages can't run
-  kaku, so the build runs `kaku serve` on each drawing and saves its
+  Notes, Flows and Play, at `examples/<slug>/`. The site is only
+  files, so the build runs `kaku serve` on each drawing and saves its
   answers (every page and board, in every theme) as files that
   `src/serve/web/host.js` reads instead. Zooming in doesn't sharpen there,
   and nothing exports. With `--no-render` the cards link to the source.
@@ -39,26 +39,26 @@ just site-serve    # build it and serve it at http://127.0.0.1:8000/
   `src/style.css` and `src/site.js`.
 
 `build.py` needs only Python 3, with no packages. Every link it writes is
-relative, so the site works under `/kaku/` and from a local server alike.
+relative, so the site works under any path and from a local server alike.
 
 ## Publishing
 
-`.github/workflows/pages.yml` builds and deploys the site on every push to
-`master` that changes the docs, the site or the examples, with the latest
-released kaku rendering the gallery. It needs the repository's
-*Settings › Pages › Source* set to **GitHub Actions**.
-
-### As a container
-
-`Dockerfile` builds the same site for https://trykaku.xyz/ and serves it with
-nginx (`nginx.conf`); Coolify runs it. `SITE_URL` is a build argument: the
-404 page and the social image need to know where the site is
-(`build.py --url`). To try it:
+Coolify builds `Dockerfile` and serves the site with nginx (`nginx.conf`) on
+every push to `master` that changes the docs, the site or the examples. Its
+settings are in the private repository `loalf/coolify-host`. To try the
+container:
 
 ```sh
 docker build -f site/Dockerfile -t kaku-site .
 docker run --rm -p 8080:80 kaku-site    # http://127.0.0.1:8080/
 ```
 
-Both builds use the latest *released* kaku. A push that is also a release
-builds before its binaries are out, so build the site again after a release.
+The gallery is rendered with the latest *released* kaku. The push of a
+release's commit builds the site before its binaries are out, so
+`release.yml` has Coolify build it again, without the cache, once they are.
+It needs the repository secret `COOLIFY_DEPLOY_TOKEN`, a Coolify API token
+with only the *deploy* permission.
+
+The site used to be at https://loalf.github.io/kaku/. `redirects.py` writes
+the pages that send each old address to the new one, and
+`.github/workflows/pages.yml` publishes them on GitHub Pages.
