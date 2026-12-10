@@ -27,10 +27,10 @@ how they fit together, how to check a change and how to release.
 | `viewer/` | kaku-viewer, the Mac app (Tauri, over the library and `src/serve/`); its own crate, with its own lockfile |
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
-| `site/` | The website (GitHub Pages): its designs in `.kaku` (`design/`) and `build.py`, which makes it from the docs (see `site/README.md`) |
+| `site/` | The website, https://trykaku.xyz/: its designs in `.kaku` (`design/`) and `build.py`, which makes it from the docs (see `site/README.md`) |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
 | `kaku.rb` | The Homebrew formula, which each release fills in and writes to `loalf/homebrew-tap` |
-| `.github/workflows/` | `ci.yml` (every push and pull request), `release.yml` (version tags) and `pages.yml` (the website) |
+| `.github/workflows/` | `ci.yml` (every push and pull request), `release.yml` (version tags) and `pages.yml` (redirects from the website's old address) |
 
 ## Setting up
 
@@ -140,7 +140,9 @@ every version, then:
   the kaku-viewer cask from `viewer/kaku-viewer.rb`, with the release's
   version and its files' checksums (both need the `HOMEBREW_TAP_TOKEN`
   secret). The formula installs the release's binaries, so `brew install`
-  doesn't build kaku; `brew install --HEAD` builds `master` with Rust.
+  doesn't build kaku; `brew install --HEAD` builds `master` with Rust;
+- has the website built again, so that its examples are drawn with the new
+  kaku (needs the `COOLIFY_DEPLOY_TOKEN` secret; see `site/README.md`).
 
 Running the workflow by hand (Actions › Release › Run workflow) builds
 everything without releasing; given a release's tag, it publishes that

@@ -6,7 +6,8 @@
 # - the extension on the VS Code Marketplace;
 # - the Homebrew formula (which installs the binaries above, rather than
 #   building kaku) and cask in loalf/homebrew-tap pointed at the tag, so
-#   `brew upgrade` picks them up.
+#   `brew upgrade` picks them up;
+# - the website, built again with the new kaku.
 #
 # The tag must match the version that every part states (Cargo.toml,
 # kaku-viewer, the VS Code extension, the Figma plugin and the Claude Code
@@ -20,7 +21,9 @@
 #
 # Needs the repository secret HOMEBREW_TAP_TOKEN: a personal access token
 # that can write to loalf/homebrew-tap (fine-grained: Contents read and
-# write on that repository only).
+# write on that repository only). COOLIFY_DEPLOY_TOKEN, a Coolify API token
+# with only the deploy permission, builds the website; without it that step
+# is skipped.
 name: Release
 
 on:
@@ -239,6 +242,27 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/* \
               --title "kaku ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
           fi
+
+  # The website draws its examples with the latest released kaku, and the push
+  # of the release's commit built it before these binaries were out. The commit
+  # is the same, so only a forced build (without the cache) downloads them.
+  site:
+    if: github.ref_type == 'tag'
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build the website again
+        env:
+          TOKEN: ${{ secrets.COOLIFY_DEPLOY_TOKEN }}
+          APP: tqkthr10a9fkphpalgpbjmf4 # kaku-site in Coolify
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "::warning::COOLIFY_DEPLOY_TOKEN is not set: rebuild the website by hand, without the cache"
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 --max-time 60 \
+            --request POST --header "Authorization: Bearer $TOKEN" \
+            "https://cloud.yelloware.xyz/api/v1/deploy?uuid=$APP&force=true"
 
   # The VS Code Marketplace trusts this workflow through trusted
   # publishing: GitHub vouches for the run with an OIDC token, so no access

@@ -1,4 +1,4 @@
-# The website as a container: built as pages.yml does, served by nginx.
+# The website as a container: built by build.py, served by nginx.
 #
 #     docker build -f site/Dockerfile -t kaku-site .
 #     docker run --rm -p 8080:80 kaku-site
@@ -12,8 +12,9 @@ COPY . .
 ARG SITE_URL=https://trykaku.xyz/
 # - "Last changed" on each docs page comes from git log, and Coolify removes
 #   .git before it builds, so fetch the history (without file contents).
-# - kaku is the latest release. It is downloaded in the same step as the
-#   build, so that a cached layer never keeps an old one.
+# - kaku is the latest release, downloaded in the same step as the build: any
+#   change to the repository gets it again. After a release with no change,
+#   build with --no-cache (release.yml does).
 # - The fonts the gallery's drawings use stay in a cache between builds.
 RUN --mount=type=cache,target=/root/.cache/kaku \
     set -eu; \

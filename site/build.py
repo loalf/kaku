@@ -24,8 +24,8 @@ Pages:
   docs/<page>/index.md     the same page as Markdown
   search.json              the search index (⌘K)
 
-Every link is relative, so the site works under /kaku/ on GitHub Pages and
-from a local server alike. The build fails on a broken internal link or
+Every link is relative, so the site works under any path and from a local
+server alike. The build fails on a broken internal link or
 anchor, and when a section PAGES names is gone from the docs.
 """
 
@@ -49,8 +49,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 REPO = "https://github.com/loalf/kaku"
 # Where the site is served (--url); only 404.html and og:image need it.
-URL = "https://loalf.github.io/kaku/"
-BASE = "/kaku/"  # the path of URL
+URL = "https://trykaku.xyz/"
+BASE = "/"  # the path of URL
 
 # What's new, shown above the headline while the version is current.
 NEWS = {"0.1.12": "one drawing can import another"}
