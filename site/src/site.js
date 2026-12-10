@@ -1,4 +1,4 @@
-// The kaku website: theme switch, copy buttons, menus, install tabs,
+// The kaku website: theme switch, copy buttons, the film, menus, install tabs,
 // gallery filters, "On this page" highlighting and search (⌘K).
 (() => {
   const html = document.documentElement;
@@ -29,6 +29,17 @@
       if (b.classList.contains("copy")) b.textContent = "Copy";
     }, 1600);
   });
+
+  // ---- The film: its poster is the play button, then the browser's controls.
+  const film = $(".film-frame video");
+  if (film) {
+    const play = $(".film-play");
+    film.controls = false;
+    play.hidden = false;
+    const started = () => { play.hidden = true; film.controls = true; };
+    play.addEventListener("click", () => { started(); film.focus(); film.play().catch(() => {}); });
+    film.addEventListener("play", started);
+  }
 
   // ---- The nav's menu (small screens).
   const menuBtn = $(".menu-btn");

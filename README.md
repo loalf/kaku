@@ -9,6 +9,8 @@ colours, so people and language models can write it by hand; components,
 flex and grid layouts, variants and design tokens make it fit for real
 design work (see [Drawing with .kaku](#drawing-with-kaku)).
 
+[![Watch the film, 2:33: a coding agent draws a new app screen with kaku, then builds it](site/film/poster.jpg)](https://trykaku.xyz/#film)
+
 The `kaku` tool renders drawings to PNG, JPEG, WebP, PDF or SVG on your
 machine, checks them for likely mistakes, and describes them as text for a
 language model to read. Drawings also go to the design tools people edit

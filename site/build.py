@@ -48,8 +48,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 REPO = "https://github.com/loalf/kaku"
+HOME = "https://trykaku.xyz/"  # the address README.md links to
 # Where the site is served (--url); only 404.html and og:image need it.
-URL = "https://trykaku.xyz/"
+URL = HOME
 BASE = "/"  # the path of URL
 
 # What's new, shown above the headline while the version is current.
@@ -673,9 +674,13 @@ class Site:
     # -- links
 
     def resolve(self, url, page_slug, root):
+        if url.startswith(HOME):  # a link to this site
+            return root + url[len(HOME):]
         if not url.startswith("repo:"):
             return url
         path, _, frag = url[5:].partition("#")
+        if path.startswith("site/film/"):
+            return f"{root}assets/film/{path[len('site/film/'):]}"
         if path in FILE_PAGE:
             if not frag:
                 return self.page_url(FILE_PAGE[path], None, page_slug, root)
@@ -1086,6 +1091,7 @@ class Site:
             shutil.copy(ROOT / f"docs/logo/kaku-icon-{size}.png", assets / f"kaku-icon-{size}.png")
         for f in sorted((SITE / "design" / "assets").glob("tabooki-*.png")):
             shutil.copy(f, assets / f.name)
+        shutil.copytree(SITE / "film", assets / "film", ignore=shutil.ignore_patterns(".*"))
         (self.out / ".nojekyll").write_text("")
         print("rendering the gallery" + ("" if self.render else " (committed images, --no-render)"))
         imgs = self.images()

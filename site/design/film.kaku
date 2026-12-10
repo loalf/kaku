@@ -1,0 +1,22 @@
+# The film's poster, 1920x1080: on the home page before the film plays, and
+# in README.md, where it links to the home page. It is the same in Light and
+# Dark, like the film.
+#
+#   kaku site/design/film.kaku -e site/film/poster.jpg
+#
+# Left: the film's title and the button, from the 160 margin. Right: two
+# screens of the app in the film, cut by the bottom edge.
+palette paper=#FBF7EF night=#17171C seal=#C8322A soft=#B8B0A2 white=#FFFFFF
+
+board Poster 1920x1080 night
+  board Words 160,0 w=900 h=1080 none layout=column justify-content=center gap=56
+    board Brand w=hug h=hug none layout=row align-items=center gap=24
+      image Icon w=112 h=112 "../../docs/logo/kaku-icon-512.png"
+      text Name "kaku" font=Newsreader size=112 weight=500 lh=1.1 ls=-4 paper
+    text Title "Draw it before\nyou build it." font=Newsreader size=124 weight=500 lh=1.1 ls=-4 paper
+    board Watch w=hug h=116 seal r=58 layout=row align-items=center gap=28 padding=0,52,0,44
+      path Play "M0,0 L34,21 L0,42 Z" white
+      text Label "Watch the film" font="Instrument Sans" size=44 weight=600 lh=1.3 white
+      text Time "2:33" font="JetBrains Mono" size=36 weight=400 lh=1.3 white
+  image Today 1080,290 400x866 "assets/film-today.png" r=44
+  image Week 1400,190 440x952 "assets/film-last-week.png" r=48 shadow=-16,24,60,0,#000000@0.45

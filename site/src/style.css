@@ -247,6 +247,17 @@ a.card:hover { border-color: var(--color-border-strong); }
 .pot-preview img { width: 300px; height: 300px; border-radius: var(--radius-md); }
 .pot-preview p { font-family: var(--type-codeS-font); font-size: var(--type-codeS-size); line-height: var(--type-codeS-lh); color: var(--color-fg-muted); text-align: center; }
 
+/* ---- Home: film ------------------------------------------------------- */
+
+.film { padding: 0 0 var(--space-section); }
+.film-frame { position: relative; border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-window); }
+.film-frame video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+/* The poster has the button drawn on it, so all of it is the button. */
+.film-play { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.film-play:hover { background: rgb(255 255 255 / 0.04); }
+.film-play:focus-visible { outline-offset: -6px; outline-width: 3px; border-radius: var(--radius-lg); }
+.film-play[hidden] { display: none; }
+
 /* ---- Home: sections --------------------------------------------------- */
 
 .section { padding: var(--space-section) 0; }
@@ -435,6 +446,7 @@ a.card:hover { border-color: var(--color-border-strong); }
 .article p, .article ul, .article ol, .article .table, .article .window, .article blockquote { margin-bottom: 20px; }
 .article ul, .article ol { padding-left: 22px; }
 .article li { margin: 6px 0; padding-left: 2px; }
+.article p > a > img { border-radius: var(--radius-md); }
 .article li::marker { color: var(--color-fg-muted); }
 .article li > ul, .article li > ol { margin: 6px 0 0; }
 .article strong { color: var(--color-fg-default); font-weight: 600; }
@@ -571,6 +583,8 @@ a.card:hover { border-color: var(--color-border-strong); }
   .pot-preview img { width: 220px; height: 220px; }
 
   .section { padding: var(--space-sectionM) 0; }
+  .film { padding-bottom: var(--space-sectionM); }
+  .film-frame, .film-play:focus-visible { border-radius: var(--radius-md); }
   .section-head { margin-bottom: var(--space-xxl); }
   .section-lead { font-size: var(--type-leadM-size); line-height: var(--type-leadM-lh); }
   .lanes, .stats { grid-template-columns: 1fr; gap: var(--space-lg); }

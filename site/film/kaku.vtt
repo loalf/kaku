@@ -1,0 +1,149 @@
+WEBVTT
+
+00:01.000 --> 00:04.768
+When you ask a coding agent for
+a new screen, you get code.
+
+00:04.808 --> 00:06.928
+To see what it looks
+like, you have to run it.
+
+00:06.968 --> 00:08.704
+And if it isn't what you had in mind,
+
+00:08.744 --> 00:12.958
+you explain again, in words,
+and wait for more code.
+
+00:14.658 --> 00:18.408
+kaku adds a step before
+the code: a drawing.
+
+00:19.273 --> 00:22.112
+Your agent writes the
+drawing as plain text,
+
+00:22.152 --> 00:25.921
+with a line for each shape, and
+kaku turns it into a picture.
+
+00:25.961 --> 00:28.556
+So you can agree on the design first.
+
+00:28.596 --> 00:32.509
+You ask for it, you adjust
+it, and then you build it.
+
+00:33.809 --> 00:35.696
+Let's try it on a small app.
+
+00:35.736 --> 00:39.191
+Habits helps you keep up with the
+things you want to do every day.
+
+00:39.231 --> 00:42.714
+This is its design, open in VS Code.
+
+00:42.754 --> 00:44.339
+It's one file in the project,
+
+00:44.379 --> 00:48.408
+and the kaku extension shows you
+the drawing instead of the text.
+
+00:49.908 --> 00:52.782
+What's missing is a way to
+look back at your week.
+
+00:52.822 --> 00:57.535
+So I ask Claude Code, which has
+the kaku plugin, to design one.
+
+00:57.597 --> 01:00.460
+It reuses the parts the app already has.
+
+01:00.500 --> 01:05.724
+Then it checks its own work: is any
+text cut off, or too faint to read?
+
+01:05.888 --> 01:08.662
+About a minute later,
+there's a new screen.
+
+01:10.152 --> 01:12.028
+We haven't written any app code yet.
+
+01:12.068 --> 01:14.111
+This is only the design.
+
+01:15.411 --> 01:18.030
+I like it, but I'd like
+to try another colour.
+
+01:18.070 --> 01:20.863
+I don't need Claude for that, and
+I don't need to read any code.
+
+01:20.903 --> 01:22.428
+I click Tokens.
+
+01:22.468 --> 01:25.312
+These are the colours
+the whole design shares.
+
+01:25.522 --> 01:27.850
+I choose the brand colour, and drag.
+
+01:27.890 --> 01:30.328
+The drawing changes as I go.
+
+01:32.267 --> 01:36.040
+And because every screen shares
+that colour, they've all changed.
+
+01:38.040 --> 01:40.543
+The drawing also knows
+what each button does.
+
+01:40.583 --> 01:43.775
+So I can press Play,
+and use it like an app.
+
+01:44.560 --> 01:46.452
+Continue with email.
+
+01:46.860 --> 01:48.237
+And if the password is wrong?
+
+01:48.277 --> 01:50.401
+We've designed that too.
+
+01:52.401 --> 01:56.511
+Now I'm happy with it, so I ask
+Claude to build the sign-in screen.
+
+01:56.581 --> 01:58.573
+It doesn't have to guess from a picture.
+
+01:58.613 --> 02:03.593
+kaku tells it the exact sizes and colours,
+and what should happen at each step.
+
+02:04.227 --> 02:07.396
+Here's the drawing, and
+here's the real page.
+
+02:09.516 --> 02:14.226
+And when I get the password
+wrong, it does what we designed.
+
+02:17.326 --> 02:19.954
+Ask, adjust, build.
+
+02:19.994 --> 02:23.373
+kaku is open source, and it
+runs on your own computer.
+
+02:23.448 --> 02:28.092
+Install it, add the plugin to Claude
+Code, and ask for your first drawing.

@@ -12,23 +12,25 @@
 #
 # 1. Hero: "See it before you build it", and a Claude Code chat that
 #    draws three iPhone screens and is asked for one change.
-# 2. Loop: the code-first loop beside the picture-first one.
-# 3. Spec: why an agent builds better from a drawing than from a prompt.
-# 4. Case: Tabooki, an iPhone app designed in kaku and then built.
-# 5. Format: what a .kaku file is: the cooking pot, then six features.
-# 6. Tools: VS Code, kaku serve, kaku-viewer, Claude Code.
-# 7. Gallery: three drawings, and a link to the rest.
-# 8. Install: Homebrew, a release, or cargo, on a dark panel.
+# 2. Film: the same idea shown in two and a half minutes.
+# 3. Loop: the code-first loop beside the picture-first one.
+# 4. Spec: why an agent builds better from a drawing than from a prompt.
+# 5. Case: Tabooki, an iPhone app designed in kaku and then built.
+# 6. Format: what a .kaku file is: the cooking pot, then six features.
+# 7. Tools: VS Code, kaku serve, kaku-viewer, Claude Code.
+# 8. Gallery: three drawings, and a link to the rest.
+# 9. Install: Homebrew, a release, or cargo, on a dark panel.
 #
 # Every section is a component with Device=Desktop and Device=Mobile; the
 # Mobile board picks Device=Mobile on each copy. Backgrounds alternate
-# canvas and subtle, from the hero down.
+# canvas and subtle, from the hero down; the film shares the hero's.
 import "system.kaku"
 
 page Home bg={color.bg.canvas}
 board Desktop 0,0 w=1440 h=hug {color.bg.canvas} layout=column
   use Nav w=fill
   use Hero w=fill
+  use Film w=fill
   use Loop w=fill
   use Spec w=fill
   use Case w=fill
@@ -42,6 +44,7 @@ board Desktop 0,0 w=1440 h=hug {color.bg.canvas} layout=column
 board Mobile 1540,0 w=390 h=hug {color.bg.canvas} layout=column
   use Nav w=fill Device=Mobile
   use Hero w=fill Device=Mobile
+  use Film w=fill Device=Mobile
   use Loop w=fill Device=Mobile
   use Spec w=fill Device=Mobile
   use Case w=fill Device=Mobile
@@ -90,7 +93,7 @@ component CursorMark 2100,100 w=56 h=22 none
   path Little "M3.9,5.1 C13.5,3.9 23.1,3.9 29.1,4.5 C30.9,4.5 32.1,3 32.7,0.9 C33.6,6.3 31.5,11.1 27.9,11.4 C20.1,11.1 12.3,11.1 4.5,12.3 C0.3,12.9 0,5.4 3.9,5.1 Z" {color.accent.base} hidden
 
 # Claude Code in a terminal: the request, the kaku_draw call, the three
-# screens it drew (renders of the Tabooki design, section 4), its answer,
+# screens it drew (renders of the Tabooki design, section 5), its answer,
 # and the next request: one change, then build. Narrow: smaller phones.
 component DesignChat 2100,300 w=1200 h=hug {color.code.bg} r={radius.lg} stroke={color.border.default}/1 layout=column shadow=0,24,48,-12,#17171C@0.22
   variant Size=Wide
@@ -116,7 +119,17 @@ component Phone 2100,1300 w=220 h=476 #FFFFFF r=28 stroke=#CFC3AD/1 layout=colum
   variant Size=Small w=98 h=212 r=14 Art.r=14
   image Art w=fill h=fill "assets/tabooki-hoy.png" r=28
 
-# ---- 2. Loop ------------------------------------------------------------
+# ---- 2. Film ------------------------------------------------------------
+
+# The film (site/film/), behind its poster (film.kaku) until it is clicked;
+# then it plays there, with the browser's controls.
+component Film 0,14000 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding=0,{space.margin},{space.section},{space.margin}
+  variant Device=Desktop
+  variant Device=Mobile w=390 gap={space.xxl} padding=0,{space.marginM},{space.sectionM},{space.marginM} Head.Device=Mobile Head.w=fill Poster.h=197 Poster.r={radius.md}
+  use SectionHead name=Head Eyebrow="The film" Title="From a sentence\nto a real page" Lead="Ask Claude Code for a screen, change its colour yourself, try it out, then have it built from the drawing."
+  image Poster w=fill h=675 "../film/poster.jpg" r={radius.lg} shadow=0,24,48,-12,#17171C@0.22
+
+# ---- 3. Loop ------------------------------------------------------------
 
 # The same request two ways, side by side: code first (each turn a
 # rebuild) and picture first (each turn a redraw, one build at the end).
@@ -157,7 +170,7 @@ component LoopStep 2100,1900 w=520 h=hug none layout=row align-items=center gap=
   text Text w=fill "You describe the screen" style=body
   text Time "seconds" typo={type.codeS} {color.fg.muted}
 
-# ---- 3. Spec ------------------------------------------------------------
+# ---- 4. Spec ------------------------------------------------------------
 
 component Spec 0,3000 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
@@ -171,7 +184,7 @@ component Spec 0,3000 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xx
     use Feature w=fill h=fill Title="Where every button leads" Body="note, on and when lines say what a part is for and where a tap goes. kaku handoff gives the agent them screen by screen." Code="on Continue click go \"Verify\""
     use Feature w=fill h=fill Title="Click through it first" Body="The preview draws the flows between the screens and plays them, one screen at a time, before a line of the app is written." Code="board Welcome 390x844 start=\"Sign in\""
 
-# ---- 4. Case ------------------------------------------------------------
+# ---- 5. Case ------------------------------------------------------------
 
 # Five Tabooki screens in a row, and what the file holds. Mobile: four
 # screens, two to a row.
@@ -196,7 +209,7 @@ component Stat 2100,2100 w=384 h=hug none layout=column gap={space.md}
   text Value "76" style=h2
   text Label w=fill "iPhone screens in one file, sheets and empty states included, and 15 for its back office" style=body
 
-# ---- 5. Format ----------------------------------------------------------
+# ---- 6. Format ----------------------------------------------------------
 
 component Features 0,6800 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
@@ -234,7 +247,7 @@ component PotWindow 2100,2800 w=1200 h=hug {color.code.bg} r={radius.lg} stroke=
       image Art w=300 h=300 "../../docs/examples/cooking-pot.png" r={radius.md}
       text Status "no issues · wrote cooking-pot.png (400x400)" typo={type.codeS} {color.fg.muted}
 
-# ---- 6. Tools -----------------------------------------------------------
+# ---- 7. Tools -----------------------------------------------------------
 
 component Tools 0,9550 w=1440 h=hug {color.bg.subtle} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
@@ -246,7 +259,7 @@ component Tools 0,9550 w=1440 h=hug {color.bg.subtle} layout=column gap={space.x
     use Feature w=fill Title="kaku-viewer" Body="A Mac app with a window for each drawing or .penpot file. No kaku command needed." Code="brew install --cask kaku-viewer"
     use Feature w=fill Title="Claude Code" Body="The kaku skill and plugin: Claude designs with kaku and shows you the pictures." Code="/plugin install kaku@kaku"
 
-# ---- 7. Gallery ---------------------------------------------------------
+# ---- 8. Gallery ---------------------------------------------------------
 
 component Gallery 0,10950 w=1440 h=hug {color.bg.canvas} layout=column gap={space.xxxl} padding={space.section},{space.margin}
   variant Device=Desktop
@@ -261,7 +274,7 @@ component Gallery 0,10950 w=1440 h=hug {color.bg.canvas} layout=column gap={spac
     use ExampleCard w=fill h=fill Art="assets/brand-sheet.png" Tag="Brand" Name="Brand sheet" Caption="Logo components, palette, type and applications, on one page."
     use ExampleCard w=fill h=fill Art="assets/landing-page.png" Tag="Screens" Name="Landing page" Caption="A 12-column desktop page in sections, from one set of tokens."
 
-# ---- 8. Install ---------------------------------------------------------
+# ---- 9. Install ---------------------------------------------------------
 
 # A dark panel inside the margins. Desktop: the pitch on the left, the
 # three ways to install on the right. Mobile: one column.

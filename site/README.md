@@ -35,6 +35,10 @@ just site-serve    # build it and serve it at http://127.0.0.1:8000/
   answers (every page and board, in every theme) as files that
   `src/serve/web/host.js` reads instead. Zooming in doesn't sharpen there,
   and nothing exports. With `--no-render` the cards link to the source.
+- **The film** is in [film/](film/): `kaku.mp4`, its captions, and the poster,
+  which is drawn in `design/film.kaku` (`kaku site/design/film.kaku -e
+  site/film/poster.jpg`). `README.md` shows the poster too, and links to the
+  film on the home page.
 - **The home page's** text is `src/home.html`; the styles and scripts are
   `src/style.css` and `src/site.js`.
 
