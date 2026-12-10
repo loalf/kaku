@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the kaku website into site/dist, for GitHub Pages.
+"""Build the kaku website into site/dist.
 
-    python3 site/build.py [--out DIR] [--kaku PATH] [--no-render]
+    python3 site/build.py [--out DIR] [--url URL] [--kaku PATH] [--no-render]
 
 Python with the standard library only: every runner and every Mac has
 python3, so the site builds with nothing to install (Node would need a
@@ -48,7 +48,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 REPO = "https://github.com/loalf/kaku"
-BASE = "/kaku/"  # where GitHub Pages serves the site; only 404.html needs it
+# Where the site is served (--url); only 404.html and og:image need it.
+URL = "https://loalf.github.io/kaku/"
+BASE = "/kaku/"  # the path of URL
 
 # What's new, shown above the headline while the version is current.
 NEWS = {"0.1.12": "one drawing can import another"}
@@ -703,7 +705,7 @@ class Site:
 <meta name="description" content="{attr(desc)}">
 <meta property="og:title" content="{attr(title)}">
 <meta property="og:description" content="{attr(desc)}">
-<meta property="og:image" content="https://loalf.github.io{BASE}assets/kaku-icon-512.png">
+<meta property="og:image" content="{URL}assets/kaku-icon-512.png">
 <meta name="theme-color" content="#FBF7EF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{root}assets/kaku-icon-32.png" sizes="32x32">
@@ -1181,13 +1183,17 @@ ICON_COPY = ('<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"
 
 
 def main():
+    global URL, BASE
     ap = argparse.ArgumentParser(description="Build the kaku website.")
     ap.add_argument("--out", default=str(SITE / "dist"), help="output folder (default site/dist)")
+    ap.add_argument("--url", default=URL, help="where the site is served (default %(default)s)")
     ap.add_argument("--kaku", help="the kaku to render the gallery with "
                     "(default: target/release/kaku if built, else kaku on PATH)")
     ap.add_argument("--no-render", action="store_true",
                     help="use the committed images instead of rendering the gallery")
     a = ap.parse_args()
+    URL = a.url.rstrip("/") + "/"
+    BASE = urllib.parse.urlsplit(URL).path
     kaku = a.kaku
     if not kaku:
         built = ROOT / "target" / "release" / "kaku"

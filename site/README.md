@@ -47,3 +47,18 @@ relative, so the site works under `/kaku/` and from a local server alike.
 `master` that changes the docs, the site or the examples, with the latest
 released kaku rendering the gallery. It needs the repository's
 *Settings › Pages › Source* set to **GitHub Actions**.
+
+### As a container
+
+`Dockerfile` builds the same site for https://trykaku.xyz/ and serves it with
+nginx (`nginx.conf`); Coolify runs it. `SITE_URL` is a build argument: the
+404 page and the social image need to know where the site is
+(`build.py --url`). To try it:
+
+```sh
+docker build -f site/Dockerfile -t kaku-site .
+docker run --rm -p 8080:80 kaku-site    # http://127.0.0.1:8080/
+```
+
+Both builds use the latest *released* kaku. A push that is also a release
+builds before its binaries are out, so build the site again after a release.
