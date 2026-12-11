@@ -1,0 +1,347 @@
+# The film's storyboard, one board per frame, 1920x1080: what each shot
+# shows, at the size it is seen. storyboard.kaku lays them out on sheets
+# with the narration; script.md has the script. Both are made from this file:
+#
+#   python3 video/storyboard/build.py
+#
+# In each frame, the first note is what the voice says, the second how the
+# frame moves, and after= how long it lasts.
+#
+# Watch it: open this file in the preview, press Play and choose "Film".
+# Each frame goes to the next on its own, for as long as it lasts in the film.
+#
+# Look: the website's brand. Paper ground, night text, seal for the one thing
+# to look at. Newsreader for what the film says, Instrument Sans for labels,
+# JetBrains Mono for what is typed. Nothing under 28 px: it is read on a
+# phone too.
+# Grid: margins 160 left and right, 72 above; the steps at 160,72; content
+# from 184 down. Pictures of VS Code and of the app are real captures
+# (shots/), at 1x or larger.
+file "kaku film storyboard"
+
+palette paper=#FBF7EF night=#17171C seal=#C8322A muted=#5E584E border=#E5DCCB subtle=#F3ECDF white=#FFFFFF
+palette codefg=#EDE7DB codebar=#3A3A45 codekw=#FF8F7E codestr=#E8C27A
+style headline font=Newsreader size=84 weight=500 lh=1.15 ls=-2 night
+style title font=Newsreader size=60 weight=500 lh=1.2 ls=-1.2 night
+style lead font="Instrument Sans" size=36 weight=400 lh=1.45 muted
+style label font="Instrument Sans" size=30 weight=600 lh=1.3 muted
+style strong font="Instrument Sans" size=34 weight=600 lh=1.35 night
+style typed font="JetBrains Mono" size=46 weight=400 lh=1.5 night
+style code font="JetBrains Mono" size=28 weight=400 lh=1.7 codefg
+style card white r=28 stroke=border/2
+style screen r=28 stroke=border/2
+
+page Film
+
+# ---- 1. The problem
+# Why: Start from something the viewer has lived through.
+
+board "01" 1920x1080 paper layout=column align-items=center justify-content=center start="Film"
+  note "When you ask a coding agent for a new screen,"
+  note "Motion: The request is typed, letter by letter."
+  on after=3.5s go "02"
+  use Prompt name=Ask Message="Add a weekly summary screen."
+
+board "02" 1920x1080 paper layout=row align-items=center gap=96 padding=0,160
+  note "you get code. To see what it looks like, you have to run it."
+  note "Motion: The prompt turns into code, line by line. The question fades in beside it."
+  on after=4.5s go "03"
+  board Code w=900 h=720 night r=28 layout=column gap=26 padding=64
+    rect A w=300 h=20 codekw r=10
+    rect B w=520 h=20 codebar r=10
+    rect C w=640 h=20 codebar r=10
+    rect D w=420 h=20 codestr r=10
+    rect E w=700 h=20 codebar r=10
+    rect F w=560 h=20 codebar r=10
+    rect G w=340 h=20 codekw r=10
+    rect H w=620 h=20 codebar r=10
+    rect I w=480 h=20 codestr r=10
+    rect J w=720 h=20 codebar r=10
+    rect K w=380 h=20 codebar r=10
+    rect L w=580 h=20 codebar r=10
+    rect M w=260 h=20 codekw r=10
+  text Question "But what does it look like?" style=headline w=fill
+
+board "03" 1920x1080 paper
+  note "And if it isn't what you had in mind, you explain again, in words, and wait for more code."
+  note "Motion: The boxes appear in turn. The red arrow draws itself back to the start, twice."
+  on after=7.5s go "04"
+  # Three boxes of 400 with 200 between: 3*400 + 2*200 = 1600 = 1920 - 2*160
+  use Box 160,400 name=Explain Label="Explain"
+  use Box 760,400 name=Wait Label="Wait for code"
+  use Box 1360,400 name=Run Label="Run it"
+  line ToWait 576,490 740,490 stroke=night/5 end=arrow
+  line ToRun 1176,490 1340,490 stroke=night/5 end=arrow
+  path Again "M1560,596 V740 Q1560,780 1520,780 H400 Q360,780 360,740 V604" stroke=seal/6 end=arrow
+  board NotIt 730,740 460x80 paper layout=row align-items=center justify-content=center
+    text Label "“Not quite what I meant”" font=Newsreader size=40 weight=500 lh=1.2 seal
+
+# ---- 2. The idea
+# Why: Say what kaku is, before showing it.
+
+board "04" 1920x1080 night layout=column align-items=center justify-content=center gap=48
+  note "kaku adds a step before the code: a drawing."
+  note "Motion: Hard cut to dark. The red stroke of the logo is drawn first, then the name."
+  on after=3s go "05"
+  board Brand w=hug h=hug none layout=row align-items=center gap=32
+    image Icon w=170 h=170 "../../docs/logo/kaku-icon-512.png"
+    text Name "kaku" font=Newsreader size=170 weight=500 lh=1.1 ls=-6 paper
+  text Line "Draw it before you build it." font=Newsreader size=64 weight=500 lh=1.2 ls=-1 paper
+
+board "05" 1920x1080 paper layout=row align-items=center justify-content=space-between padding=0,120
+  note "Your agent writes the drawing as plain text, with a line for each shape, and kaku turns it into a picture."
+  note "Motion: Each line of text is typed, and its shape appears on the right at the same moment."
+  on after=7.5s go "06"
+  board Text w=930 h=hug none layout=column gap=28
+    text Label "Your agent writes this" style=label
+    board Code w=fill h=340 night r=28 layout=column gap=20 padding=48,44 justify-content=center
+      text One "board Card 340x142 white r=16" style=code size=31
+      text Two "  text Number 24,20 \"18\" style=big" style=code size=31
+      text Three "  text Caption 24,96 \"of 28 check-ins done\"" style=code size=31
+  board Arrow w=104 h=40 none
+    line Shaft 4,20 88,20 stroke=seal/6 end=arrow
+  board Picture w=560 h=hug none layout=column gap=28
+    text Label "kaku draws this" style=label
+    board Ground w=fill h=340 subtle r=28 layout=row align-items=center justify-content=center
+      image Card w=476 h=199 "shots/card.png"
+
+board "06" 1920x1080 paper layout=row align-items=center gap=40 padding=0,160
+  note "So you can agree on the design first. You ask for it, you adjust it, and then you build it."
+  note "Motion: Each card comes in as its word is spoken. They then shrink into the steps shown at the top from now on."
+  on after=7.5s go "07"
+  use Step w=fill Number="1" Name="Ask" About="Your agent draws the screen you describe."
+  use Step w=fill Number="2" Name="Adjust" About="You change what you want to, by hand." name=Two
+  use Step w=fill Number="3" Name="Build" About="Your agent writes the code from the drawing." name=Three
+
+# ---- 3. The app
+# Why: Say what we are looking at, and where.
+
+board "07" 1920x1080 paper layout=row align-items=center justify-content=space-between padding=0,160
+  note "Let's try it on a small app. Habits helps you keep up with the things you want to do every day."
+  note "Motion: The three screens slide in, one after another."
+  on after=6.5s go "08"
+  board Words w=500 h=hug none layout=column gap=24
+    text Title "Habits" style=headline
+    text About "An app for the things you want to do every day." style=lead w=fill
+  board Screens w=hug h=hug none layout=row gap=36
+    image Welcome w=320 h=692 "shots/app-welcome.png" style=screen
+    image Today w=320 h=692 "shots/app-today.png" style=screen
+    image Habit w=320 h=692 "shots/app-habit.png" style=screen
+
+board "08" 1920x1080 paper
+  note "This is its design, open in VS Code. It's one file in the project, and the kaku extension shows you the drawing instead of the text."
+  note "Motion: The whole VS Code window, then a slow push in. Each label appears as it is spoken."
+  on after=10s go "09"
+  # 1360x765 at 1.25: 1700x956, centred. The labels are over VS Code, next
+  # to what they name.
+  image Window 110,62 1700x956 "shots/vs-app-before.png" r=20 stroke=border/2
+  rect FileRing 166,168 376x48 none r=10 stroke=seal/5
+  board File 166,240 w=hug h=72 seal r=36 layout=row align-items=center padding=0,32
+    text Label "The design: one file" font="Instrument Sans" size=32 weight=600 lh=1.3 white
+  board Drawing 950,740 w=hug h=72 night r=36 layout=row align-items=center padding=0,32
+    text Label "The drawing that kaku makes from it" font="Instrument Sans" size=32 weight=600 lh=1.3 white
+
+# ---- 4. Ask
+# Why: The agent designs, and no code is written yet.
+
+board "09" 1920x1080 paper
+  note "What's missing is a way to look back at your week. So I ask Claude Code, which has the kaku plugin, to design one."
+  note "Motion: Today stays still on the left while the request is typed."
+  on after=8s go "10"
+  use Steps 160,72 Now=Ask
+  image Today 160,200 370x801 "shots/app-today.png" style=screen
+  use Prompt 640,390 Message="Add a weekly summary screen to habits.kaku, using the components that are already there."
+
+board "10" 1920x1080 paper
+  note "It reuses the parts the app already has. Then it checks its own work: is any text cut off, or too faint to read?"
+  note "Motion: The new screen builds up from its parts. The terminal is a real Claude Code session, playing. Each check gets its tick as it is spoken."
+  on after=8s go "11"
+  use Steps 160,72 Now=Ask
+  image Draft 160,200 370x801 "shots/app-last-week.png" style=screen
+  # 72 + 20 + 480 + 20 + 94 + 16 + 94 = 796: as tall as the screen
+  board Checks 640,200 w=1120 h=hug none layout=column gap=20
+    text Title "Claude checks the drawing" style=title
+    board Terminal w=fill h=480 night r=28
+      image Clip 32,24 1088x432 "shots/terminal.png"
+    board Both w=fill h=hug none layout=column gap=16
+      use Check w=fill Label="Is any text cut off?"
+      use Check w=fill Label="Is anything too faint to read?" name=Faint
+
+board "11" 1920x1080 paper
+  note "About a minute later, there's a new screen. We haven't written any app code yet. This is only the design."
+  note "Motion: Today slides left and the new screen arrives beside it. The arrow points at the new button last."
+  on after=8.5s go "12"
+  use Steps 160,72 Now=Ask
+  image Today 560,200 370x801 "shots/app-today-new.png" style=screen
+  image New 1010,200 370x801 "shots/app-last-week.png" r=28 stroke=seal/6
+  board Tag 1420,200 w=hug h=64 seal r=32 layout=row align-items=center padding=0,28
+    text Label "New screen" font="Instrument Sans" size=30 weight=600 lh=1.3 white
+  text Button 160,610 w=340 "Claude also added a button to open it" style=strong
+  line ToButton 160,728 544,728 stroke=seal/5 end=arrow
+
+# ---- 5. Adjust
+# Why: You can change the design yourself, without code.
+
+board "12" 1920x1080 paper
+  note "I like it, but I'd like to try another colour. I don't need Claude for that, and I don't need to read any code."
+  note "Motion: VS Code again, wide. The pointer moves up to the toolbar."
+  on after=8s go "13"
+  use Steps 160,48 Now=Adjust
+  image Window 160,130 1600x900 "shots/vs-last-week.png" r=20 stroke=border/2
+  use Pointer 1330,560
+
+board "13" 1920x1080 paper
+  note "I click Tokens. These are the colours the whole design shares."
+  note "Motion: Push in on the toolbar. Click: the drawer slides open."
+  on after=4.5s go "14"
+  image Close 0,0 1920x1080 "shots/close-tokens.png"
+  rect Ring 1584,30 96x86 none r=18 stroke=seal/6
+  use Pointer 1650,92
+  use Place 72,952 Label="The Tokens button"
+
+board "14" 1920x1080 paper
+  note "I choose the brand colour,"
+  note "Motion: Glide left to fit the drawing and the picker. Click on the brand colour."
+  on after=3s go "15"
+  image Close 0,0 1920x1080 "shots/close-picker.png"
+  use Pointer 1500,338
+  use Place 590,952 Label="The brand colour"
+
+board "15" 1920x1080 paper
+  note "and drag. The drawing changes as I go."
+  note "Motion: Film the real drag in one take, with no cuts: green, through blue, to indigo."
+  on after=5s go "16"
+  image Close 0,0 1920x1080 "shots/close-indigo.png"
+  use Pointer 1062,478
+  use Place 590,952 Label="Drag, and the drawing follows"
+
+board "16" 1920x1080 paper
+  note "And because every screen shares that colour, they've all changed."
+  note "Motion: Pull back to five screens. They turn from green to indigo, left to right."
+  on after=5.5s go "17"
+  use Steps 160,72 Now=Adjust
+  # Five screens of 296 with 30 between: 5*296 + 4*30 = 1600
+  board Screens 160,250 w=1600 h=hug none layout=row gap=30
+    image Welcome w=296 h=641 "shots/indigo-welcome.png" style=screen
+    image "Sign in" w=296 h=641 "shots/indigo-sign-in.png" style=screen
+    image Today w=296 h=641 "shots/indigo-today.png" style=screen
+    image Habit w=296 h=641 "shots/indigo-habit.png" style=screen
+    image "Last week" w=296 h=641 "shots/indigo-last-week.png" style=screen
+
+# ---- 6. Try it
+# Why: A drawing can be used, not only looked at.
+
+board "17" 1920x1080 paper
+  note "The drawing also knows what each button does. So I can press Play, and use it like an app. Continue with email."
+  note "Motion: Click Play, and the drawing becomes one screen. Click Continue with email."
+  on after=8s go "18"
+  image Close 0,0 1920x1080 "shots/close-play.png"
+  use Pointer 1010,838
+  use Place 72,952 Label="The Play button"
+
+board "18" 1920x1080 paper
+  note "And if the password is wrong? We've designed that too."
+  note "Motion: Choose \"when the password is wrong\" in the bar. Hold on the red field."
+  on after=5.5s go "19"
+  image Close 0,0 1920x1080 "shots/close-play-wrong.png"
+  use Place 72,952 Label="Still the drawing, not the app"
+
+# ---- 7. Build
+# Why: The design is what the code is made from.
+
+board "19" 1920x1080 paper
+  note "Now I'm happy with it, so I ask Claude to build the sign-in screen."
+  note "Motion: The request is typed beside the finished drawing."
+  on after=5s go "20"
+  use Steps 160,72 Now=Build
+  image Drawing 160,200 370x801 "shots/drawing-sign-in.png" style=screen
+  use Prompt 640,440 Message="Build the sign-in screen\nfrom this design."
+
+board "20" 1920x1080 paper
+  note "It doesn't have to guess from a picture. kaku tells it the exact sizes and colours, and what should happen at each step."
+  note "Motion: Each fact appears, with a line to the part of the drawing it describes."
+  on after=8.5s go "21"
+  use Steps 160,72 Now=Build
+  image Drawing 160,200 370x801 "shots/drawing-sign-in.png" style=screen
+  board Spec 640,250 w=1120 h=hug none layout=column gap=32
+    text Title "What kaku tells Claude" style=title
+    use Fact w=fill Label="Size" Value="The button is 342 × 52"
+    use Fact w=fill Label="Colour" Value="The button is #4B43E0" name=Colour
+    use Fact w=fill Label="Behaviour" Value="Wrong password: keep what was typed, and select it" name=Behaviour
+
+board "21" 1920x1080 paper
+  note "Here's the drawing, and here's the real page."
+  note "Motion: The drawing slides aside to show the real page. Hold, so people can compare."
+  on after=5s go "22"
+  use Steps 160,72 Now=Build
+  board Drawing 500,190 w=380 h=hug none layout=column gap=20 align-items=center
+    text Label "The drawing" style=strong
+    image Screen w=346 h=749 "shots/drawing-sign-in.png" style=screen
+  board Page 1040,190 w=380 h=hug none layout=column gap=20 align-items=center
+    text Label "The real page" style=strong
+    image Screen w=346 h=749 "shots/page-sign-in.png" r=28 stroke=seal/6
+
+board "22" 1920x1080 paper layout=row align-items=center justify-content=space-between padding=0,160
+  note "And when I get the password wrong, it does what we designed."
+  note "Motion: Film the real page: type a wrong password, press Sign in, and hold for two seconds."
+  on after=7s go "23"
+  board Words w=640 h=hug none layout=column gap=24
+    text Title "It does what\nwe designed" style=headline w=fill
+    text About "The password is still there, selected, ready to type again." style=lead w=fill
+  board Page w=780 h=960 none r=28 stroke=border/2
+    image Screen 0,0 780x960 "shots/page-wrong-close.png"
+
+# ---- 8. Close
+# Why: One thing to remember, and how to start.
+
+board "23" 1920x1080 night layout=column padding=0,200 justify-content=center gap=52
+  note "Ask, adjust, build. kaku is open source, and it runs on your own computer. Install it, add the plugin to Claude Code, and ask for your first drawing."
+  note "Motion: Hard cut to dark, as in the title. The commands stay for at least four seconds."
+  board Brand w=fill h=hug none layout=row gap=32 align-items=center
+    image Icon w=140 h=140 "../../docs/logo/kaku-icon-512.png"
+    text Name "kaku" font=Newsreader size=140 weight=500 lh=1.1 ls=-5 paper
+  text Line "Ask. Adjust. Build." font=Newsreader size=64 weight=500 lh=1.2 ls=-1 paper
+  board Commands w=fill h=hug #22222A r=28 layout=column gap=4 padding=40,48
+    text One "brew install loalf/tap/kaku" style=code size=38
+    text Two "/plugin marketplace add loalf/kaku" style=code size=38
+    text Three "/plugin install kaku@kaku" style=code size=38
+  text Url "github.com/loalf/kaku" font="JetBrains Mono" size=36 weight=500 lh=1.3 paper
+
+page Components bg=paper
+
+component Prompt w=1120 h=hug style=card layout=column gap=24 padding=48,56
+  text Who "You, in Claude Code" style=label
+  text Message "Add a weekly summary screen." style=typed w=fill
+
+component Box 400x180 white r=28 stroke=night/4 layout=row align-items=center justify-content=center
+  text Label "Explain" style=title
+
+component Step w=507 h=hug style=card layout=column gap=20 padding=56,48
+  text Number "1" font=Newsreader size=64 weight=500 lh=1.2 seal
+  text Name "Ask" style=headline
+  text About "Your agent draws the screen you describe." style=lead w=fill
+
+# Where we are in the story, on every frame that isn't a close-up.
+component Steps w=hug h=56 none layout=row gap=48 align-items=center
+  variant Now=Ask
+  variant Now=Adjust Ask.color=muted Adjust.color=seal
+  variant Now=Build Ask.color=muted Build.color=seal
+  text Ask "1  Ask" font="Instrument Sans" size=36 weight=600 lh=1.3 seal
+  text Adjust "2  Adjust" font="Instrument Sans" size=36 weight=600 lh=1.3 muted
+  text Build "3  Build" font="Instrument Sans" size=36 weight=600 lh=1.3 muted
+
+component Check w=1120 h=hug style=card layout=row gap=28 align-items=center padding=20,32
+  board Mark w=52 h=52 #2F6B4F r=26
+    path Tick "M15,27 l8,8 l15,-17" stroke=white/5 cap=round
+  text Label "Is any text cut off?" style=strong
+
+component Fact w=507 h=hug style=card layout=column gap=12 padding=28,40
+  text Label "Size" style=label
+  text Value "The button is 342 × 52" style=strong w=fill
+
+# What a close-up is of.
+component Place w=hug h=72 night r=36 layout=row align-items=center padding=0,32
+  text Label "VS Code" font="Instrument Sans" size=32 weight=600 lh=1.3 white
+
+component Pointer 48x64 none
+  path Arrow "M4,4 V46 L14,37 L21,55 L30,51 L22,34 H36 Z" night stroke=white/4

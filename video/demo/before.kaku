@@ -1,0 +1,178 @@
+# A small habit tracker: signing in, and the daily check-in that follows,
+# with note, on and when lines that say what the picture can't: where each
+# button leads, what the app does on its own, and the rules behind a screen.
+# In the preview, press Play (▷) to click through it, or turn on Notes and
+# Flows; `kaku handoff habits.kaku` prints it all screen by screen.
+#
+#   kaku check habits.kaku -e habits.png --strict
+#   kaku handoff habits.kaku
+#
+# Phone screens 390x844, 24 pt side margins, 8 pt rhythm; Inter throughout.
+file "Habits"
+
+tokens Habits
+  color color brand=#2F6B4F
+  color color background=#F6F5F1 surface=#FFFFFF line=#DDD8CC
+  color color text=#1D1B16 muted=#6B675E
+  color color danger=#B3261E dangerSoft=#FBE9E7
+theme Habits sets=Habits
+
+style title font=Inter size=34 weight=700 lh=1.2 {color.text}
+style heading font=Inter size=22 weight=700 lh=1.25 {color.text}
+style body font=Inter size=16 weight=400 lh=1.45 {color.muted}
+style label font=Inter size=16 weight=600 lh=1.25 {color.text}
+style value font=Inter size=16 weight=400 lh=1.25 {color.text}
+style small font=Inter size=13 weight=500 lh=1.3 {color.muted}
+style error font=Inter size=13 weight=500 lh=1.3 {color.danger}
+style big font=Inter size=56 weight=700 lh=1.1 {color.brand}
+
+page App
+note "Habits: the sign-in, and the daily check-in after it."
+
+board Welcome w=390 h=844 {color.background} layout=column justify-content=space-between padding=120,24,48,24 start="Sign in"
+  note "The first launch. Nothing is stored until the user signs in."
+  when "already signed in on this device" go Today "Skips this screen at launch"
+  board Intro w=fill h=hug none layout=column gap=20
+    board Mark 64x64 {color.brand} r=32
+      path Tick "M20,26 m0,8 l8,8 l16,-18" stroke=white/4 cap=round
+    text Title "Small steps,\nevery day." style=title w=fill
+    text Pitch "Tick off a few habits each day and watch the streaks grow." style=body w=fill
+  board Actions w=fill h=hug none layout=column gap=12
+    use Button w=fill Label="Continue with email" name=Continue
+      on click go "Sign in"
+    use Button w=fill Kind=Secondary Label="How we use your data" name=Privacy
+      on click url "https://example.com/privacy" "The privacy page, in the browser"
+
+board "Sign in" w=390 h=844 {color.background} layout=column padding=48,24 gap=24
+  note "Email and password. Signing up and resetting a password are flows of their own, not drawn here."
+  when "the password is wrong" go "Sign in · wrong password"
+  on key=Escape back
+  use Back
+  text Title "Sign in" style=title
+  board Fields w=fill h=hug none layout=column gap=16
+    use Field w=fill name=Email
+      note "Filled in with the email last used on this device."
+    use Field w=fill Label="Password" Value="••••••••••" name=Password
+  use Button w=fill Label="Sign in" name=Submit
+    on click go Today "Signs in; Today shows the day's habits"
+
+board "Sign in · wrong password" w=390 h=844 {color.background} layout=column padding=48,24 gap=24
+  note "The fields keep what was typed, and the password is selected, ready to type again."
+  on key=Escape back
+  use Back
+  text Title "Sign in" style=title
+  board Fields w=fill h=hug none layout=column gap=16
+    use Field w=fill name=Email
+    use Field w=fill State=Error Label="Password" Value="••••••" name=Password
+  use Button w=fill Label="Sign in" name=Submit
+    on click go Today
+
+board Today w=390 h=844 {color.background} layout=column padding=48,24 gap=24 start="Daily check-in"
+  note "The habits due today, in the order the user set. The day turns at midnight, local time."
+  when "no habits yet" go "Today · empty"
+  board Header w=fill h=hug none layout=column gap=4
+    text Date "Monday, 7 December" style=small
+    text Title "Today" style=title
+  text Progress "2 of 4 done" style=label
+  board Habits w=fill h=hug none layout=column gap=12
+    use HabitRow w=fill Done=Yes name=Read
+    use HabitRow w=fill Done=Yes Name="Walk 20 minutes" Streak="5-day streak" name=Walk
+    use HabitRow w=fill Name="Drink water" Streak="No streak yet" name=Water
+    use HabitRow w=fill Name="Stretch" Streak="2-day streak" name=Stretch
+  use Add 314,768 absolute
+    on click open "New habit"
+
+board Habit w=390 h=844 {color.background} layout=column padding=48,24 gap=24
+  note "One habit, opened from its row on Today."
+  on key=Escape back
+  use Back
+  board Header w=fill h=hug none layout=column gap=4
+    text Title "Read 10 pages" style=title w=fill
+    text Schedule "Every day" style=small
+  board Streak w=fill h=hug {color.surface} r=16 layout=column gap=4 padding=24
+    text Days "12" style=big
+    text Caption "days in a row" style=body
+  board Week w=fill h=hug {color.surface} r=16 layout=column gap=12 padding=24
+    note "The last seven days, oldest first: today is the last."
+    text Label "Last 7 days" style=small
+    board Days w=fill h=hug none layout=row justify-content=space-between
+      use Day Done=Yes repeat=6
+      use Day
+  use Button w=fill Kind=Danger Label="Delete habit" name=Delete
+    on click open "Delete habit?" "Asks first"
+
+board "New habit" w=390 h=hug {color.surface} r=24,24,0,0 layout=column padding=12,24,32,24 gap=20
+  note "A sheet over Today. It opens with the keyboard up, in Name."
+  on key=Escape close
+  rect Grabber w=36 h=5 {color.line} r=3 align-self=center
+  text Title "New habit" style=heading
+  use Field w=fill Label="Name" Value="Stretch" name=Name
+  use Field w=fill Label="How often" Value="Every day" name=Often
+    note "Every day, or on the weekdays the user picks from a list of the seven."
+  board Actions w=fill h=hug none layout=row gap=12
+    use Button w=fill Kind=Secondary Label="Cancel" name=Cancel
+      on click close
+    use Button w=fill Label="Add habit" name=Save
+      on click close "Adds it at the end of today's list"
+
+board "Delete habit?" w=310 h=hug {color.surface} r=20 layout=column padding=24 gap=12
+  on key=Escape close
+  text Title "Delete this habit?" style=heading
+  text Body "Its streak and history go with it. This can't be undone." style=body w=fill
+  board Actions w=fill h=hug none layout=row gap=12 padding=12,0,0,0
+    use Button w=fill Kind=Secondary Label="Cancel" name=Cancel
+      on click close
+    use Button w=fill Kind=Danger Label="Delete" name=Confirm
+      on click go Today "Deletes the habit and its history"
+
+board "Today · empty" w=390 h=844 {color.background} layout=column padding=48,24 gap=24
+  note "Before the first habit: what a new account sees."
+  board Header w=fill h=hug none layout=column gap=4
+    text Date "Monday, 7 December" style=small
+    text Title "Today" style=title
+  board Empty w=fill h=fill none layout=column gap=16 align-items=center justify-content=center
+    text Heading "No habits yet" style=heading
+    text Body "Start with one small thing you can do every day." style=body w=260 align=center
+    use Button Label="Add your first habit" name=Start
+      on click open "New habit"
+
+page Components
+
+component Button w=hug h=52 {color.brand} r=14 layout=row padding=0,24 align-items=center justify-content=center
+  variant Kind=Primary
+  variant Kind=Secondary {color.surface} stroke={color.line} Label.color={color.brand}
+  variant Kind=Danger {color.danger}
+  text Label "Continue" white style=label
+  note "While what it starts is under way, a spinner takes the label's place and further taps do nothing."
+
+component Field w=342 h=hug none layout=column gap=8
+  variant State=Default
+  variant State=Error Box={color.dangerSoft} show=Error
+  text Label "Email" style=small
+  board Box w=fill h=52 {color.surface} r=12 stroke={color.line} layout=row padding=0,16 align-items=center
+    text Value "ana@example.com" style=value
+  text Error "That password doesn't match this email." style=error hidden
+
+component HabitRow w=342 h=72 {color.surface} r=16 layout=row padding=0,16 gap=14 align-items=center
+  variant Done=No
+  variant Done=Yes Check={color.brand} show=Tick
+  on click go Habit "Opens the habit"
+  on Check click "Done for today: the row turns into Done=Yes; a second tap undoes it"
+  rect Check w=28 h=28 none stroke={color.line}/2 r=14
+  path Tick "M24,31 m0,5 l4,4 l8,-9" stroke=white/2 cap=round absolute hidden
+  board Text w=fill h=hug none layout=column gap=2
+    text Name "Read 10 pages" style=label w=fill
+    text Streak "12-day streak" style=small
+      note "Days in a row it was done: a missed day starts it again from 0."
+
+component Back 44x44 none
+  path Arrow "M12,22 h20 M12,22 l8,-8 M12,22 l8,8" stroke={color.text}/2 cap=round
+  on click back
+
+component Add 52x52 {color.brand} r=26
+  path Plus "M16,26 h20 M26,16 v20" stroke=white/2 cap=round
+  note "Adds a habit to today's list."
+
+component Day 28x28 {color.line} r=14
+  variant Done=No
+  variant Done=Yes {color.brand}

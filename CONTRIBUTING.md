@@ -28,6 +28,7 @@ how they fit together, how to check a change and how to release.
 | `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
 | `site/` | The website, https://trykaku.xyz/: its designs in `.kaku` (`design/`) and `build.py`, which makes it from the docs (see `site/README.md`) |
+| `video/` | The film on the website: its storyboard in `.kaku`, and the scripts that animate, voice and film it (see `video/README.md`) |
 | `scripts/` | `version.sh` and `sync-docs.sh` (see below) |
 | `kaku.rb` | The Homebrew formula, which each release fills in and writes to `loalf/homebrew-tap` |
 | `.github/workflows/` | `ci.yml` (every push and pull request), `release.yml` (version tags) and `pages.yml` (redirects from the website's old address) |

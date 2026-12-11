@@ -1,0 +1,189 @@
+# The storyboard, on two sheets. Made from frames.kaku by build.py: change it there.
+# Each scene is a row: its name and purpose in a 296 column, then its frames,
+# 591 wide, with the voice in bold and the motion under it.
+file "kaku film storyboard sheets"
+
+palette paper=#FBF7EF night=#17171C seal=#B02A22 muted=#5E584E border=#D9CEB9
+style sheet font=Newsreader size=72 weight=500 lh=1.2 ls=-1.5 night
+style scene font=Newsreader size=46 weight=500 lh=1.2 ls=-0.8 night
+style why font="Instrument Sans" size=24 weight=400 lh=1.45 muted
+style time font="JetBrains Mono" size=22 weight=500 lh=1.4 seal
+style voice font="Instrument Sans" size=26 weight=600 lh=1.4 night
+style motion font="Instrument Sans" size=23 weight=400 lh=1.45 muted
+
+board "Sheet 1" w=2996 h=hug paper layout=column gap=72 padding=96
+  text Title "Draw it before you build it: storyboard, 1 of 2" style=sheet
+  rect "Rule 1" w=fill h=2 border
+  board "Scene 1" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "0:00–0:15" style=time
+      text Name "1. The problem" style=scene w=fill
+      text Why "Start from something the viewer has lived through." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 01" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/01.png" r=10 stroke=border/2
+        text Time "01  ·  0:00  ·  3.5 s" style=time
+        text Voice "When you ask a coding agent for a new screen," style=voice w=fill
+        text Motion "The request is typed, letter by letter." style=motion w=fill
+      board "Frame 02" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/02.png" r=10 stroke=border/2
+        text Time "02  ·  0:03  ·  4.5 s" style=time
+        text Voice "you get code. To see what it looks like, you have to run it." style=voice w=fill
+        text Motion "The prompt turns into code, line by line. The question fades in beside it." style=motion w=fill
+      board "Frame 03" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/03.png" r=10 stroke=border/2
+        text Time "03  ·  0:08  ·  7.5 s" style=time
+        text Voice "And if it isn't what you had in mind, you explain again, in words, and wait for more code." style=voice w=fill
+        text Motion "The boxes appear in turn. The red arrow draws itself back to the start, twice." style=motion w=fill
+  rect "Rule 2" w=fill h=2 border
+  board "Scene 2" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "0:15–0:33" style=time
+      text Name "2. The idea" style=scene w=fill
+      text Why "Say what kaku is, before showing it." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 04" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/04.png" r=10 stroke=border/2
+        text Time "04  ·  0:15  ·  3 s" style=time
+        text Voice "kaku adds a step before the code: a drawing." style=voice w=fill
+        text Motion "Hard cut to dark. The red stroke of the logo is drawn first, then the name." style=motion w=fill
+      board "Frame 05" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/05.png" r=10 stroke=border/2
+        text Time "05  ·  0:18  ·  7.5 s" style=time
+        text Voice "Your agent writes the drawing as plain text, with a line for each shape, and kaku turns it into a picture." style=voice w=fill
+        text Motion "Each line of text is typed, and its shape appears on the right at the same moment." style=motion w=fill
+      board "Frame 06" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/06.png" r=10 stroke=border/2
+        text Time "06  ·  0:26  ·  7.5 s" style=time
+        text Voice "So you can agree on the design first. You ask for it, you adjust it, and then you build it." style=voice w=fill
+        text Motion "Each card comes in as its word is spoken. They then shrink into the steps shown at the top from now on." style=motion w=fill
+  rect "Rule 3" w=fill h=2 border
+  board "Scene 3" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "0:33–0:50" style=time
+      text Name "3. The app" style=scene w=fill
+      text Why "Say what we are looking at, and where." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 07" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/07.png" r=10 stroke=border/2
+        text Time "07  ·  0:33  ·  6.5 s" style=time
+        text Voice "Let's try it on a small app. Habits helps you keep up with the things you want to do every day." style=voice w=fill
+        text Motion "The three screens slide in, one after another." style=motion w=fill
+      board "Frame 08" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/08.png" r=10 stroke=border/2
+        text Time "08  ·  0:40  ·  10 s" style=time
+        text Voice "This is its design, open in VS Code. It's one file in the project, and the kaku extension shows you the drawing instead of the text." style=voice w=fill
+        text Motion "The whole VS Code window, then a slow push in. Each label appears as it is spoken." style=motion w=fill
+  rect "Rule 4" w=fill h=2 border
+  board "Scene 4" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "0:50–1:14" style=time
+      text Name "4. Ask" style=scene w=fill
+      text Why "The agent designs, and no code is written yet." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 09" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/09.png" r=10 stroke=border/2
+        text Time "09  ·  0:50  ·  8 s" style=time
+        text Voice "What's missing is a way to look back at your week. So I ask Claude Code, which has the kaku plugin, to design one." style=voice w=fill
+        text Motion "Today stays still on the left while the request is typed." style=motion w=fill
+      board "Frame 10" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/10.png" r=10 stroke=border/2
+        text Time "10  ·  0:58  ·  8 s" style=time
+        text Voice "It reuses the parts the app already has. Then it checks its own work: is any text cut off, or too faint to read?" style=voice w=fill
+        text Motion "The new screen builds up from its parts. The terminal is a real Claude Code session, playing. Each check gets its tick as it is spoken." style=motion w=fill
+      board "Frame 11" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/11.png" r=10 stroke=border/2
+        text Time "11  ·  1:06  ·  8.5 s" style=time
+        text Voice "About a minute later, there's a new screen. We haven't written any app code yet. This is only the design." style=voice w=fill
+        text Motion "Today slides left and the new screen arrives beside it. The arrow points at the new button last." style=motion w=fill
+
+board "Sheet 2" w=2996 h=hug paper layout=column gap=72 padding=96
+  text Title "Draw it before you build it: storyboard, 2 of 2" style=sheet
+  rect "Rule 5" w=fill h=2 border
+  board "Scene 5" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "1:14–1:40" style=time
+      text Name "5. Adjust" style=scene w=fill
+      text Why "You can change the design yourself, without code." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 12" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/12.png" r=10 stroke=border/2
+        text Time "12  ·  1:14  ·  8 s" style=time
+        text Voice "I like it, but I'd like to try another colour. I don't need Claude for that, and I don't need to read any code." style=voice w=fill
+        text Motion "VS Code again, wide. The pointer moves up to the toolbar." style=motion w=fill
+      board "Frame 13" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/13.png" r=10 stroke=border/2
+        text Time "13  ·  1:22  ·  4.5 s" style=time
+        text Voice "I click Tokens. These are the colours the whole design shares." style=voice w=fill
+        text Motion "Push in on the toolbar. Click: the drawer slides open." style=motion w=fill
+      board "Frame 14" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/14.png" r=10 stroke=border/2
+        text Time "14  ·  1:27  ·  3 s" style=time
+        text Voice "I choose the brand colour," style=voice w=fill
+        text Motion "Glide left to fit the drawing and the picker. Click on the brand colour." style=motion w=fill
+      board "Frame 15" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/15.png" r=10 stroke=border/2
+        text Time "15  ·  1:30  ·  5 s" style=time
+        text Voice "and drag. The drawing changes as I go." style=voice w=fill
+        text Motion "Film the real drag in one take, with no cuts: green, through blue, to indigo." style=motion w=fill
+      board "Frame 16" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/16.png" r=10 stroke=border/2
+        text Time "16  ·  1:35  ·  5.5 s" style=time
+        text Voice "And because every screen shares that colour, they've all changed." style=voice w=fill
+        text Motion "Pull back to five screens. They turn from green to indigo, left to right." style=motion w=fill
+  rect "Rule 6" w=fill h=2 border
+  board "Scene 6" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "1:40–1:54" style=time
+      text Name "6. Try it" style=scene w=fill
+      text Why "A drawing can be used, not only looked at." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 17" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/17.png" r=10 stroke=border/2
+        text Time "17  ·  1:40  ·  8 s" style=time
+        text Voice "The drawing also knows what each button does. So I can press Play, and use it like an app. Continue with email." style=voice w=fill
+        text Motion "Click Play, and the drawing becomes one screen. Click Continue with email." style=motion w=fill
+      board "Frame 18" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/18.png" r=10 stroke=border/2
+        text Time "18  ·  1:48  ·  5.5 s" style=time
+        text Voice "And if the password is wrong? We've designed that too." style=voice w=fill
+        text Motion "Choose \"when the password is wrong\" in the bar. Hold on the red field." style=motion w=fill
+  rect "Rule 7" w=fill h=2 border
+  board "Scene 7" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "1:54–2:19" style=time
+      text Name "7. Build" style=scene w=fill
+      text Why "The design is what the code is made from." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 19" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/19.png" r=10 stroke=border/2
+        text Time "19  ·  1:54  ·  5 s" style=time
+        text Voice "Now I'm happy with it, so I ask Claude to build the sign-in screen." style=voice w=fill
+        text Motion "The request is typed beside the finished drawing." style=motion w=fill
+      board "Frame 20" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/20.png" r=10 stroke=border/2
+        text Time "20  ·  1:59  ·  8.5 s" style=time
+        text Voice "It doesn't have to guess from a picture. kaku tells it the exact sizes and colours, and what should happen at each step." style=voice w=fill
+        text Motion "Each fact appears, with a line to the part of the drawing it describes." style=motion w=fill
+      board "Frame 21" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/21.png" r=10 stroke=border/2
+        text Time "21  ·  2:07  ·  5 s" style=time
+        text Voice "Here's the drawing, and here's the real page." style=voice w=fill
+        text Motion "The drawing slides aside to show the real page. Hold, so people can compare." style=motion w=fill
+      board "Frame 22" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/22.png" r=10 stroke=border/2
+        text Time "22  ·  2:12  ·  7 s" style=time
+        text Voice "And when I get the password wrong, it does what we designed." style=voice w=fill
+        text Motion "Film the real page: type a wrong password, press Sign in, and hold for two seconds." style=motion w=fill
+  rect "Rule 8" w=fill h=2 border
+  board "Scene 8" w=fill h=hug none layout=row gap=36
+    board About w=296 h=hug none layout=column gap=12
+      text Time "2:19–2:33" style=time
+      text Name "8. Close" style=scene w=fill
+      text Why "One thing to remember, and how to start." style=why w=fill
+    board Frames w=fill h=hug none layout=grid cols=4 gap=48,36
+      board "Frame 23" w=fill h=hug none layout=column gap=14
+        image Picture w=591 h=332 "frames/23.png" r=10 stroke=border/2
+        text Time "23  ·  2:19  ·  13.5 s" style=time
+        text Voice "Ask, adjust, build. kaku is open source, and it runs on your own computer. Install it, add the plugin to Claude Code, and ask for your first drawing." style=voice w=fill
+        text Motion "Hard cut to dark, as in the title. The commands stay for at least four seconds." style=motion w=fill

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F6F5F1">
+  <title>Sign in · Habits</title>
+  <link rel="stylesheet" href="sign-in.css">
+  <script src="auth.js" defer></script>
+  <script src="sign-in.js" defer></script>
+</head>
+<body>
+  <main class="screen">
+    <button class="back" id="back" type="button" aria-label="Back">
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+        <path d="M12,22 h20 M12,22 l8,-8 M12,22 l8,8" />
+      </svg>
+    </button>
+
+    <h1 class="title">Sign in</h1>
+
+    <form class="form" id="form" method="post">
+      <div class="fields">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 aria-describedby="error" required>
+          <p class="error" id="error" role="alert"></p>
+        </div>
+      </div>
+
+      <button class="button" id="submit" type="submit">
+        <span class="button-label">Sign in</span>
+        <span class="spinner" aria-hidden="true"></span>
+      </button>
+    </form>
+  </main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# The ElevenLabs key.
+.env*
+__pycache__/
+.DS_Store
+
+# Made by the scripts, or recorded again by them (see README.md).
+film/work/
+film/footage/
+film/kaku*.mp4
+film/kaku*.srt
+storyboard/frames/
+storyboard/storyboard-*.png
+
+# Kept on the side, not needed to make the film: the first attempt (a rough
+# cut), George's voice and the voice samples it was chosen from.
+/script.md
+/narration.json
+/rough/
+/rough-cut.*
+/take/
+/audio/
+film/voice-george/
+storyboard/voices/

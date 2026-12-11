@@ -1,0 +1,7 @@
+# The example in frame 05: the three lines under "board" draw the card there.
+style big font=Inter size=56 weight=700 #2F6B4F
+style small font=Inter size=16 #6B675E
+
+board Card 340x142 white r=16
+  text Number 24,20 "18" style=big
+  text Caption 24,96 "of 28 check-ins done" style=small
