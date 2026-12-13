@@ -1,0 +1,106 @@
+# A calico kitten in a Santa suit, waving both paws.
+# Traced by hand from a 512x512 raster: flat colours, one shade per colour,
+# a 3px dark brown outline. Back to front: tail, lap, suit, feet, arms,
+# head, face, hat. Shapes overlap on purpose (fur trim over the suit, feet
+# over the lap), so lint's "sticks out" warnings there are expected.
+palette ink=#4A2A22 cream=#FFFBF0 red=#E64441 redDark=#B8302E
+palette orange=#F5C28A orangeDark=#E09A5C grey=#B99C84 greyDark=#8F7562
+palette pink=#FBB0A5 earPink=#E07F78 earPinkLight=#F7B5AE blush=#FB9690 mouth=#D1615E
+palette eye=#4A2418 eyeLow=#9E634E gold=#FAD06D belt=#4A2522
+
+board "Santa cat" 512x512 none
+  group Tail
+    path Outline "M336,400 C372,398 394,378 394,342" stroke=ink/32 cap=round
+    path Fill "M336,400 C372,398 394,378 394,342" stroke=cream/26 cap=round
+    path Band1 "M366,378 L378,398" stroke=orange/9
+    path Band2 "M378,366 L400,378" stroke=greyDark/7
+    path Band3 "M383,354 L405,360" stroke=orange/7
+    path Tip "M394,346 L394,342" stroke=orange/26 cap=round
+
+  group Lap
+    ellipse Thighs 160,376 184x70 cream stroke=ink/3/center
+    path Spot "M318,376 C334,372 346,380 348,396 C340,402 328,400 320,392 Z" orange
+
+  group Suit
+    path Body "M206,292 C196,320 180,350 162,388 C210,398 306,398 354,388 C338,350 322,320 312,292 Z" red stroke=ink/3/center
+    path Shade "M318,318 C330,340 342,364 352,386 L334,390 C332,364 326,340 318,318 Z" redDark@0.45
+    path Hem "M168,380 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a8.2,5.7 0 0 1 16.4,0 a12,12 0 0 1 0,24 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a8.2,5.7 0 0 1 -16.4,0 a12,12 0 0 1 0,-24z" cream stroke=ink/3/center
+    rect Placket 239,300 18x84 cream r=8 stroke=ink/3/center
+    rect Belt 170,352 178x24 belt r=4 stroke=ink/3/center
+    rect Buckle 232,352 30x24 gold r=4 stroke=ink/3/center
+    rect BuckleHole 240,360 14x8 belt r=2
+    path Collar "M203,280 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a7.1,5 0 0 1 14.2,0 a13,13 0 0 1 0,26 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a7.1,5 0 0 1 -14.2,0 a13,13 0 0 1 0,-26z" cream stroke=ink/3/center
+    circle BellRing 248,304 4 none stroke=ink/2/center
+    circle Bell 248,322 15 gold stroke=ink/3/center
+    path BellSlot "M240,327 h16" stroke=ink/2.5 cap=round
+    circle BellHole 248,331 2.5 ink
+    circle BellShine 242,315 3.5 white@0.85
+
+  group Feet
+    ellipse Left 138,392 56x56 cream stroke=ink/3/center
+    ellipse LeftPad 154,417 24x18 pink
+    circle LeftToe 154,405 4.5 pink repeat=3,12,0
+    ellipse Right 280,396 54x56 cream stroke=ink/3/center
+    ellipse RightPad 295,421 24x18 pink
+    circle RightToe 295,409 4.5 pink repeat=3,12,0
+
+  group ArmLeft
+    path Sleeve "M218,296 C196,288 164,294 144,316 C150,330 164,342 180,346 C194,350 208,350 220,350 Z" red stroke=ink/3/center
+    path Cuff "M150,309 a4.7,3.3 0 0 1 9.3,0 a4.7,3.3 0 0 1 9.3,0 a4.7,3.3 0 0 1 9.3,0 a13,13 0 0 1 0,26 a4.7,3.3 0 0 1 -9.3,0 a4.7,3.3 0 0 1 -9.3,0 a4.7,3.3 0 0 1 -9.3,0 a13,13 0 0 1 0,-26z" cream stroke=ink/3/center rotate=30
+    ellipse Paw 128,270 46x46 cream stroke=ink/3/center rotate=-10
+    ellipse Pad 142,296 20x15 pink
+    circle Toe 139,286 4.5 pink
+    circle Toe2 151,281 4.5 pink
+    circle Toe3 163,285 4.5 pink
+    path Claws "M126,284 l-6,-2 M132,270 l-4,-5 M172,276 l5,-4" stroke=ink/2 cap=round
+
+
+  group ArmRight
+    path Sleeve "M298,296 C320,288 352,294 372,316 C366,330 352,342 336,346 C322,350 308,350 296,350 Z" red stroke=ink/3/center
+    path Cuff "M332,316 a4.7,3.3 0 0 1 9.3,0 a4.7,3.3 0 0 1 9.3,0 a4.7,3.3 0 0 1 9.3,0 a13,13 0 0 1 0,26 a4.7,3.3 0 0 1 -9.3,0 a4.7,3.3 0 0 1 -9.3,0 a4.7,3.3 0 0 1 -9.3,0 a13,13 0 0 1 0,-26z" cream stroke=ink/3/center rotate=-30
+    ellipse Paw 324,278 46x46 cream stroke=ink/3/center rotate=10
+    ellipse Pad 337,304 20x15 pink
+    circle Toe 335,294 4.5 pink
+    circle Toe2 347,290 4.5 pink
+    circle Toe3 359,294 4.5 pink
+    path Claws "M372,292 l6,-2 M364,278 l4,-5 M324,284 l-5,-4" stroke=ink/2 cap=round
+
+
+  group Head
+    # One silhouette for head and ears, filled first and outlined last,
+    # so the calico patches stay inside the outline.
+    path Fill "M150,232 C146,200 150,160 158,128 C160,116 162,110 166,108 C172,106 200,122 218,138 C240,130 284,130 306,136 C326,124 356,116 368,118 C374,120 376,126 377,134 C382,160 384,196 380,226 C378,262 336,280 264,280 C190,280 152,264 150,232 Z" cream
+    path PatchOrange "M150,232 C146,200 150,160 158,128 C160,116 162,110 166,108 C172,106 200,122 218,138 C232,134 248,132 262,131 C258,152 246,168 230,178 C206,192 176,204 151,244 Z" orange
+    path PatchGrey "M296,133 C300,134 303,135 306,136 C326,124 356,116 368,118 C374,120 376,126 377,134 C382,160 384,196 380,226 C379,236 378,244 376,250 C352,236 330,210 318,182 C306,164 298,148 296,133 Z" grey
+    path EarLeftInner "M168,170 C166,150 168,132 172,120 C186,126 200,134 210,142 C196,148 180,158 168,170 Z" earPink
+    path EarRightInner "M318,140 C332,132 348,126 362,127 C368,144 370,160 368,176 C354,162 338,150 318,140 Z" earPinkLight
+    path EarTufts "M172,162 l10,-6 M174,152 l8,-2 M364,166 l-10,-6 M362,156 l-8,-2" stroke=cream/3 cap=round
+    path StripesOrange "M232,136 C236,148 234,158 228,166 M214,142 C218,150 216,158 212,164" stroke=orangeDark/5 cap=round
+    path StripesGrey "M302,138 C308,150 308,160 304,170 M320,140 C326,150 326,158 324,166" stroke=greyDark/5 cap=round
+    path Outline "M150,232 C146,200 150,160 158,128 C160,116 162,110 166,108 C172,106 200,122 218,138 C240,130 284,130 306,136 C326,124 356,116 368,118 C374,120 376,126 377,134 C382,160 384,196 380,226 C378,262 336,280 264,280 C190,280 152,264 150,232 Z" none stroke=ink/3/center
+
+
+  group Face
+    path Brows "M198,182 C202,177 208,177 212,181 M296,184 C300,179 306,179 310,183" stroke=ink/2.5 cap=round
+    ellipse EyeLeft 183,196 49x54 eye
+    ellipse EyeLeftLow 190,226 36x20 eyeLow
+    ellipse EyeLeftShine 192,203 20x19 white
+    circle EyeLeftSparkle 221,238 4 white
+    ellipse EyeRight 276,198 49x54 eye
+    ellipse EyeRightLow 283,228 36x20 eyeLow
+    ellipse EyeRightShine 285,205 20x19 white
+    circle EyeRightSparkle 314,240 4 white
+    ellipse BlushLeft 164,240 34x18 blush@0.6
+    ellipse BlushRight 305,250 34x18 blush@0.6
+    path Nose "M248,238 h12 l-6,6 z" pink stroke=ink/2/center
+    path Mouth "M242,252 C244,270 266,270 268,252 C260,256 250,256 242,252 Z" mouth stroke=ink/2/center
+    path Tongue "M248,262 C252,258 258,258 262,262 C258,266 252,266 248,262 Z" pink
+    path Smile "M238,248 C242,254 249,254 254,246 C259,254 266,254 270,248" stroke=ink/2 cap=round
+    path WhiskersLeft "M120,228 l34,6 M118,242 l36,0 M124,256 l30,-6" stroke=ink/2 cap=round
+    path WhiskersRight "M378,236 l32,-4 M378,248 l34,4 M374,260 l30,8" stroke=ink/2 cap=round
+
+  group Hat
+    path Cone "M222,118 C226,90 252,72 284,72 C306,72 322,84 330,98 C322,100 318,106 316,116 Z" red stroke=ink/3/center
+    path ConeShade "M296,76 C312,80 324,88 330,98 C322,100 318,106 316,114 C314,98 306,86 296,76 Z" redDark@0.45
+    path Brim "M225,108 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a5.9,4.1 0 0 1 11.7,0 a15,15 0 0 1 0,30 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a5.9,4.1 0 0 1 -11.7,0 a15,15 0 0 1 0,-30z" cream stroke=ink/3/center rotate=3
+    path Pompom "M334,85 A6.2,6.2 0 0 1 343.6,88.5 A6.2,6.2 0 0 1 348.8,97.4 A6.2,6.2 0 0 1 347,107.5 A6.2,6.2 0 0 1 339.1,114.1 A6.2,6.2 0 0 1 328.9,114.1 A6.2,6.2 0 0 1 321,107.5 A6.2,6.2 0 0 1 319.2,97.4 A6.2,6.2 0 0 1 324.4,88.5 A6.2,6.2 0 0 1 334,85z" cream stroke=ink/3/center
