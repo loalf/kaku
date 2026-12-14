@@ -31,7 +31,7 @@ svg2pdf = "0.13.0"
 ureq = "3.5.2"
 zip = "9.9.0"
 
-# resvg 0.50 from loalf/resvg (branch fast-morphology), with three fixes:
+# resvg 0.50 from loalf/resvg (branch fast-morphology), with four fixes:
 # - an image is decoded once per render, not every time it is drawn
 #   (https://github.com/linebender/resvg/pull/1159, rebased on 0.50, with a
 #   fix for groups drawn on layers of their own): pages with many photos
@@ -39,11 +39,24 @@ zip = "9.9.0"
 # - feMorphology (a shadow's spread) in time independent of its radius;
 # - layers only as large as what can be seen of them, and a filter's only
 #   as large as what it reads for that: drawing part of a large page
-#   (zoomed-in previews, --crop) is several times faster.
-# The same pixels, give or take a level of anti-aliasing. viewer/Cargo.toml
-# repeats this patch; remove both once resvg has the fixes.
+#   (zoomed-in previews, --crop) is several times faster;
+# - the small blurs (shadows) along the columns a row at a time and along
+#   the rows eight at once: pages with many shadows twice as fast.
+# The same pixels, give or take a level of anti-aliasing.
+#
+# tiny-skia 0.12 (and tiny-skia-path, from the same commit, or there would
+# be two of it) from loalf/tiny-skia (branch neon-0.12), with two fixes for
+# aarch64: splats without a call to memset_pattern16 on Apple's
+# (https://github.com/linebender/tiny-skia/pull/206), and pixels loaded
+# and stored with NEON (https://github.com/linebender/tiny-skia/pull/207):
+# renders about a third faster on a Mac, with the same pixels.
+#
+# viewer/Cargo.toml repeats these patches; remove both once resvg and
+# tiny-skia have the fixes.
 [patch.crates-io]
-resvg = { git = "https://github.com/loalf/resvg", rev = "e3401f70d56134d6b3c073cd2b2e4eef87a80539" }
+resvg = { git = "https://github.com/loalf/resvg", rev = "e654ca07da65ca084a1f028e79e808cae52835c1" }
+tiny-skia = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
+tiny-skia-path = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
 
 # Released binaries are built once and run many times: optimise across
 # crates and drop symbols, for a smaller and faster kaku.
