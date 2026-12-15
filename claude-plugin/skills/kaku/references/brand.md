@@ -61,8 +61,7 @@ Agree the scope first; a small business rarely needs all of it.
   one accent that contrasts with the primary in hue.
 - Check every text pairing you intend to allow: lint reports contrast on
   real text, so put sample text on each swatch while exploring.
-- In a palette (`palette forest=#1F4D3A ...`) names become the Penpot
-  file's library colours. Move to tokens (`references/tokens.md`) when the
+- Name the colours in a palette (`palette forest=#1F4D3A ...`). Move to tokens (`references/tokens.md`) when the
   brand needs light and dark themes or feeds a product UI.
 
 ## Type
@@ -71,8 +70,7 @@ Agree the scope first; a small business rarely needs all of it.
   Classic pairings: a characterful serif or display face for headlines with
   a neutral sans for text (Fraunces + Figtree, Playfair Display + Inter), or
   one superfamily in two weights.
-- Define the type as `style` lines with `font= size= weight= lh=`: they
-  become the file's typographies.
+- Define the type as `style` lines with `font= size= weight= lh=`.
 - Show a specimen: "Aa" large, the family and role, and a real sentence.
 
 ## Exports for a brand kit
@@ -82,8 +80,6 @@ kaku brand.kaku -e brand-sheet.pdf                       # the sheet, vector
 kaku brand.kaku -n Logo -b none -s 4 -e logo@4x.png      # transparent PNG
 kaku brand.kaku -n Logo -b none -e logo.pdf              # vector, font embedded
 kaku brand.kaku -n Mark -b none -s 10.6667 -e icon-1024.png   # 96 board -> 1024 px
-kaku build brand.kaku -o brand.penpot                    # editable, with library
-kaku figma brand.kaku                                    # editable in Figma
 ```
 
 App icons: iOS wants a 1024 px square without transparency or rounded

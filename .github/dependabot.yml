@@ -22,14 +22,6 @@ updates:
       # engines.vscode; its typings must not be newer.
       - dependency-name: "@types/vscode"
 
-  - package-ecosystem: npm
-    directory: /figma
-    schedule:
-      interval: weekly
-    groups:
-      figma:
-        update-types: [minor, patch]
-
   - package-ecosystem: github-actions
     directory: /
     schedule:

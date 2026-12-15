@@ -197,6 +197,6 @@ boards, each a value text, a `rect Bar w=56 h=VALUE` and an axis label.
 ## Going further
 
 For anything not here (components, design tokens and themes, gradients,
-images, export to Penpot or Figma), or a diagram that must be a polished,
+images), or a diagram that must be a polished,
 on-brand piece, take the design path in `SKILL.md`: `workflow.md` and
 `cheatsheet.md`, which says where to look up the rest.

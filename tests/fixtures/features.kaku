@@ -1,5 +1,5 @@
-# Exercises what the Figma importer handles: every shape kind, paints,
-# effects, line ends, text runs, and components with overrides.
+# Exercises every shape kind, paints, effects, line ends, text runs, and
+# components with overrides.
 file Features
 palette ink=#1B1B1F paper=#FFFFFF brand=#3B6FF6
 

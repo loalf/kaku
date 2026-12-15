@@ -6,8 +6,7 @@
 //! files (`scripts/sync-docs.sh` keeps them), and `web/host.js` stands in
 //! for VS Code, asking this server for what the extension asks the CLI.
 //!
-//! Its right-click menu exports a layer as an image, or the drawing for
-//! Penpot or Figma. An app gives the server a [`Saver`], which asks where
+//! Its right-click menu exports a layer, or the page, as an image. An app gives the server a [`Saver`], which asks where
 //! to save (a save dialog) and shows the file saved; without one, as in
 //! `kaku serve`, the page downloads the export instead.
 
@@ -21,7 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use base64::Engine;
 
 use crate::diag::{self, Diag, Level};
@@ -31,8 +30,8 @@ use crate::geom::Rect;
 use crate::kaku::tokens::Override;
 use crate::lint::{self, Linted};
 use crate::open::{self, Input};
+use crate::picture;
 use crate::token_list;
-use crate::{figma, penpot, picture};
 use http::{Request, Response};
 
 /// Image pixels per canvas unit, and the longest side in pixels: the
@@ -72,44 +71,23 @@ pub trait Saver: Send + Sync {
     fn reveal(&self, path: &Path);
 }
 
-/// What the page's menu exports: a layer as an image, or the drawing as a
-/// .penpot file or as JSON for the Figma plugin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Export {
-    Image(Format),
-    Penpot,
-    Figma,
+/// The image formats the page's menu exports a layer in, as it names them:
+/// `png`, `jpeg` or `svg`.
+pub fn export_format(s: &str) -> Option<Format> {
+    Some(match s {
+        "png" => Format::Png,
+        "jpeg" => Format::Jpeg,
+        "svg" => Format::Svg,
+        _ => return None,
+    })
 }
 
-impl Export {
-    /// As the page names it: `png`, `jpeg`, `svg`, `penpot` or `figma`.
-    pub fn parse(s: &str) -> Option<Export> {
-        Some(match s {
-            "png" => Export::Image(Format::Png),
-            "jpeg" => Export::Image(Format::Jpeg),
-            "svg" => Export::Image(Format::Svg),
-            "penpot" => Export::Penpot,
-            "figma" => Export::Figma,
-            _ => return None,
-        })
-    }
-
-    pub fn extension(self) -> &'static str {
-        match self {
-            Export::Image(f) => f.extension(),
-            Export::Penpot => "penpot",
-            Export::Figma => "figma.json",
-        }
-    }
-
-    fn mime(self) -> &'static str {
-        match self {
-            Export::Image(Format::Png) => "image/png",
-            Export::Image(Format::Jpeg) => "image/jpeg",
-            Export::Image(Format::Svg) => "image/svg+xml",
-            Export::Image(_) | Export::Penpot => "application/octet-stream",
-            Export::Figma => "application/json",
-        }
+fn mime(format: Format) -> &'static str {
+    match format {
+        Format::Png => "image/png",
+        Format::Jpeg => "image/jpeg",
+        Format::Svg => "image/svg+xml",
+        _ => "application/octet-stream",
     }
 }
 
@@ -378,7 +356,6 @@ impl Shared {
             "path": path.display().to_string(),
             "theme": self.opts.themes.first(),
             "saves": self.saver.is_some(),
-            "kaku": self.input().is_kaku(),
         });
         // Inside <script>: a `</script>` in a name mustn't end it.
         let config = config.to_string().replace('<', "\\u003c");
@@ -568,10 +545,10 @@ impl Shared {
     /// `theme`, and `name` for the file): saved where the [`Saver`] says,
     /// or sent back to download.
     fn export(&self, req: &Request) -> serde_json::Value {
-        let Some(what) = req.param("format").and_then(Export::parse) else {
+        let Some(format) = req.param("format").and_then(export_format) else {
             return serde_json::json!({ "ok": false, "text": "unknown export format" });
         };
-        let file = export_name(req.param("name").unwrap_or("drawing"), what.extension());
+        let file = export_name(req.param("name").unwrap_or("drawing"), format.extension());
         // Where to first, so the dialog comes at once.
         let path = match &self.saver {
             Some(saver) => {
@@ -583,7 +560,7 @@ impl Shared {
             }
             None => None,
         };
-        let bytes = match self.export_bytes(what, req.param("node"), &self.opts(req)) {
+        let bytes = match self.export_bytes(format, req.param("node"), &self.opts(req)) {
             Ok(Ok(b)) => b,
             Ok(Err(diags)) => return self.compile_error(diags),
             Err(e) => return serde_json::json!({ "ok": false, "text": format!("{e:#}") }),
@@ -592,7 +569,7 @@ impl Shared {
             return serde_json::json!({
                 "ok": true,
                 "file": file,
-                "mime": what.mime(),
+                "mime": mime(format),
                 "data": base64::engine::general_purpose::STANDARD.encode(&bytes),
             });
         };
@@ -613,42 +590,22 @@ impl Shared {
     /// The bytes of an export, or the drawing's errors.
     fn export_bytes(
         &self,
-        what: Export,
+        format: Format,
         node: Option<&str>,
         opts: &open::Options,
     ) -> Result<std::result::Result<Vec<u8>, Vec<Diag>>> {
         let input = self.input();
-        if what == Export::Penpot {
-            if !input.is_kaku() {
-                bail!("{} is a Penpot file already", input.label());
-            }
-            return Ok(match open::compile(&input, opts, &mut |w| self.warn(w))? {
-                Ok(drawing) => Ok(penpot::to_zip(&drawing.built)?),
-                Err(diags) => Err(diags),
-            });
-        }
         let opened = match open::open(&input, opts)? {
             Ok(o) => o,
             Err(diags) => return Ok(Err(diags)),
         };
-        let bytes = match what {
-            Export::Image(format) => {
-                let picture = picture::Options {
-                    format,
-                    node: node.map(String::from),
-                    ..picture::Options::default()
-                };
-                picture::draw(&input, opened, &picture, opts, false, &mut |w| self.warn(w))?.bytes
-            }
-            _ => {
-                let converted = figma::convert_opened(opened, &input, opts)?;
-                for w in &converted.warnings {
-                    self.warn(w);
-                }
-                serde_json::to_vec(&converted.json)?
-            }
+        let picture = picture::Options {
+            format,
+            node: node.map(String::from),
+            ..picture::Options::default()
         };
-        Ok(Ok(bytes))
+        let drawn = picture::draw(&input, opened, &picture, opts, false, &mut |w| self.warn(w))?;
+        Ok(Ok(drawn.bytes))
     }
 
     /// The drawing's tokens for the Tokens drawer, with the request's
@@ -1213,8 +1170,6 @@ mod tests {
             .decode(svg["data"].as_str().unwrap())
             .unwrap();
         assert!(String::from_utf8(data).unwrap().contains("<svg"));
-        let figma = body(&post(&url, "/api/export?format=figma&name=card", true));
-        assert_eq!(figma["file"], "card.figma.json", "{figma}");
         assert_eq!(
             body(&post(&url, "/api/export?format=pdf", true))["ok"],
             false
@@ -1230,18 +1185,16 @@ mod tests {
             .with_saver(Box::new(To(dir.clone(), Arc::clone(&shown))));
         let url = server.url();
         let handle = server.spawn();
-        let saved = body(&post(&url, "/api/export?format=penpot&name=card", true));
-        assert_eq!(saved["ok"], true, "{saved}");
-        let file = dir.join("card.penpot");
-        assert_eq!(saved["path"], file.display().to_string());
-        assert_eq!(&std::fs::read(&file).unwrap()[..2], b"PK");
         let png = body(&post(
             &url,
             "/api/export?format=png&node=Dot&name=Dot",
             true,
         ));
+        assert_eq!(png["ok"], true, "{png}");
         assert_eq!(png["file"], "Dot.png", "{png}");
-        let bytes = std::fs::read(dir.join("Dot.png")).unwrap();
+        let file = dir.join("Dot.png");
+        assert_eq!(png["path"], file.display().to_string());
+        let bytes = std::fs::read(&file).unwrap();
         // 20x30 at 1x.
         assert_eq!(&bytes[16..24], &[0, 0, 0, 20, 0, 0, 0, 30]);
         let cancelled = body(&post(&url, "/api/export?format=svg&name=cancel", true));
@@ -1286,8 +1239,8 @@ mod tests {
         assert_eq!(export_name("Headline", "png"), "Headline.png");
         assert_eq!(export_name("a/b: c?", "svg"), "a-b- c-.svg");
         assert_eq!(export_name(" .. ", "jpg"), "layer.jpg");
-        assert_eq!(Export::parse("figma").unwrap().extension(), "figma.json");
-        assert_eq!(Export::parse("pdf"), None);
+        assert_eq!(export_format("jpeg").unwrap().extension(), "jpg");
+        assert_eq!(export_format("pdf"), None);
     }
 
     #[test]

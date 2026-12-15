@@ -586,7 +586,7 @@ impl Compiler<'_> {
                 }
                 many if many.len() > 1 && many.iter().any(Option::is_some) => self.note(
                     n.line,
-                    "Penpot links a colour token only to a shape with a single fill: these fills aren't linked",
+                    "a colour token is linked only to a shape with a single fill: these fills aren't linked",
                 ),
                 _ => {}
             }
@@ -615,7 +615,7 @@ impl Compiler<'_> {
                         } else {
                             self.note(
                                 n.line,
-                                format!("Penpot links {attr} tokens only to a shape with a single stroke: {{{t}}} isn't linked"),
+                                format!("{attr} tokens are linked only to a shape with a single stroke: {{{t}}} isn't linked"),
                             );
                         }
                     }

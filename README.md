@@ -13,11 +13,7 @@ design work (see [Drawing with .kaku](#drawing-with-kaku)).
 
 The `kaku` tool renders drawings to PNG, JPEG, WebP, PDF or SVG on your
 machine, checks them for likely mistakes, and describes them as text for a
-language model to read. Drawings also go to the design tools people edit
-in: `kaku build` makes a [Penpot](https://penpot.app) file, and a plugin
-opens them in Figma (see [Penpot and Figma](#penpot-and-figma)). kaku
-renders existing `.penpot` files too, with no Penpot instance, browser or
-account.
+language model to read.
 
 Its only use of the network is to download fonts a drawing uses that you
 don't have, which `--no-font-download` turns off (see [Fonts](#fonts)). Its
@@ -198,12 +194,9 @@ kaku drawing.kaku --export-node "Login screen" --export login.pdf
 kaku drawing.kaku --page "Cover" -e cover.jpg
 ```
 
-Everything here works the same on `.penpot` files (see
-[Penpot](#penpot)).
-
 | Option | Description |
 | --- | --- |
-| `INPUT`, `-i, --in <PATH>` | Input `.penpot` file or `.kaku` drawing; `-` reads standard input |
+| `INPUT`, `-i, --in <PATH>` | Input `.kaku` drawing; `-` reads standard input |
 | `--stdin-filename <PATH>` | With input `-`: the file it stands for. Images are found next to it, findings are labelled with it, and its extension says whether it is a `.kaku` drawing (without it, the content decides) |
 | `-e, --export <PATH>` | Output file (alias `-o, --out`), or `-` for standard output (pass `-t` then, PNG otherwise). Default: `<input name>.<ext>` in the current directory |
 | `-t, --export-type <TYPE>` | `png`, `jpeg`, `webp`, `pdf` or `svg`. Default: from the output extension, else `png` |
@@ -233,8 +226,6 @@ font that could not be found, go to stderr.
 - **A node**: its bounds include shadows, blur and strokes, and the
   background is transparent unless the shape has a fill.
 
-Both match what Penpot's own export produces.
-
 ## Drawing with .kaku
 
 ```sh
@@ -248,8 +239,6 @@ kaku token drawing.kaku --set color.brand=#0F766E --write  # change one where it
 kaku fonts drawing.kaku                   # the fonts it could use, and where kaku finds each
 kaku handoff drawing.kaku                 # its notes and interactions, screen by screen
 kaku lint drawing.kaku --format json      # findings as JSON, for editors and scripts
-kaku build drawing.kaku -o drawing.penpot # a Penpot file
-kaku figma drawing.kaku                   # for the Figma plugin
 kaku help variants                        # one part of the format docs
 ```
 
@@ -271,7 +260,7 @@ A `.kaku` file has one line per shape, indentation for nesting and palette
 names for colours, as in the [examples](#examples) above. Everything else a
 design file stores (ids, selection boxes, corner points, transforms, group
 bounds, text box sizes, embedded image entries) is derived by the compiler,
-so a drawing is about 30 times smaller than the same drawing as a Penpot
+so a drawing is many times smaller than the same drawing in a design tool's
 file.
 
 Beyond shapes, `.kaku` has:
@@ -389,50 +378,6 @@ diff: 2 changed areas from lighthouse.png (0.2% of the pixels); as --crop values
 wrote lighthouse.diff.png (before | after, one row per area, 70x73 px)
 ```
 
-## Penpot and Figma
-
-A drawing is its own source of truth, and kaku needs no design tool to
-render or check it. When a design has to be edited by hand, or handed to
-people who work in a design tool, kaku takes it to Penpot or Figma.
-
-### Penpot
-
-```sh
-kaku build drawing.kaku -o drawing.penpot
-```
-
-writes a `.penpot` file that follows the structure of a Penpot 2.18 export
-and imports into Penpot with everything linked: components and their copies,
-variants as component sets, layouts that Penpot goes on applying, the
-palette and text styles as library colours and typographies, and design
-tokens with their themes, the shapes staying linked to them.
-
-kaku reads `.penpot` files as well. Rendering, `--list`, `lint`, `describe`
-and `kaku figma` all take one in place of a drawing:
-
-```sh
-kaku design.penpot -e design.png
-kaku design.penpot --export-node 813f5a49-092a-80c8-8005-a64ccf49b25a -e board.webp
-kaku lint design.penpot
-```
-
-The renders match Penpot's own (see [How it works](#how-it-works)).
-
-### Figma
-
-```sh
-kaku figma drawing.kaku    # writes drawing.figma.json
-```
-
-The Figma plugin in [figma/](figma/) turns that file into editable Figma
-layers: frames, shapes, vectors, styled text, images, effects, components
-with their instances and overrides, and design tokens as variables (a mode
-per theme) and text styles. Each release has it, built, as
-`kaku-figma.zip`: unzip it and, in the Figma desktop app, import its
-`manifest.json` from *Plugins › Development › Import plugin from
-manifest…*. Use the plugin from the same release as your `kaku`. Its README
-says what carries over.
-
 ## Editors and tools
 
 ### VS Code
@@ -471,8 +416,7 @@ zoom in.
 Pick the page or board and the theme, zoom and pan, and point at a layer to
 see its path. The problems badge lists lint's findings. Right-click a layer
 for its `.kaku` line, to copy a reference to it (for an agent), its path or
-its id, or to download it as PNG, JPEG or SVG, or the drawing for Penpot
-or Figma. *Tokens* lists the design tokens and edits their values, with
+its id, or to download it as PNG, JPEG or SVG. *Tokens* lists the design tokens and edits their values, with
 an editor for each kind, the canvas following as you drag; a value is
 written to the drawing, or the file it imports the token from, when you
 let go, and *Undo* puts it back. It answers on 127.0.0.1 only, and only for this drawing. `--port` picks the
@@ -483,7 +427,7 @@ for rendering. Press Ctrl+C to stop it.
 ### kaku-viewer (macOS)
 
 [kaku-viewer](viewer/) is a Mac app with the same preview: a window for each
-`.kaku` drawing or `.penpot` file, redrawn whenever it is saved. Open
+`.kaku` drawing, redrawn whenever it is saved. Open
 drawings from its File menu, by dropping them on it, or from the Finder.
 It doesn't need the `kaku` command. Install it with Homebrew:
 
@@ -539,19 +483,18 @@ vector pictures with outlined text.
 
 ## Fonts
 
-Drawings and `.penpot` files name fonts by family but don't include the
-font files. They are looked up in this order:
+Drawings name fonts by family but don't include the font files. They are looked up in this order:
 
 1. the font folders: a `fonts` folder next to the drawing (or in a folder
    above it, up to the root of its repository), and directories passed with
    `--fonts-dir`
 2. the cache (`~/Library/Caches/kaku/fonts` on macOS,
    `~/.cache/kaku/fonts` on Linux)
-3. downloads: Penpot's built-in Source Sans Pro from the Penpot repository, any
-   other family from Google Fonts
+3. downloads: Source Sans Pro, kaku's default font, and any other family
+   from Google Fonts
 4. fonts installed on the system
 
-Brand fonts, and fonts uploaded to a Penpot team, go in the `fonts` folder:
+Brand fonts go in the `fonts` folder:
 kaku finds them there, in the terminal and in the VS Code preview alike.
 
 `kaku fonts drawing.kaku` lists the families kaku can find for a drawing:
@@ -576,33 +519,20 @@ JP, Noto Sans Symbols 2, Noto Color Emoji...), and only those characters.
 
 ## How it works
 
-A `.kaku` drawing compiles to shapes in Penpot's shape model, the same shapes
-a `.penpot` file holds, so drawings and Penpot files go through one renderer.
-That renderer produces the same SVG as Penpot's own. Each
-shape renderer under `frontend/src/app/main/ui/shapes` in the Penpot source has
-a counterpart here: fills (including multiple fills, gradients and image fills),
-inner, outer and center strokes with caps and markers, shadows and layer blur
-as SVG filters, masks, board clipping, blend modes, imported SVG content and
-text. The SVG is then rasterized with [resvg](https://github.com/linebender/resvg),
-or converted with [svg2pdf](https://github.com/typst/svg2pdf) for PDF.
-
-- **Text** uses the line layout Penpot stores in the file (`positionData`), so
-  line breaks match the editor exactly. Files without it, typically imports
-  from Figma, are laid out by a built-in engine that follows the browser's
-  rules: HarfBuzz shaping, greedy wrapping, CSS line boxes, alignment and
-  vertical alignment.
-- **Boolean shapes** use their stored result path. When the file doesn't store
-  one, it is computed from the operands the way Penpot does on load.
+A `.kaku` drawing compiles to shapes, in a model first made after
+[Penpot](https://penpot.app)'s, and they are drawn as SVG: fills (including
+multiple fills, gradients and image fills), inner, outer and center strokes
+with caps and markers, shadows and layer blur as SVG filters, masks, board
+clipping, blend modes and text. The SVG is then rasterized with
+[resvg](https://github.com/linebender/resvg), or converted with
+[svg2pdf](https://github.com/typst/svg2pdf) for PDF. Text is laid out by a
+built-in engine that follows the browser's rules: HarfBuzz shaping, greedy
+wrapping, CSS line boxes, alignment and vertical alignment.
 
 ## Limitations
 
-- Only the current archive format (v3, a ZIP file) is read. Legacy binary
-  `.penpot` files (v1) must be re-exported from a recent Penpot.
-- Text without a stored layout can wrap differently from Penpot in edge cases.
 - Characters the text's font doesn't have (for example Cherokee or Amharic
   in a Latin font) can come out as boxes, even when a system font has them.
-- In `.penpot` files, Penpot's prototype interactions and the shapes' own
-  export presets are ignored.
 
 ## Development
 
@@ -612,8 +542,6 @@ in each release.
 
 ```sh
 just check   # everything CI runs; `just rust` (or `cargo test`) for the CLI alone
-# Check the built-in text layout against Penpot's stored layouts:
-KAKU_RELAYOUT=1 kaku file.penpot -e out.png
 ```
 
 ## License

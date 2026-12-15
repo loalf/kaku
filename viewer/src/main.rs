@@ -1,4 +1,4 @@
-//! kaku-viewer: a window for each .kaku drawing or .penpot file opened,
+//! kaku-viewer: a window for each .kaku drawing opened,
 //! showing it as the VS Code extension's preview does and redrawing it
 //! whenever its file is saved.
 //!
@@ -148,7 +148,7 @@ fn choose(app: &AppHandle) {
     app.dialog()
         .file()
         .set_title("Open a drawing")
-        .add_filter("Drawings", &["kaku", "penpot"])
+        .add_filter("Drawings", &["kaku"])
         .pick_files(move |picked| {
             for file in picked.into_iter().flatten() {
                 if let Ok(path) = file.into_path() {
@@ -162,7 +162,7 @@ fn choose(app: &AppHandle) {
 fn is_drawing(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("kaku") || e.eq_ignore_ascii_case("penpot"))
+        .is_some_and(|e| e.eq_ignore_ascii_case("kaku"))
 }
 
 /// Show the drawing at `path` in a window of its own, or bring forward the
@@ -176,7 +176,7 @@ fn show(app: &AppHandle, path: &Path) {
         return error(
             app,
             &format!(
-                "{} is not a drawing: kaku-viewer shows .kaku and .penpot files.",
+                "{} is not a drawing: kaku-viewer shows .kaku files.",
                 path.display()
             ),
         );

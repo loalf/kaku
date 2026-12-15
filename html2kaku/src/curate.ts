@@ -53,7 +53,7 @@ const Answer = z.object({
 });
 export type Answer = z.infer<typeof Answer>;
 
-const SYSTEM = `You curate drawings that html2kaku captured from live websites. The drawings go into Figma and Penpot, where designers compare them with their designs and copy components and tokens from them, so they have to read like a design file a person made, not like the page's markup.
+const SYSTEM = `You curate drawings that html2kaku captured from live websites. Designers put them next to their designs, compare them and copy components and tokens from them, so they have to read like a design file a person made, not like the page's markup.
 
 You get the page as pictures, a picture of each component, and a summary of the drawing: its boards (frames), its components (subtrees that repeat on the page), its inferred tokens (values the page uses with no CSS variable) and its text styles. Items marked "new": true need a decision; the others are decided already and show the names in use, so new names should fit with them.
 

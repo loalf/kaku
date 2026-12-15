@@ -1,12 +1,11 @@
-//! The shape model: pages and shapes, as the renderer, `lint`, `describe`
-//! and the Figma export see them.
+//! The shape model: pages and shapes, as the renderer, `lint` and
+//! `describe` see them.
 //!
-//! It is Penpot's shape model, the parts of it kaku needs: the `.kaku`
-//! compiler writes shapes in this form, and `.penpot` files already hold
-//! them, so both go through the same code. Field names follow the JSON of
-//! the v3 `.penpot` exporter (camelCase). Deserialization is deliberately lenient: unknown fields are
+//! It follows Penpot's shape model, the parts of it kaku needs: the `.kaku`
+//! compiler writes shapes in this form, as JSON with Penpot's field names
+//! (camelCase). Deserialization is deliberately lenient: unknown fields are
 //! ignored, `null` becomes the default value and malformed list entries are
-//! skipped, so a slightly unexpected file still renders.
+//! skipped.
 
 use std::collections::HashMap;
 
@@ -270,7 +269,7 @@ pub struct Blur {
     pub hidden: bool,
 }
 
-/// One laid-out run of text, as measured by the Penpot editor.
+/// One laid-out run of text.
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PositionData {
@@ -302,9 +301,6 @@ pub struct PositionData {
     pub text: String,
     #[serde(deserialize_with = "de::vec")]
     pub fills: Vec<Fill>,
-    /// Set for runs laid out by this tool: don't force the measured width.
-    #[serde(skip)]
-    pub self_laid_out: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

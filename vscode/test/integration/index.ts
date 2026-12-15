@@ -145,7 +145,7 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
     },
   ],
   [
-    'the menu exports a layer or the page as an image and the drawing for Penpot',
+    'the menu exports a layer or the page as an image',
     async (api) => {
       const uri = fixture('pot.kaku');
       const rendered = nextRender(api, uri, 'the render of the preview editor');
@@ -177,13 +177,6 @@ const tests: [string, (api: KakuApi) => Promise<void>][] = [
         const pageBytes = await readFile(whole.fsPath);
         // The page holds both boards: the pot and, beside it, Second.
         assert.deepEqual([pageBytes.readUInt32BE(16), pageBytes.readUInt32BE(20)], [700, 400]);
-
-        const penpot = vscode.Uri.file(path.join(dir, 'pot.penpot'));
-        const project = exported('the Penpot export');
-        await api.previews.exportAs(uri, 'penpot', undefined, penpot);
-        const built = await project;
-        assert.ok(built.ok, built.error);
-        assert.equal((await readFile(penpot.fsPath)).subarray(0, 2).toString(), 'PK');
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

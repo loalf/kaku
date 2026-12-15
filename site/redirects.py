@@ -28,6 +28,8 @@ ios-app-screen product-list design-system brand-sheet kaku-icon""".split()
 
 # The old path of each page: its path on the new site.
 PAGES = {p: p for p in ["", "examples/", *(f"docs/{d}/" for d in DOCS), *(f"examples/{e}/" for e in EXAMPLES)]}
+# Gone with Penpot and Figma support: the nearest page left.
+PAGES["docs/penpot-and-figma/"] = "docs/editors/"
 
 
 def page(url, script):

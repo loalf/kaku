@@ -1,11 +1,9 @@
 //! A document: the pages of a drawing, with the media, components and
 //! design tokens they use, whatever it was read from.
 //!
-//! Rendering, `lint`, `describe` and the Figma export all take a
-//! [`Document`]. A compiled `.kaku` drawing gives one directly
-//! ([`crate::kaku::Built::into_document`]), and a `.penpot` file gives one
-//! through [`crate::penpot::open`]. Each kind of source implements
-//! [`Source`].
+//! Rendering, `lint` and `describe` all take a [`Document`]. A compiled
+//! `.kaku` drawing gives one ([`crate::kaku::Built::into_document`]), its
+//! contents coming from a [`Source`].
 
 use std::collections::HashSet;
 
@@ -25,7 +23,7 @@ pub struct PageInfo {
 }
 
 /// A file in the document, with its pages in order. A compiled drawing is
-/// one file; a `.penpot` archive can hold several.
+/// one file.
 #[derive(Debug, Clone)]
 pub struct FileInfo {
     pub id: String,

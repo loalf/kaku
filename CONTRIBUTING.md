@@ -1,11 +1,9 @@
 # Contributing to kaku
 
-kaku is one repository with five parts: the `kaku` command line (Rust), a
-VS Code extension, a Figma plugin, a Claude Code plugin and kaku-viewer, a
-Mac app. At their centre
-is the `.kaku` format, defined in `docs/spec.md`; Penpot and Figma are
-places a drawing can be exported to. This page covers
-how they fit together, how to check a change and how to release.
+kaku is one repository with four parts: the `kaku` command line (Rust), a
+VS Code extension, a Claude Code plugin and kaku-viewer, a Mac app. At
+their centre is the `.kaku` format, defined in `docs/spec.md`. This page
+covers how they fit together, how to check a change and how to release.
 
 ## Layout
 
@@ -13,19 +11,16 @@ how they fit together, how to check a change and how to release.
 | --- | --- |
 | `src/lib.rs` | The library: everything kaku does |
 | `src/kaku/` | The `.kaku` format: lexer, parser, design tokens, path data, and `compile/` (drawings to shapes) |
-| `src/document.rs`, `src/model.rs` | A drawing's pages and shapes, which everything below works on. A compiled drawing becomes a `Document` in memory (`src/kaku/document.rs`), as does a `.penpot` file once read. The shapes are Penpot's, so both share one code path |
-| `src/open.rs`, `src/picture.rs` | Opening a file (a drawing compiled, or a `.penpot` file read) with the fonts it needs, and drawing a page or board of it as an image with its layer map: what the CLI's commands, `kaku serve` and an app build on |
+| `src/document.rs`, `src/model.rs` | A drawing's pages and shapes, which everything below works on. A compiled drawing becomes a `Document` in memory (`src/kaku/document.rs`). The shape model was first made after Penpot's |
+| `src/open.rs`, `src/picture.rs` | Opening a drawing (compiling it) with the fonts it needs, and drawing a page or board of it as an image with its layer map: what the CLI's commands, `kaku serve` and an app build on |
 | `src/render/`, `src/export.rs`, `src/fonts.rs` | Shapes to SVG, then to PNG, JPEG, WebP or PDF; finding and measuring fonts |
 | `src/lint.rs`, `src/describe.rs`, `src/view.rs` | `lint`, `describe`, and mapping images back to layers |
 | `src/help.rs` | `kaku help`: the format docs, compiled in, by topic (a topic is a set of headings, so a renamed heading fails its tests) |
-| `src/penpot/` | Penpot's file format, used only by `kaku build` and for `.penpot` input: writing drawings as `.penpot` archives, and reading them |
-| `src/figma/` | The JSON that `kaku figma` writes for the Figma plugin |
 | `src/main.rs`, `src/cli/` | The command line: one module per command, over the library: arguments, standard input and output, and printing. `src/cli/serve.rs` is `kaku serve`, over `src/serve/` (the server, with the preview page in `web/`) |
 | `tests/` | Snapshot tests (`snapshots.rs`, with `snapshots/` and `fonts/`) and the check on copied files (`copies.rs`) |
 | `docs/` | The format guide (`kaku.md`) and specification (`spec.md`), the logo, and the README's example drawings (`examples/`) |
 | `vscode/` | The VS Code extension (TypeScript) |
 | `viewer/` | kaku-viewer, the Mac app (Tauri, over the library and `src/serve/`); its own crate, with its own lockfile |
-| `figma/` | The Figma plugin (TypeScript) |
 | `claude-plugin/` | The Claude Code plugin: the `kaku` skill, and the hooks module (`hooks/register.tsx`) that shows drawings as pictures in the chat; `.claude-plugin/marketplace.json` lists it |
 | `site/` | The website, https://trykaku.xyz/: its designs in `.kaku` (`design/`) and `build.py`, which makes it from the docs (see `site/README.md`) |
 | `video/` | The film on the website: its storyboard in `.kaku`, and the scripts that animate, voice and film it (see `video/README.md`) |
@@ -53,10 +48,6 @@ cargo test
 # The VS Code extension (the integration tests download VS Code)
 cd vscode && npm ci && npm run test:unit
 KAKU_PATH=../target/debug/kaku npm run test:integration
-
-# The Figma plugin
-cd figma && npm ci && npm run typecheck
-KAKU=../target/debug/kaku npm test
 ```
 
 kaku-viewer isn't in `just check`, as it builds only on a Mac: `just viewer`
@@ -73,11 +64,8 @@ once it has loaded the plugin (`claude --plugin-dir claude-plugin`); then
 ### Snapshot tests
 
 `tests/snapshots.rs` renders, describes and lints every `.kaku` drawing in
-the repository (the skill's examples, the logo, and the extension's and the
-plugin's fixtures) and compares the results with `tests/snapshots/`. It
-also builds each drawing into a `.penpot` file and checks that the file
-renders as the drawing does. They
-run with the fonts in `tests/fonts/` only, so they give the same results on
+the repository (the skill's examples, the logo, and the extension's
+fixtures) and compares the results with `tests/snapshots/`. They run with the fonts in `tests/fonts/` only, so they give the same results on
 every machine.
 
 When a change is meant to alter what kaku draws or reports, rewrite the
@@ -114,8 +102,8 @@ render, update the README's copy of its source and run `just readme-images`.
 
 ## Versions and releases
 
-Every part states the same version: `Cargo.toml`, the `package.json` of the
-extension and of the Figma plugin, and the Claude Code plugin's
+Every part states the same version: `Cargo.toml`, the extension's `package.json`,
+and the Claude Code plugin's
 `plugin.json` and marketplace entry. Don't edit them by hand;
 `scripts/version.sh` sets and checks them all.
 
@@ -133,8 +121,7 @@ every version, then:
 
 - builds kaku for Linux (x86_64 and arm64, static), macOS (Apple silicon and
   Intel) and Windows, and kaku-viewer for macOS (one app for both), packages
-  the extension as a `.vsix` and the Figma plugin as a `.zip`, and
-  publishes them in a GitHub Release with `SHA256SUMS`;
+  the extension as a `.vsix`, and publishes them in a GitHub Release with `SHA256SUMS`;
 - publishes the extension on the VS Code Marketplace (through trusted
   publishing, with no stored token);
 - writes the Homebrew formula to `loalf/homebrew-tap` from `kaku.rb`, and

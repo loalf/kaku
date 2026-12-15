@@ -1,5 +1,5 @@
 //! Opening a file to render, lint or describe: a `.kaku` drawing, compiled
-//! on the fly, or a `.penpot` file, and the fonts its text needs.
+//! on the fly, and the fonts its text needs.
 //!
 //! Warnings that don't stop the work, such as a font that could not be
 //! found, go to a `warn` function the caller gives.
@@ -13,59 +13,39 @@ use base64::Engine;
 use crate::diag::Diag;
 use crate::document::Document;
 use crate::fonts::{self, FontOptions, Fonts, RunFont};
+use crate::kaku;
 use crate::model::{Page, Shape};
 use crate::render::{self, Resources};
-use crate::{kaku, penpot};
 
-/// A file to open: one on disk, or its bytes (read from standard input,
-/// say) and the path they stand for.
+/// A .kaku drawing to open: a file on disk, or its bytes (read from
+/// standard input, say) and the path they stand for.
 pub struct Input {
     path: Option<PathBuf>,
     bytes: Option<Vec<u8>>,
-    kaku: bool,
-}
-
-/// Whether `path` names a .kaku drawing.
-pub fn is_kaku(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("kaku"))
 }
 
 impl Input {
-    /// The file at `path`: a .kaku drawing when its extension says so, a
-    /// .penpot file otherwise.
+    /// The drawing at `path`.
     pub fn file(path: &Path) -> Input {
         Input {
             path: Some(path.to_path_buf()),
             bytes: None,
-            kaku: is_kaku(path),
         }
     }
 
-    /// A file's bytes. `path` is the file they stand for: its directory is
-    /// where images and imports are looked up, its name labels findings and
-    /// names the drawing, and its extension says whether they are a .kaku
-    /// drawing. Without it, the content decides.
+    /// A drawing's bytes. `path` is the file they stand for: its directory
+    /// is where images and imports are looked up, and its name labels
+    /// findings and names the drawing.
     pub fn bytes(bytes: Vec<u8>, path: Option<PathBuf>) -> Input {
-        let kaku = match &path {
-            Some(name) => is_kaku(name),
-            // Penpot files are ZIP archives; anything else is taken as text.
-            None => !bytes.starts_with(b"PK\x03\x04"),
-        };
         Input {
             path,
             bytes: Some(bytes),
-            kaku,
         }
     }
 
     /// The file, or the one the bytes stand for.
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
-    }
-
-    pub fn is_kaku(&self) -> bool {
-        self.kaku
     }
 
     /// Whether the drawing came on standard input: its path, if any, is
@@ -106,11 +86,16 @@ impl Input {
 
     pub fn read_text(&self) -> Result<String> {
         match (&self.bytes, &self.path) {
-            (Some(bytes), _) => {
-                String::from_utf8(bytes.clone()).context("standard input is not UTF-8 text")
+            (Some(bytes), _) => String::from_utf8(bytes.clone()).with_context(|| {
+                format!("{} is not a .kaku drawing (not UTF-8 text)", self.label())
+            }),
+            (None, Some(path)) => {
+                let bytes = std::fs::read(path)
+                    .with_context(|| format!("cannot read {}", path.display()))?;
+                String::from_utf8(bytes).with_context(|| {
+                    format!("{} is not a .kaku drawing (not UTF-8 text)", path.display())
+                })
             }
-            (None, Some(path)) => std::fs::read_to_string(path)
-                .with_context(|| format!("cannot read {}", path.display())),
             (None, None) => unreachable!("an input is a file or its bytes"),
         }
     }
@@ -129,16 +114,6 @@ impl Input {
         match self.read_text() {
             Ok(src) => kaku::imported_files(&src, self.base_dir()),
             Err(_) => Vec::new(),
-        }
-    }
-
-    /// Open the input as a .penpot file.
-    pub fn open_penpot(&self) -> Result<Document> {
-        match (&self.bytes, &self.path) {
-            (Some(bytes), _) => penpot::from_bytes(bytes.clone())
-                .context("standard input is not a .penpot file (expected a ZIP archive)"),
-            (None, Some(path)) => penpot::open(path),
-            (None, None) => unreachable!("an input is a file or its bytes"),
         }
     }
 }
@@ -359,40 +334,27 @@ pub fn compile(input: &Input, opts: &Options, warn: &mut dyn FnMut(&str)) -> Res
     }))
 }
 
-/// An opened file: for a compiled drawing, also the fonts its compilation
+/// A compiled drawing, opened: its document, the fonts its compilation
 /// loaded and the .kaku line each layer came from.
 pub struct Opened {
     pub doc: Document,
     pub fonts: Option<Fonts>,
     pub origins: HashMap<String, kaku::Origin>,
-    /// What the drawing's `note`, `on` and `when` lines say (nothing for a
-    /// .penpot file).
+    /// What the drawing's `note`, `on` and `when` lines say.
     pub annotations: kaku::notes::Annotations,
 }
 
-/// Compile a .kaku drawing, or open a .penpot file. A drawing's errors come
-/// back as `Ok(Err(..))`. The fonts a compilation loaded keep their
-/// warnings, for whoever uses them to show.
+/// Compile a .kaku drawing. Its errors come back as `Ok(Err(..))`. The
+/// fonts the compilation loaded keep their warnings, for whoever uses them
+/// to show.
 pub fn open(input: &Input, opts: &Options) -> Result<std::result::Result<Opened, Vec<Diag>>> {
-    if input.is_kaku() {
-        Ok(compile(input, opts, &mut |_| {})?.map(|d| d.open().0))
-    } else {
-        Ok(Ok(Opened {
-            doc: input.open_penpot()?,
-            fonts: None,
-            origins: HashMap::new(),
-            annotations: Default::default(),
-        }))
-    }
+    Ok(compile(input, opts, &mut |_| {})?.map(|d| d.open().0))
 }
 
 /// A drawing's theme names, as [`Options::themes`] takes them, and the one
-/// applied when none is chosen (see [`kaku::tokens::theme_names`]). A
-/// .penpot file has none; `None` when the drawing cannot be read or parsed.
+/// applied when none is chosen (see [`kaku::tokens::theme_names`]); `None`
+/// when the drawing cannot be read or parsed.
 pub fn theme_names(input: &Input) -> Option<(Vec<String>, Option<String>)> {
-    if !input.is_kaku() {
-        return Some((Vec::new(), None));
-    }
     let doc = input.load().ok()?.ok()?;
     Some(kaku::tokens::theme_names(&doc.themes))
 }
@@ -467,18 +429,17 @@ mod tests {
     }
 
     #[test]
-    fn the_path_bytes_stand_for_gives_the_kind_label_and_base_dir() {
+    fn the_path_bytes_stand_for_gives_the_label_and_base_dir() {
         let input = Input::bytes(Vec::new(), Some(PathBuf::from("art/pot.kaku")));
-        assert!(input.is_kaku());
         assert_eq!(input.label(), "art/pot.kaku");
         assert_eq!(input.stem(), "pot");
         assert_eq!(input.base_dir(), Path::new("art"));
         let input = Input::bytes(Vec::new(), None);
-        assert!(input.is_kaku());
         assert_eq!(input.label(), "<stdin>");
         assert_eq!(input.stem(), "drawing");
         assert_eq!(input.base_dir(), Path::new("."));
-        assert!(!Input::bytes(b"PK\x03\x04zip".to_vec(), None).is_kaku());
-        assert!(!Input::file(Path::new("design.penpot")).is_kaku());
+        let zip = Input::bytes(b"PK\x03\x04\xff".to_vec(), Some(PathBuf::from("d.penpot")));
+        let err = zip.read_text().unwrap_err().to_string();
+        assert_eq!(err, "d.penpot is not a .kaku drawing (not UTF-8 text)");
     }
 }

@@ -330,7 +330,7 @@ board "Editing notes" w=520 h=hug 0,0 {color.bg.editor} layout=column gap=16 pad
   text E4 w=fill "**References read as chips.** A row whose value names a token shows it as a chip, → gray.500: without the start all tokens of its kind share (color.), and whole when they share none. A formula shows as written. In a typography, a part that names a token is a chip that opens the list of those tokens; a part written out is a field with the tokens button beside it." style=ui
   text E5 w=fill "**Problems are a sign.** A warning sign after a token's name, shown only while it has one, opens the details: a text that fails against what it is drawn on in the theme shown, a font kaku can't find, a value that doesn't work. A token that would refer back to itself is greyed in the lists." style=ui
   text E6 w=fill "**Live, then written.** While a value is dragged or typed, the canvas renders with it, without touching the file. Letting go, Enter or leaving the field writes it; Escape puts the old value back. One line changes; VS Code applies it as an edit to the document, kaku-viewer and kaku serve write the file, and the toast offers Undo; ⌘Z and ⇧⌘Z undo and redo." style=ui
-  text E7 w=fill "**Imports and read-only.** A token from an imported file says which file a change writes, since other drawings import it. The website's examples and .penpot files show the dialog without editing." style=ui
+  text E7 w=fill "**Imports and read-only.** A token from an imported file says which file a change writes, since other drawings import it. The website's examples show the dialog without editing." style=ui
 
 page Components
 # Glyphs and rows on the left, bars on the right.

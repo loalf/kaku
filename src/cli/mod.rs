@@ -2,7 +2,6 @@
 //! arguments and hands them to these.
 
 pub mod args;
-pub mod build;
 pub mod describe;
 pub mod fonts;
 pub mod handoff;

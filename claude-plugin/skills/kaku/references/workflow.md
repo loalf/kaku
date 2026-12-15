@@ -21,8 +21,8 @@ they behave: `note`, `on` and `when` lines (`kaku help notes`) record
 where each button leads and what each screen is for, and `kaku handoff`
 prints them for whoever builds it. The preview (VS Code, `kaku serve`)
 draws the flows between the screens and plays them as a prototype.
-What the format can't do (in layouts, variants, gradients, the Figma
-export) `kaku.md` says next to each feature.
+What the format can't do (in layouts, variants, gradients) `kaku.md`
+says next to each feature.
 
 ## 2. Plan before coordinates
 
@@ -69,8 +69,7 @@ three states three different values, never `Button`, `Label` or
 `#000000` left from the definition. Look at the sets with
 `-n Components` (the page) or `-n ComponentName` (one set), and show each
 variant in use on a board. Size a component exactly to what it shows, so
-centring a copy centres the content. Later changes then take one line, and
-the Penpot file stays linked like a real design system.
+centring a copy centres the content. Later changes then take one line.
 
 **More than one drawing**: when a product needs several (screens, flows,
 a marketing page), keep its design system in one file (tokens, themes,
@@ -108,7 +107,7 @@ kaku describe F.kaku -n Board/Section                   # measure: boxes, text, 
 kaku check F.kaku -e F.png --strict                     # lint; if clean, an 800 px preview
 kaku check F.kaku --theme Dark -e F-dark.png --strict   # every theme
 kaku check F.kaku -e F.png --strict --diff              # after a fix: only what changed
-kaku F.kaku -n Components --theme Dark -e lib-dark.png  # the component page, as Penpot shows it
+kaku F.kaku -n Components --theme Dark -e lib-dark.png  # the component page, in one theme
 kaku check F.kaku -e F.png --strict --full-size -s 2    # details: full size, 2x or 3x for phones
 kaku F.kaku --around Board/Group/Layer -s 4 -e zoom.png # a close look at one part
 ```
@@ -217,8 +216,6 @@ is what someone opening the file sees first.
 | Vector, for print or handoff | `-e out.pdf` (fonts embedded) |
 | SVG | `-e out.svg`: text stays live `<text>` naming the font, right only where it is installed; draw text that must survive as paths (a wordmark), or hand off PDF |
 | Exact pixel sizes | `-s` = target px / frame size (1024 px from a 240 board: `-s 4.2667`) |
-| Editable in Penpot | `kaku build F.kaku -o F.penpot` (components, library colours, typographies, tokens) |
-| Editable in Figma | `kaku figma F.kaku` writes `F.figma.json`; the kaku import plugin (`figma/` in the kaku repository, a development plugin in the Figma desktop app) makes layers, components and instances, variables and text styles |
 
 Export by name needs a name unique across the file: give copies inside
 other shapes their own `name=` (see `examples/brand-sheet.kaku`), or use

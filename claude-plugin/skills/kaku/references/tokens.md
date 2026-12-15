@@ -79,10 +79,9 @@ font. Put the token name on the sheet exactly as it is in code.
 - One `component` per component, with its kinds, sizes and states as
   `variant` lines: `variant Kind=Primary Size=Medium`, `variant
   Kind=Secondary Size=Medium {color.bg.surface} stroke=...`, `variant
-  State=Error Field.stroke={color.fg.danger}/2 show=Message`. In Penpot it
-  is a component set, and a copy picks its variant:
-  `use Button Kind=Secondary Size=Small`. `Path/Name` still groups separate components in the assets panel
-  (`Icons/Search`).
+  State=Error Field.stroke={color.fg.danger}/2 show=Message`. A copy picks
+  its variant: `use Button Kind=Secondary Size=Small`. `Path/Name` still
+  groups separate components (`Icons/Search`).
 - Size components to their content box: buttons 40-52 px high on the web,
   44 pt minimum touch target on iOS, 48 dp on Android.
 - Name the inner layers for what they are (`Label`, `Icon`, `Value`), since
@@ -91,8 +90,8 @@ font. Put the token name on the sheet exactly as it is in code.
 - Nest copies for composites (a card containing a button), and rename the
   nested copy (`name=Cta`) so it can be reached (`Cta/Label="Go"`).
 - Lay the library out on its own page (`page Components bg={color.bg}`,
-  so the canvas follows the theme) with explicit positions, so it's tidy
-  when opened in Penpot; `workflow.md`, step 3, has the rest.
+  so the canvas follows the theme) with explicit positions, so it's tidy;
+  `workflow.md`, step 3, has the rest.
 
 ## One system, many files
 
@@ -125,8 +124,3 @@ keeping names and references:
 - **SwiftUI**: an asset catalog colour per semantic role with Any/Dark
   appearances, typography as `Font` extensions.
 - **Compose**: `lightColorScheme`/`darkColorScheme` from the roles.
-
-`kaku build F.kaku -o F.penpot` also carries the tokens into Penpot, where
-designers can keep editing them, and `kaku figma F.kaku` into Figma, as
-variables with a mode per theme and text styles. Figma's Starter plan
-allows one mode per collection, so there a file gets only the active theme.

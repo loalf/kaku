@@ -12,8 +12,8 @@
 #   one the hover outline shows). Its header names the layer, its kind and
 #   its line, so it is clear what the actions act on.
 # - Copy reference / name / ID, each showing what it copies.
-# - Export the layer as PNG, JPEG or SVG; export the whole drawing for
-#   Penpot (.penpot) or Figma (.figma.json). Both ask where to save.
+# - Export the layer, or the page or board shown, as PNG, JPEG or SVG.
+#   Both ask where to save.
 # - A toast confirms a copy or an export, and offers to reveal the file.
 #
 # Menu: 256 wide, padding 4, radius 8, items 24 high (13 px label,
@@ -109,14 +109,14 @@ board "Export layer" 720x820 0,0 {color.bg.editor} layout=column
     use Minimap 16,646
     use ZoomBar 504,702
     use Menu 240,250 Open=Export
-    use Submenu 492,388 Kind=Image
+    use Submenu 492,388
     use Pointer 436,398
   rect BottomRule w=fill h=1 {color.line}
   use StatusBar w=fill
 
-# kaku-viewer, Dark: the same page in its window, with the project
-# submenu open. Item top 392 + 24 + 9 = 425, submenu at 421.
-board "Export project" 720x848 800,0 {color.bg.editor} layout=column
+# kaku-viewer, Dark: the same page in its window, with the page export's
+# submenu open. Item top 392 + 24 = 416, submenu at 412.
+board "Export page" 720x848 800,0 {color.bg.editor} layout=column
   use TitleBar w=fill
   use Toolbar w=fill
   rect TopRule w=fill h=1 {color.line}
@@ -125,9 +125,9 @@ board "Export project" 720x848 800,0 {color.bg.editor} layout=column
     rect Hover 133,215 427x128 none stroke={color.accent.base}/1
     use Minimap 16,646
     use ZoomBar 504,702
-    use Menu 240,250 Open=Project
-    use Submenu 492,421 Kind=Project
-    use Pointer 436,431
+    use Menu 240,250 Open=Page
+    use Submenu 492,412
+    use Pointer 436,422
   rect BottomRule w=fill h=1 {color.line}
   use StatusBar w=fill
 
@@ -145,11 +145,11 @@ board Notes w=440 h=hug 2400,0 {color.bg.editor} layout=column gap=16 padding=32
   board S1 w=fill h=hug {color.bg.well} r={radius.md} layout=column padding=8,10
     text Sample w=fill "Hero/Headline (text) in landing.kaku:214, id 6f3a9b1e-2d4c-4b8a-9e1f-0c7d5a3bc2e1" style=mono
   text N3 w=fill "**Copy name.** The layer's path, Hero/Headline: what lint prints and what -n and --around take." style=ui
-  text N4 w=fill "**Copy ID.** The layer's id, the same as in kaku --list and the Penpot file. It stays the same between renders, but changes when a shape is added before it, so the reference carries the path too." style=ui
+  text N4 w=fill "**Copy ID.** The layer's id, the same as in kaku --list. It stays the same between renders, but changes when a shape is added before it, so the reference carries the path too." style=ui
   text N5 w=fill "**Export Headline as.** PNG, JPEG or SVG of that layer alone, at 1×, in the theme shown. A board exports as itself." style=ui
-  text N6 w=fill "**Export project for.** The whole drawing as a .penpot or .figma.json file, as kaku build and kaku figma write it." style=ui
+  text N6 w=fill "**Export page as.** PNG, JPEG or SVG of the page or board the preview shows, at 1×, in the theme shown." style=ui
   text N7 w=fill "**Saving.** Both exports ask where to save, next to the drawing by default (VS Code's save dialog, the viewer's native one); the toast offers to reveal the file." style=ui
-  text N8 w=fill "**Empty canvas.** A right-click away from any layer shows only the project exports." style=ui
+  text N8 w=fill "**Empty canvas.** A right-click away from any layer shows only the page export." style=ui
 
 page Components
 # the left column leaves 30-40 between one set and the next.
@@ -334,7 +334,7 @@ component MenuSep w=248 h=9 0,1200 none layout=column justify-content=center pad
 component Menu w=256 h=hug 0,1260 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column padding=4
   variant Open=None
   variant Open=Export Image.State=Hover
-  variant Open=Project Project.State=Hover
+  variant Open=Page Page.State=Hover
   board Head w=fill h=48 none layout=column justify-content=center gap=2 padding=0,8
     text Target "Hero / Headline" style=smallStrong
     text Kind "text · line 214" style=small
@@ -344,14 +344,11 @@ component Menu w=256 h=hug 0,1260 {color.bg.raised} r={radius.lg} stroke={color.
   use MenuItem name=Id w=fill Label="Copy ID" Detail="6f3a…c2e1" hide=Caret
   use MenuSep name=Sep w=fill
   use MenuItem name=Image w=fill Label="Export Headline as" hide=Detail
-  use MenuSep name=Sep w=fill
-  use MenuItem name=Project w=fill Label="Export project for" hide=Detail
+  use MenuItem name=Page w=fill Label="Export page as" hide=Detail
   use MenuSep name=Sep w=fill
   use MenuItem name=Go w=fill Label="Go to line" Detail="214" hide=Caret
 
 component Submenu w=168 h=hug 0,1600 {color.bg.raised} r={radius.lg} stroke={color.divider}/1 shadow=0,8,24,0,#00000033 layout=column padding=4
-  variant Kind=Image
-  variant Kind=Project A.Label="Penpot" A.Detail=".penpot" B.Label="Figma" B.Detail=".figma.json" hide=C
   use MenuItem name=A w=fill Label="PNG" Detail=".png" State=Hover hide=Caret
   use MenuItem name=B w=fill Label="JPEG" Detail=".jpg" hide=Caret
   use MenuItem name=C w=160 Label="SVG" Detail=".svg" hide=Caret

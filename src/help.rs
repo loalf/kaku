@@ -427,18 +427,10 @@ pub static TOPICS: &[Topic] = &[
         commands: &["lint", "check"],
     },
     Topic {
-        name: "export",
-        summary: "what kaku build (Penpot) and kaku figma make of a drawing",
-        guide: None,
-        spec: &["13. Exporting to Penpot and Figma (informative)"],
-        aliases: &["exporting", "penpot"],
-        commands: &["build", "figma"],
-    },
-    Topic {
         name: "grammar",
         summary: "the format's grammar, in EBNF",
         guide: None,
-        spec: &["14. Grammar summary"],
+        spec: &["13. Grammar summary"],
         aliases: &["ebnf"],
         commands: &[],
     },
@@ -446,7 +438,7 @@ pub static TOPICS: &[Topic] = &[
         name: "limitations",
         summary: "what the format can't do yet",
         guide: None,
-        spec: &["15. Known limitations and open questions"],
+        spec: &["14. Known limitations and open questions"],
         aliases: &["limits", "unsupported", "not supported", "open questions"],
         commands: &[],
     },
@@ -1066,7 +1058,6 @@ mod tests {
     #[test]
     fn commands_point_at_topics() {
         assert_eq!(for_command("lint").map(|t| t.name), Some("checks"));
-        assert_eq!(for_command("figma").map(|t| t.name), Some("export"));
         assert!(for_command("serve").is_none());
     }
 }

@@ -58,11 +58,10 @@
   let staleTimer;
   /**
    * What the host can do beyond rendering: show a line of the source, show
-   * an exported file in the file manager, and build a .penpot file (not
-   * from a .penpot file), and export at all (not on the website, where
-   * nothing renders).
+   * an exported file in the file manager, and export at all (not on the
+   * website, where nothing renders).
    */
-  let caps = { goToLine: false, revealFile: false, penpot: false, detail: false, exports: true, editTokens: false };
+  let caps = { goToLine: false, revealFile: false, detail: false, exports: true, editTokens: false };
   /** The menus open: the right-click menu, then its submenu. */
   let menus = [];
   let toastTimer;
@@ -2480,7 +2479,7 @@
 
   // ---- The right-click menu ------------------------------------------------
   // (design/context-menu.kaku) Copy a layer's reference, name or id; export
-  // the layer as an image, or the whole drawing for Penpot or Figma.
+  // the layer, or the page or board shown, as an image.
 
   const menuRoot = $('menus');
   /** When the menus last closed: a press on a picker that closed its own menu doesn't open it again. */
@@ -2500,7 +2499,7 @@
 
   /** The file name an export of the whole drawing gets, without its extension. */
   function drawingStem() {
-    return fileName().replace(/\.(kaku|penpot)$/i, '') || 'drawing';
+    return fileName().replace(/\.kaku$/i, '') || 'drawing';
   }
 
   /** The layer a right-click is on: one with a line first, as the outline shows. */
@@ -2515,13 +2514,6 @@
 
   /** The items of the menu for layer `l`, or for the drawing when none. */
   function menuItems(l) {
-    const project = {
-      label: 'Export project for',
-      submenu: [
-        caps.penpot && { label: 'Penpot', detail: '.penpot', run: () => exportAs('penpot') },
-        { label: 'Figma', detail: '.figma.json', run: () => exportAs('figma') },
-      ].filter(Boolean),
-    };
     // The whole of what the preview shows: its page, or the board picked.
     const shown = targets.find((t) => t.id === state.target);
     const whole = {
@@ -2533,7 +2525,7 @@
       ],
     };
     if (!l) {
-      return caps.exports ? [whole, project] : [];
+      return caps.exports ? [whole] : [];
     }
     const file = fileName();
     const short = L.shortPath(l.path);
@@ -2559,8 +2551,6 @@
           ],
         },
         whole,
-        'separator',
-        project,
       );
     }
     const screen = noteKinds().play && L.screenOf(map, l);
@@ -2590,8 +2580,8 @@
   }
 
   /**
-   * Ask the host to export layer `l` (an image), the page or board shown
-   * (an image, named `title` or for the file), or the drawing (a project).
+   * Ask the host to export layer `l` as an image, or the page or board
+   * shown (named `title` or for the file).
    */
   function exportAs(format, l, title) {
     vscode.postMessage({ type: 'export', format, node: l?.id, name: l ? L.layerName(l.path) : title || drawingStem() });

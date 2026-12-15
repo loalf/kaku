@@ -154,7 +154,6 @@ kaku check F.kaku -e F.png --strict   # lint, then a preview
 kaku F.kaku -n Board -s 2 -e B.png    # render (-n: a name or id)
 kaku stats F.kaku                     # tokens, components, pages
 kaku handoff F.kaku                   # notes and interactions, per screen
-kaku build F.kaku -o F.penpot         # or: kaku figma F.kaku
 ```
 
 ## Look it up

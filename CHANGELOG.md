@@ -1,10 +1,18 @@
 # Changelog
 
 What changed in each release of kaku: the command line, kaku-viewer, the
-VS Code extension, the Figma plugin and the Claude Code plugin, which share a
-version number.
+VS Code extension and the Claude Code plugin, which share a version number
+(and, up to 0.4.1, the Figma plugin).
 
 ## Unreleased
+
+- Penpot and Figma support is removed. The `kaku build` (a `.penpot` file)
+  and `kaku figma` commands are gone, and so is the Figma plugin. kaku no
+  longer reads `.penpot` files: rendering, `lint`, `describe` and the other
+  commands take `.kaku` drawings only. The preview (VS Code, `kaku serve`
+  and kaku-viewer) no longer exports a drawing for Penpot or Figma, and
+  kaku-viewer no longer opens `.penpot` files. Earlier releases still have
+  all of it.
 
 ## 0.4.1 — 2026-12-15
 

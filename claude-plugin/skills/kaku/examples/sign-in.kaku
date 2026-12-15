@@ -8,8 +8,8 @@
 #   kaku check sign-in.kaku --theme Mode/Dark -e sign-in-dark.png --strict
 #
 # The imported components it uses are drawn on a page of their own, named
-# after the design system's file, after this file's pages: Penpot and Figma
-# need their mains in the file.
+# after the design system's file, after this file's pages. Renders show the
+# first page, so they don't change.
 #
 # Grid: a 440-wide form centred on a 1200x800 canvas, padded 32 (space.8);
 # 24 between its groups (space.6), 16 between fields (space.4), 8 between a

@@ -4,7 +4,7 @@ version = "0.4.1"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
-description = "See .kaku drawings and .penpot files, redrawn whenever they change"
+description = "See .kaku drawings, redrawn whenever they change"
 repository = "https://github.com/loalf/kaku"
 # Released as an app (see README.md), not as a crate.
 publish = false

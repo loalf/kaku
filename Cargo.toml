@@ -5,10 +5,10 @@ edition = "2024"
 # The oldest Rust that builds kaku and its dependencies (CI checks it).
 rust-version = "1.89"
 license = "MIT"
-description = "Write, check and render .kaku drawings, and export them to Penpot and Figma"
+description = "Write, check and render .kaku drawings"
 repository = "https://github.com/loalf/kaku"
 readme = "README.md"
-keywords = ["drawing", "design", "svg", "penpot", "figma"]
+keywords = ["drawing", "design", "svg"]
 categories = ["command-line-utilities", "graphics", "rendering"]
 # The CLI and its docs only: the extension, the plugins and the test data
 # have their own homes.
@@ -29,7 +29,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 svg2pdf = "0.13.0"
 ureq = "3.5.2"
-zip = "9.9.0"
 
 # resvg 0.50 from loalf/resvg (branch fast-morphology), with four fixes:
 # - an image is decoded once per render, not every time it is drawn

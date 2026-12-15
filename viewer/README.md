@@ -1,21 +1,20 @@
 # kaku-viewer
 
-A Mac app that shows `.kaku` drawings and `.penpot` files and redraws them
+A Mac app that shows `.kaku` drawings and redraws them
 whenever they are saved, whatever editor they are written in. It has the
 VS Code extension's preview: pick the page or board and the theme, zoom
 and pan, point at a layer to see its path, see lint's findings from
 the problems badge, and look up and edit the design tokens (*Tokens*:
 the file is written when you let go of a value, and *Undo* puts it back). Right-click a layer for its `.kaku` line, to copy a reference
-to it for an agent, its path or its id, to export it as PNG, JPEG or SVG,
-or to export the drawing for Penpot or Figma; exports ask where to save.
+to it for an agent, its path or its id, or to export it, or the page or
+board shown, as PNG, JPEG or SVG; exports ask where to save.
 
 Open a drawing:
 
 - with **File → Open…** (⌘O), or the button in the window shown when none
   is open;
 - by dropping it on a kaku-viewer window or its Dock icon;
-- from the Finder: double-click a `.kaku` file, or **Open With →
-  kaku-viewer** for a `.penpot` file;
+- from the Finder: double-click a `.kaku` file;
 - from a terminal: `open -a kaku-viewer drawing.kaku`.
 
 Each drawing gets a window. Opening one again brings its window forward.

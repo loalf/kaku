@@ -15,7 +15,6 @@ mod parse;
 pub mod pathd;
 pub mod tokens;
 
-pub(crate) use compile::make_id;
 pub use compile::{
     Built, BuiltMedia, BuiltPage, Ctx, Origin, VariantSet, compile, component_variants, text_fonts,
 };

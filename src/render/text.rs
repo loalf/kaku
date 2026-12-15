@@ -1,9 +1,8 @@
 //! Text shapes: port of `svg_text.cljs`.
 //!
-//! Penpot stores the editor's text layout in `positionData`: one entry per
-//! laid-out run with its baseline position and measured width. Rendering
-//! those runs (instead of re-flowing the paragraph tree) keeps line breaks
-//! identical to what the user saw in Penpot.
+//! A text is laid out first (`super::layout`), into `positionData`: one
+//! entry per run, with its baseline position and width. The runs are then
+//! drawn as SVG text.
 
 use crate::fonts::RunFont;
 use crate::geom::fmt_num;
@@ -72,12 +71,7 @@ fn decoration(css: Option<&str>) -> Option<&'static str> {
 
 impl Renderer<'_> {
     pub(super) fn text_shape(&self, shape: &Shape, rid: &str) -> Vec<Node> {
-        // Debug aid: KAKU_RELAYOUT=1 ignores stored layouts, so the
-        // built-in layout can be checked against Penpot's.
-        if shape.position_data.is_empty()
-            || (std::env::var_os("KAKU_RELAYOUT").is_some()
-                && !shape.position_data[0].self_laid_out)
-        {
+        if shape.position_data.is_empty() {
             return self.text_without_layout(shape, rid);
         }
         let mut group = El::new("g")
@@ -115,24 +109,6 @@ impl Renderer<'_> {
             .attr("y", fmt_num(data.y))
             .attr("dominant-baseline", "ideographic")
             .attr("xml:space", "preserve");
-        if data.width > 0.0 && !data.self_laid_out {
-            // Penpot emits lengthAdjust="spacingAndGlyphs". resvg implements
-            // that by stretching glyphs while still adding letter-spacing,
-            // which overshoots; "spacing" gives the browser's result (the run
-            // ends exactly at the measured width) without distorting glyphs.
-            // Browsers also add letter-spacing after the last glyph, so the
-            // measured width includes one trailing letter-spacing.
-            let ls = data
-                .letter_spacing
-                .as_deref()
-                .and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok())
-                .unwrap_or(0.0);
-            let target = data.width - ls;
-            if target > 0.0 {
-                el.set("textLength", fmt_num(target));
-                el.set("lengthAdjust", "spacing");
-            }
-        }
         el.set_style("font-family", family);
         if let Some(v) = &data.font_size {
             el.set_style("font-size", v);
@@ -178,8 +154,7 @@ impl Renderer<'_> {
         el
     }
 
-    /// Text without stored layout (imported files, very old files): lay the
-    /// paragraph tree out ourselves.
+    /// Text not laid out yet: lay its paragraph tree out, then draw the runs.
     fn text_without_layout(&self, shape: &Shape, rid: &str) -> Vec<Node> {
         let runs = super::layout::layout(shape, self.res);
         if runs.is_empty() {

@@ -7,7 +7,7 @@ in the specification, [spec.md](spec.md).
 the compiler works out everything a design file stores redundantly (ids,
 selection boxes, corner points, transform matrices, group bounds, text box
 sizes, image entries). `kaku` renders a drawing, checks it and describes it
-as text, and exports it to Penpot and Figma when it has to be edited there.
+as text.
 
 ```sh
 kaku lint drawing.kaku           # find mistakes (fast, text only)
@@ -15,8 +15,6 @@ kaku describe drawing.kaku       # the drawing as text: boxes, gaps, contrast
 kaku handoff drawing.kaku        # its notes and interactions, screen by screen
 kaku check drawing.kaku -e d.png # lint; if no errors, an 800px preview
 kaku drawing.kaku -e drawing.png # render it at full size
-kaku build drawing.kaku -o drawing.penpot  # for Penpot
-kaku figma drawing.kaku          # for Figma, through the kaku import plugin
 kaku help variants               # one section of this guide (kaku help lists them)
 ```
 
@@ -67,13 +65,13 @@ board "Cooking pot" 400x400 cream
 | `line NAME X1,Y1 X2,Y2` | Straight line; default stroke black 1px. |
 | `path NAME "d" [fill]` | SVG path data (M L H V C S Q T A Z, absolute or relative). No fill unless given. |
 | `text NAME X,Y [WxH] "content" [colour]` | Text. `\n` breaks lines. Without a size the box fits the text; with `w=` it wraps and grows down; with `WxH` it is fixed. |
-| `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. Embedded in exports. |
+| `image NAME X,Y WxH "file.png"` | PNG, JPEG or WebP, relative to the .kaku file. |
 | `component NAME WxH [X,Y] [fill]` | A reusable component (top level only; see below). |
 | `use COMPONENT X,Y [overrides]` | A copy of a component. |
 | `variant PROPERTY=VALUE [changes]` | A version of the component it is in (see Variants). |
 
 Rectangles, ellipses, circles and polygons with neither fill nor stroke get
-a default grey, `#B1B2B5` (Penpot's).
+a default grey, `#B1B2B5`.
 
 In text content, `**bold**` makes that part bold (`"💡 **Tipp:** text"`),
 and `[part]{.style}` gives a part a style's colour, font, size, weight,
@@ -133,10 +131,9 @@ board Home 600x380
   use Button/Primary 40,320 Label="Alle Tests" repeat=3,170,0
 ```
 
-- A `component` is defined at the top level, like a board, and becomes a
-  Penpot main component on the page where it is written. `Path/Name`
-  groups it in the assets panel. Components can contain copies of other
-  components (nested copies).
+- A `component` is defined at the top level, like a board, and is drawn
+  on the page where it is written. `Path/Name` groups it. Components can
+  contain copies of other components (nested copies).
 - `use` places a copy. Override a shape inside it by name:
   `Child="text"` for a text, `Child="image.png"` for an image,
   `Child=colour` for a shape's fill, `Child.color=C` for a text's colour.
@@ -147,10 +144,6 @@ board Home 600x380
   `hide=A,B` hides shapes, `name="Layer"` renames the copy, `repeat=` works.
   Quote a name with spaces: `"Meta text"="20 min"`, `hide=A,"Action bar"`.
 - Copies have the component's size; texts with auto width/height re-measure.
-  Overrides are recorded as Penpot overrides, so the copy stays linked.
-- Palette colours become the file's library colours and text styles with
-  font options (`size= font= weight= lh= ls=`) become typographies; shapes
-  and texts that use them stay linked to them.
 
 ## Layouts
 
@@ -210,8 +203,6 @@ board Shop w=1200 h=hug layout=column gap=32 padding=32
   in their row; in a column they share what is left, down to that height.
 - Layouts have no other min/max sizes, no margins or grid areas, and no
   `stretch`: use `fill`.
-- The .penpot file keeps the layout, so Penpot goes on laying the board out
-  when you edit it. `kaku figma` turns layouts into fixed positions.
 
 ## Variants
 
@@ -251,9 +242,7 @@ board Shop w=1440 h=hug layout=column padding=48,120
 - `use ProductList View=List` picks a variant; without properties a copy
   is the first variant. `use ... hidden` hides a copy.
 - The component line draws the set: the variants side by side in a board
-  with a lilac border, as in Penpot. In the .penpot file it is a Penpot
-  component set, so copies can switch variant there. `kaku figma` makes
-  separate components in a frame.
+  with a lilac border.
 - A variant can't add shapes: write them all and `hide=` the extra ones.
   A shape only some variants have is written `hidden` and shown with
   `show=`: `variant Device=Mobile show=Menu` (`show=Btn/Icon` undoes a
@@ -297,16 +286,15 @@ board Home 1440x900 {color.bg}
   too), `opacity=`, `rotate=`, and the text options `size= font= weight=
   lh= ls=`. `typo={typography.h2}` applies a typography token (the text's
   own options win over its parts). Overrides in `use` take tokens too.
-- The shape gets the token's value and stays linked to the token in Penpot
-  (switching theme or editing the token updates it). Penpot links a colour
-  token only to a single fill or stroke, and applies its own opacity, so
+- The shape gets the token's value and stays linked to the token
+  (switching theme or editing the token updates it). A colour token links
+  only to a single fill or stroke, without its own opacity, so
   `{color.red}@0.5` or a second fill gets the colour without the link
   (lint explains it): define a token for the tint instead.
 - Sets are active through themes: the first theme (or those marked
   `active`, one per `Group/` of themes) decides which sets apply; later
   sets override earlier ones. Without themes every set is active.
-  `--theme Dark` builds, renders or lints with another theme (it is then
-  the active one in the .penpot). Give the full `Group/Name` or just the
+  `--theme Dark` renders or lints with another theme. Give the full `Group/Name` or just the
   name: `--theme Dark` finds `Mode/Dark`, and replaces the active theme of
   its group. Every theme is checked, not just the
   active one; a value that fails in some themes only says which
@@ -420,9 +408,8 @@ board "Sign in" 1200x800 {color.bg.canvas} layout=column align-items=center
   file is read once, and a loop is an error. Its image paths are relative
   to itself too.
 - The imported components the drawing uses are drawn on a page of their
-  own, named after the imported file, after the drawing's pages: Penpot
-  and Figma need their mains in the file. Renders show the first page, so
-  they don't change.
+  own, named after the imported file, after the drawing's pages. Renders
+  show the first page, so they don't change.
 - Findings in an imported file name it: `design-system.kaku:164: warning:
   ...`. Fix them there, and every drawing that imports it gets the fix.
 
@@ -488,8 +475,7 @@ for, which lines lead to it, what its parts do and where they lead, the
 flows, the screens nothing leads to, and the lines of the components it
 uses (`-n Board` or `-n Page` for one part, `--format json` for a
 program). A line many screens share, such as a header's link to the cart,
-is listed once, with the screens it is on. Penpot and Figma exports leave
-them out.
+is listed once, with the screens it is on.
 
 The preview (VS Code, `kaku serve`, kaku-viewer) shows them too, with
 three buttons in its toolbar:

@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde::Serialize;
 
 use crate::diag::Diag;
@@ -169,12 +169,6 @@ pub fn stats_file(
     opts: &open::Options,
     warn: &mut dyn FnMut(&str),
 ) -> Result<std::result::Result<Stats, Vec<Diag>>> {
-    if !input.is_kaku() {
-        bail!(
-            "stats reads .kaku drawings, and {} is not one",
-            input.label()
-        );
-    }
     let ast = match input.load()? {
         Ok(d) => d,
         Err(e) => return Ok(Err(e)),
@@ -725,9 +719,7 @@ mod tests {
     }
 
     #[test]
-    fn only_kaku_drawings() {
-        let input = Input::file(std::path::Path::new("design.penpot"));
-        assert!(stats_file(&input, &open::Options::default(), &mut |_| {}).is_err());
+    fn a_drawing_with_errors_gives_them() {
         let input = Input::bytes(b"rect".to_vec(), Some("t.kaku".into()));
         assert!(
             stats_file(&input, &open::Options::default(), &mut |_| {})

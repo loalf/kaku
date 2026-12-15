@@ -16,7 +16,7 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
 #[command(
     name = "kaku",
     version,
-    about = "Render .kaku drawings (or one of their boards) to PNG, JPEG, WebP, PDF or SVG, check them for mistakes, and take them to Penpot and Figma. Renders .penpot files too",
+    about = "Render .kaku drawings (or one of their boards) to PNG, JPEG, WebP, PDF or SVG, and check them for mistakes",
     after_help = "Examples:\n  \
         kaku drawing.kaku                       (writes drawing.png)\n  \
         kaku drawing.kaku -e hero.png -s 2\n  \
@@ -31,9 +31,6 @@ pub(crate) const DEFAULT_PREVIEW: u32 = 800;
         kaku stats drawing.kaku                 (how it is built: tokens, components, layouts)\n  \
         kaku token drawing.kaku                 (its design tokens; --set NAME=VALUE changes one)\n  \
         kaku serve drawing.kaku                 (a live preview in the browser)\n  \
-        kaku build drawing.kaku -o drawing.penpot  (a Penpot file)\n  \
-        kaku figma drawing.kaku                 (for the Figma plugin in figma/)\n  \
-        kaku design.penpot -e design.png        (.penpot files render too)\n  \
         kaku help layout                        (one part of the format docs; kaku help lists them)",
     // `kaku help` is ours: the format docs by topic, and still the help of
     // a command (`kaku help lint`).
@@ -45,7 +42,7 @@ pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Option<Command>,
 
-    /// Input .kaku drawing or .penpot file; `-` reads it from standard
+    /// Input .kaku drawing; `-` reads it from standard
     /// input.
     #[arg(
         value_name = "INPUT",
@@ -54,7 +51,7 @@ pub(crate) struct Cli {
     )]
     pub(crate) input: Option<PathBuf>,
 
-    /// Input .kaku drawing or .penpot file (alternative to the positional
+    /// Input .kaku drawing (alternative to the positional
     /// argument).
     #[arg(short = 'i', long = "in", value_name = "PATH")]
     pub(crate) input_flag: Option<PathBuf>,
@@ -360,36 +357,9 @@ impl FontArgs {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum Command {
-    /// Compile a .kaku drawing into a .penpot file, to open in Penpot.
-    Build {
-        /// The .kaku drawing, or `-` for standard input.
-        input: PathBuf,
-        /// Output .penpot file, or `-` for standard output. Defaults to the
-        /// input name, in the current directory.
-        #[arg(short = 'o', long = "out", value_name = "PATH")]
-        output: Option<PathBuf>,
-        #[command(flatten)]
-        stdin: StdinArgs,
-        #[command(flatten)]
-        fonts: FontArgs,
-    },
-    /// Write a .kaku drawing (or a .penpot file) as JSON for the kaku Figma
-    /// plugin, which turns it into Figma layers (see figma/README.md).
-    Figma {
-        /// The .kaku drawing or .penpot file, or `-` for standard input.
-        input: PathBuf,
-        /// Output file, or `-` for standard output. Defaults to
-        /// <input name>.figma.json, in the current directory.
-        #[arg(short = 'o', long = "out", value_name = "PATH")]
-        output: Option<PathBuf>,
-        #[command(flatten)]
-        stdin: StdinArgs,
-        #[command(flatten)]
-        fonts: FontArgs,
-    },
-    /// Check a .kaku drawing (or a .penpot file) for likely mistakes.
+    /// Check a .kaku drawing for likely mistakes.
     Lint {
-        /// The .kaku drawing or .penpot file, or `-` for standard input.
+        /// The .kaku drawing, or `-` for standard input.
         input: PathBuf,
         /// Exit with status 1 on warnings too, not only on errors.
         #[arg(long)]
@@ -410,7 +380,7 @@ pub(crate) enum Command {
     /// its distances to that shape's edges and to its neighbours. Answers
     /// most "how does it look" questions without rendering an image.
     Describe {
-        /// The .kaku drawing or .penpot file, or `-` for standard input.
+        /// The .kaku drawing, or `-` for standard input.
         input: PathBuf,
         /// Only this page (id or name).
         #[arg(short = 'p', long = "page", value_name = "ID|NAME")]
@@ -530,7 +500,7 @@ pub(crate) enum Command {
     /// Lint a drawing and, only if it has no errors, render a preview of it
     /// (800 px on the longest side): the review loop in one step.
     Check {
-        /// The .kaku drawing or .penpot file, or `-` for standard input.
+        /// The .kaku drawing, or `-` for standard input.
         input: PathBuf,
         /// Treat warnings as failures too: exit with status 1 and don't render.
         #[arg(long)]
@@ -553,7 +523,7 @@ pub(crate) enum Command {
     /// board and theme, point at a layer to see its path (right-click it
     /// for its .kaku line), and see lint's findings.
     Serve {
-        /// The .kaku drawing or .penpot file.
+        /// The .kaku drawing.
         input: PathBuf,
         /// Port to listen on, on 127.0.0.1. Default: any free one.
         #[arg(long, value_name = "N", default_value_t = 0, hide_default_value = true)]

@@ -1,9 +1,9 @@
 # kaku
 
-A Rust CLI (`src/`) that renders Penpot files and compiles `.kaku` drawings,
-plus a VS Code extension (`vscode/`), a Figma plugin (`figma/`), a Claude
-Code plugin (`claude-plugin/`) and kaku-viewer, a Mac app (`viewer/`). CONTRIBUTING.md has the layout, the checks
-and the release steps.
+A Rust CLI (`src/`) that compiles, checks and renders `.kaku` drawings,
+plus a VS Code extension (`vscode/`), a Claude Code plugin
+(`claude-plugin/`) and kaku-viewer, a Mac app (`viewer/`). CONTRIBUTING.md
+has the layout, the checks and the release steps.
 
 - Check a change with `just check` (everything CI runs), or `just rust` for
   the CLI alone. Clippy warnings are errors.

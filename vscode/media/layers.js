@@ -5,7 +5,7 @@
    * The layer drawn at canvas point (cx, cy): the topmost one (layers are
    * in paint order) whose box, grown by `slop` canvas units so thin lines
    * can be hit, contains it. Only layers with a source line count, unless
-   * `any` (a .penpot file's layers have none).
+   * `any`.
    */
   function layerAt(map, cx, cy, slop, any) {
     slop = slop || 0;

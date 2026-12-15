@@ -1,5 +1,5 @@
-//! kaku: write `.kaku` drawings, check them, render them to PNG, JPEG, WebP,
-//! PDF or SVG, and take them to Penpot and Figma.
+//! kaku: write `.kaku` drawings, check them, and render them to PNG, JPEG,
+//! WebP, PDF or SVG.
 //!
 //! This is the command line; the work is done by the library (`src/lib.rs`).
 
@@ -10,7 +10,6 @@ use std::process::ExitCode;
 use clap::Parser;
 
 use cli::args::{Cli, Command};
-use cli::build::{build_cmd, figma_cmd};
 use cli::describe::{DescribeArgs, describe_cmd};
 use cli::fonts::{FontsArgs, fonts_cmd};
 use cli::handoff::handoff_cmd;
@@ -26,22 +25,6 @@ use kaku::describe;
 fn main() -> ExitCode {
     let mut cli = Cli::parse();
     let result = match cli.command.take() {
-        Some(Command::Build {
-            input,
-            output,
-            stdin,
-            fonts,
-        }) => read_input(&input, &stdin)
-            .and_then(|input| build_cmd(&input, output, &fonts))
-            .map(|_| ExitCode::SUCCESS),
-        Some(Command::Figma {
-            input,
-            output,
-            stdin,
-            fonts,
-        }) => read_input(&input, &stdin)
-            .and_then(|input| figma_cmd(&input, output, &fonts))
-            .map(|_| ExitCode::SUCCESS),
         Some(Command::Lint {
             input,
             strict,

@@ -863,34 +863,7 @@ impl<'a> Linter<'a> {
         let it = &self.items[i];
         let s = it.s;
         let grow = s.grow_type.as_deref().unwrap_or("fixed");
-        if !s.position_data.is_empty() {
-            // Laid out by Penpot: compare the stored runs with the box.
-            let sel = s.selrect();
-            let bottom = s.position_data.iter().map(|r| r.y).fold(f64::MIN, f64::max);
-            let right = s
-                .position_data
-                .iter()
-                .map(|r| r.x + r.width)
-                .fold(f64::MIN, f64::max);
-            if grow == "fixed" && bottom > sel.y2() + 1.0 {
-                found.push((
-                    Level::Warning,
-                    format!(
-                        "text runs {}px below its box, so it overflows",
-                        fmt_num((bottom - sel.y2()).ceil())
-                    ),
-                ));
-            }
-            if grow != "auto-width" && right > sel.x2() + 1.0 {
-                found.push((
-                    Level::Warning,
-                    format!(
-                        "text runs {}px past the right of its box",
-                        fmt_num((right - sel.x2()).ceil())
-                    ),
-                ));
-            }
-        } else if grow != "auto-width" {
+        if grow != "auto-width" {
             let m = layout::measure(s, self.res);
             if grow == "fixed" && m.height > s.height + 1.0 {
                 found.push((
@@ -1579,35 +1552,20 @@ pub fn lint_file(
             annotations,
         },
         notes,
-    ) = if input.is_kaku() {
-        match open::compile(input, opts, warn)? {
-            Ok(drawing) => drawing.open(),
-            Err(mut diags) => {
-                diag::sort(&mut diags);
-                return Ok(Linted {
-                    diags,
-                    opened: None,
-                });
-            }
+    ) = match open::compile(input, opts, warn)? {
+        Ok(drawing) => drawing.open(),
+        Err(mut diags) => {
+            diag::sort(&mut diags);
+            return Ok(Linted {
+                diags,
+                opened: None,
+            });
         }
-    } else {
-        let opened = Opened {
-            doc: input.open_penpot()?,
-            fonts: None,
-            origins: HashMap::new(),
-            annotations: Default::default(),
-        };
-        (opened, Vec::new())
     };
 
     let pages = doc.load_pages()?;
     let (used, fallbacks) = open::pages_fonts(&pages);
-    let (loaded, fresh) = open::fonts_for(input, compiled_fonts, &used, &fallbacks, opts);
-    if fresh && !input.is_kaku() {
-        for w in &loaded.warnings {
-            warn(w);
-        }
-    }
+    let (loaded, _) = open::fonts_for(input, compiled_fonts, &used, &fallbacks, opts);
     let res = Res {
         doc: Some(&doc),
         fonts: &loaded,

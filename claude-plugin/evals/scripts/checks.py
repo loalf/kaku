@@ -27,8 +27,6 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
   Pro instead", "font 'X' is not available (...); using Source Sans Pro
   instead", or Source Sans Pro itself missing), plus each line lint reports
   as "no font is set, so this text uses the default Source Sans Pro";
-- build_ok and figma_ok: `kaku build` and `kaku figma` into a temporary
-  folder succeed;
 - renders/<page>__<board>__<theme>.png: every top-level board of the pages
   that aren't component libraries, and every component library page as a
   whole with 48 px of its canvas round it (<page>__all__<theme>.png), for
@@ -39,8 +37,8 @@ For each run (runs/<label>/<brief>/<n>/), as README.md describes:
   also written in slices at scale 1 or more, about 1400 px tall and
   overlapping a little: <page>__<board>__<theme>__part<k>.png;
 - requirements: every type README.md lists, from `kaku --list`,
-  `kaku describe`, `kaku stats` (and, for text, the texts `kaku figma`
-  wrote; a text split over several, such as "CRUX" + "LAB", passes
+  `kaku describe`, `kaku stats` (and, for text, the texts `kaku describe`
+  lists, those it shortens completed from the source's strings; a text split over several, such as "CRUX" + "LAB", passes
   when it is in a board's texts joined in reading order, or in a stack of
   texts, such as a node's name over its role line). Names and text
   match case-insensitively (and a name matches
@@ -67,7 +65,6 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import traceback
 import unicodedata
 from pathlib import Path
@@ -90,7 +87,7 @@ MAX_SCALE = 8.0     # so a 16 px icon doesn't become a 1600 px one
 FALLBACK_RES = [
     re.compile(r"font '(?P<family>[^']+)' is not installed and not on Google Fonts; using Source Sans Pro"),
     re.compile(r"font '(?P<family>[^']+)' is not available \(.*\); using Source Sans Pro"),
-    re.compile(r"could not get Penpot's default font (?P<family>Source Sans Pro)"),
+    re.compile(r"could not get [^\n]*default font (?P<family>Source Sans Pro)"),
 ]
 DEFAULT_FONT_FINDING = 'uses the default Source Sans Pro'
 HEX_RE = re.compile(r'#[0-9A-Fa-f]{3,8}\b')
@@ -177,120 +174,100 @@ DESCRIBE_RE = re.compile(
 
 
 def parse_describe(out: str) -> dict:
-    """From `kaku describe`: boards (any depth) with sizes, texts, colours."""
+    """From `kaku describe`: boards (any depth) with sizes, texts, colours,
+    and the texts of each top-level shape with their boxes in its
+    coordinates (tops: [(name, [(x0, y0, y1, text, x1)])]). describe gives
+    a box in the coordinates of the board, component or copy it is in, so
+    their positions add up; a group's don't. Texts it shortens end in '…'."""
     boards, texts, colours = [], [], set()
+    tops: list[tuple[str, list]] = []
+    origins: list[tuple[int, float, float]] = []  # (depth, x, y) of enclosing frames
     for line in out.splitlines():
         if line.startswith('#') or line.startswith('page '):
             continue
         m = DESCRIBE_RE.match(line)
-        if m and m.group('kind') in ('board', 'component'):
+        if not m:
+            continue
+        depth = len(m.group('indent')) // 2
+        kind = m.group('kind')
+        while origins and origins[-1][0] >= depth:
+            origins.pop()
+        if depth == 0:
+            tops.append((m.group('name'), []))
+            origins = [(0, 0.0, 0.0)]
+        elif m.group('x') is not None and kind in ('board', 'component', 'copy') and origins:
+            ox, oy = origins[-1][1], origins[-1][2]
+            origins.append((depth, ox + float(m.group('x')), oy + float(m.group('y'))))
+        if kind in ('board', 'component'):
             boards.append({'name': m.group('name'), 'w': float(m.group('w')), 'h': float(m.group('h')),
-                           'depth': len(m.group('indent')) // 2})
-        if m and m.group('kind') == 'text':
+                           'depth': depth})
+        if kind == 'text':
             t = re.search(r'  "((?:[^"\\]|\\.)*)"', line)
             if t:
-                texts.append(t.group(1).rstrip('…'))
+                texts.append(t.group(1))
+                if depth > 0 and tops and m.group('x') is not None:
+                    o = next((o for o in reversed(origins) if o[0] < depth), (0, 0.0, 0.0))
+                    x, y = o[1] + float(m.group('x')), o[2] + float(m.group('y'))
+                    w, h = float(m.group('w')), float(m.group('h'))
+                    tops[-1][1].append((x, y, y + h, t.group(1), x + w))
         for h in HEX_RE.findall(line):
             if (v := hex6(h)):
                 colours.add(v)
-    return {'boards': boards, 'texts': texts, 'colours': colours}
+    return {'boards': boards, 'texts': texts, 'colours': colours, 'tops': tops}
 
 
-def figma_texts(path: Path) -> list[str]:
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return []
-    out: list[str] = []
-    stack = [data]
-    while stack:
-        n = stack.pop()
-        if isinstance(n, dict):
-            for k, v in n.items():
-                if k == 'characters' and isinstance(v, str):
-                    out.append(v)
-                elif isinstance(v, (dict, list)):
-                    stack.append(v)
-        elif isinstance(n, list):
-            stack.extend(n)
-    return out
+def full_text(text: str, strings: list[str]) -> str:
+    """A text as describe lists it, completed from the source's quoted
+    strings when describe shortened it (it ends in '…' and one string, the
+    same up to there, is longer)."""
+    if not text.endswith('…'):
+        return text
+    head = fold(text[:-1].replace('\\n', ' '))
+    found = {s for s in strings if fold(s).startswith(head)}
+    return found.pop() if len(found) == 1 else text[:-1]
 
 
-def figma_boards(path: Path) -> list[tuple[str, str, str]]:
+def board_texts(tops: list[tuple[str, list]]) -> list[tuple[str, str, str]]:
     """Each top-level board's visible texts joined two ways: (board name,
-    how, text). Boxes are placed in the board with each node's
-    relativeTransform (a group has none: its children are placed in its
-    parent's coordinates, as in Figma). In reading order, texts go top to
+    how, text), from parse_describe's boxes (each text completed already).
+    In reading order, texts go top to
     bottom in lines (a text whose middle falls within the first text of the
     line is on it), and left to right along each line. In stacks, a text
     joins the one right above it when they share most of their width and
     the gap between them is under the upper one's height: a diagram node's
     name over its role line, which reading order splits when other nodes
     share its line."""
-    try:
-        data = json.loads(path.read_text())
-    except (OSError, ValueError):
-        return []
-
-    def mul(a, b):  # 2x3 affine matrices
-        return [[a[0][0] * b[0][0] + a[0][1] * b[1][0], a[0][0] * b[0][1] + a[0][1] * b[1][1],
-                 a[0][0] * b[0][2] + a[0][1] * b[1][2] + a[0][2]],
-                [a[1][0] * b[0][0] + a[1][1] * b[1][0], a[1][0] * b[0][1] + a[1][1] * b[1][1],
-                 a[1][0] * b[0][2] + a[1][1] * b[1][2] + a[1][2]]]
-
-    def collect(node, m, out):
-        if not isinstance(node, dict) or node.get('visible') is False:
-            return
-        t = node.get('relativeTransform')
-        if isinstance(t, list) and len(t) == 2:
-            m = mul(m, t)
-        if node.get('type') == 'TEXT' and isinstance(node.get('characters'), str):
-            w, h = float(node.get('width') or 0), float(node.get('height') or 0)
-            xs = [m[0][0] * x + m[0][1] * y + m[0][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
-            ys = [m[1][0] * x + m[1][1] * y + m[1][2] for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
-            out.append((min(xs), min(ys), max(ys), node['characters'], max(xs)))
-        for c in node.get('children') or []:
-            collect(c, m, out)
-
     boards = []
-    for page in data.get('pages') or []:
-        for top in page.get('children') or []:
-            if not isinstance(top, dict) or top.get('type') == 'TEXT':
-                continue
-            texts: list[tuple[float, float, float, str, float]] = []
-            ident = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
-            for c in top.get('children') or []:
-                collect(c, ident, texts)
-            if len(texts) < 2:
-                continue  # one text is already matched on its own
-            name = top.get('name') or '?'
-            texts.sort(key=lambda t: (t[1], t[0]))
-            lines: list[list] = []
-            for x, y0, y1, s, _ in texts:
-                if lines and lines[-1][0] <= (y0 + y1) / 2 <= lines[-1][1]:
-                    lines[-1][2].append((x, s))
-                else:
-                    lines.append([y0, y1, [(x, s)]])
-            joined = ' '.join(s for _, _, line in lines for _, s in sorted(line, key=lambda t: t[0]))
-            boards.append((name, 'reading order', joined))
-            # Stacks: chains of texts, each below the last.
-            below: dict[int, int] = {}
-            for i, (ax0, ay0, ay1, _, ax1) in enumerate(texts):
-                for j in range(i + 1, len(texts)):
-                    bx0, by0, by1, _, bx1 = texts[j]
-                    shared = min(ax1, bx1) - max(ax0, bx0)
-                    narrower = min(ax1 - ax0, bx1 - bx0)
-                    if narrower > 0 and shared >= narrower / 2 and 0 <= by0 - ay1 < ay1 - ay0:
-                        if j not in below.values():
-                            below[i] = j
-                        break
-            for i in range(len(texts)):
-                if i in below and i not in below.values():
-                    chain, k = [texts[i][3]], i
-                    while k in below:
-                        k = below[k]
-                        chain.append(texts[k][3])
-                    boards.append((name, 'stacked texts', ' '.join(chain)))
+    for name, texts in tops:
+        texts = sorted(texts, key=lambda t: (t[1], t[0]))
+        if len(texts) < 2:
+            continue  # one text is already matched on its own
+        lines: list[list] = []
+        for x, y0, y1, s, _ in texts:
+            if lines and lines[-1][0] <= (y0 + y1) / 2 <= lines[-1][1]:
+                lines[-1][2].append((x, s))
+            else:
+                lines.append([y0, y1, [(x, s)]])
+        joined = ' '.join(s for _, _, line in lines for _, s in sorted(line, key=lambda t: t[0]))
+        boards.append((name, 'reading order', joined))
+        # Stacks: chains of texts, each below the last.
+        below: dict[int, int] = {}
+        for i, (ax0, ay0, ay1, _, ax1) in enumerate(texts):
+            for j in range(i + 1, len(texts)):
+                bx0, by0, by1, _, bx1 = texts[j]
+                shared = min(ax1, bx1) - max(ax0, bx0)
+                narrower = min(ax1 - ax0, bx1 - bx0)
+                if narrower > 0 and shared >= narrower / 2 and 0 <= by0 - ay1 < ay1 - ay0:
+                    if j not in below.values():
+                        below[i] = j
+                    break
+        for i in range(len(texts)):
+            if i in below and i not in below.values():
+                chain, k = [texts[i][3]], i
+                while k in below:
+                    k = below[k]
+                    chain.append(texts[k][3])
+                boards.append((name, 'stacked texts', ' '.join(chain)))
     return boards
 
 
@@ -519,7 +496,7 @@ def render_all(kaku: Kaku, file: Path, run_dir: Path, pages: list[dict], themes:
     for p in pages:
         if p['library']:
             # The page: its boards' boxes together, with PAGE_MARGIN of canvas
-            # round them, as in Penpot, so a set at the edge isn't read as
+            # round them, as the preview shows it, so a set at the edge isn't read as
             # touching a frame.
             boxes = [b for b in p['boards'] if 'x' in b]
             size = crop = None
@@ -585,7 +562,7 @@ def render_slices(kaku: Kaku, base: list[str], box: dict, out_dir: Path, name: s
 def check_run(run_dir: Path, args, kaku: Kaku) -> dict:
     notes: list[str] = []
     auto = {'file': '', 'exists': False, 'parses': False, 'themes': [], 'lint': {},
-            'font_fallbacks': 0, 'build_ok': False, 'figma_ok': False, 'stats': None,
+            'font_fallbacks': 0, 'stats': None,
             'requirements': [], 'gate': False, 'measured_with': kaku.info, 'notes': notes}
     try:
         _check(run_dir, args, kaku, auto, notes)
@@ -672,20 +649,6 @@ def _check(run_dir: Path, args, kaku: Kaku, auto: dict, notes: list[str]) -> Non
         notes.append('texts with no font, on the default Source Sans Pro, on line(s) '
                      + ', '.join(str(n) for n in sorted(default_font_lines)))
 
-    with tempfile.TemporaryDirectory(prefix='kaku-checks-') as tmp:
-        tmp = Path(tmp)
-        p = kaku('build', str(file), '-o', str(tmp / 'out.penpot'))
-        auto['build_ok'] = p.returncode == 0 and (tmp / 'out.penpot').is_file()
-        if not auto['build_ok']:
-            notes.append(f'build failed: {p.stderr.strip()[-300:]}')
-        p = kaku('figma', str(file), '-o', str(tmp / 'out.figma.json'))
-        auto['figma_ok'] = p.returncode == 0 and (tmp / 'out.figma.json').is_file()
-        if auto['figma_ok']:
-            ctx['texts'] = figma_texts(tmp / 'out.figma.json')
-            ctx['board_texts'] = figma_boards(tmp / 'out.figma.json')
-        else:
-            notes.append(f'figma failed: {p.stderr.strip()[-300:]}')
-
     # Pages and boards: ids from --list, kinds and boxes from stats.
     p = kaku(str(file), '--list')
     listed = parse_list(p.stdout) if p.returncode == 0 else []
@@ -720,7 +683,11 @@ def _check(run_dir: Path, args, kaku: Kaku, auto: dict, notes: list[str]) -> Non
         d = parse_describe(p.stdout)
         ctx['describe_colours'][key] = d['colours']
         if theme == (themes[0] if themes else None):
-            ctx['describe_texts'] = d['texts']
+            ctx['describe_texts'] = [t.rstrip('…') for t in d['texts']]
+            ctx['texts'] = [full_text(t, ctx['source_strings']) for t in d['texts']]
+            ctx['board_texts'] = board_texts(
+                [(n, [(x0, y0, y1, full_text(t, ctx['source_strings']), x1) for x0, y0, y1, t, x1 in ts])
+                 for n, ts in d['tops']])
             ctx['boards'].extend({**b, 'top': False, 'kind': 'board'} for b in d['boards'] if b['depth'] > 0)
 
     auto['requirements'] = requirements(reqs, ctx)
@@ -729,7 +696,6 @@ def _check(run_dir: Path, args, kaku: Kaku, auto: dict, notes: list[str]) -> Non
 
     lint_clean = all(v.get('errors', 1) == 0 and v.get('warnings', 1) == 0 for v in auto['lint'].values())
     auto['gate'] = bool(checklist and auto['exists'] and auto['parses'] and lint_clean and auto['font_fallbacks'] == 0
-                        and auto['build_ok'] and auto['figma_ok']
                         and all(r['pass'] for r in auto['requirements']))
 
 
@@ -755,7 +721,6 @@ def summary(run_dir: Path, auto: dict) -> str:
     extra = (' (no drawing)' if not auto.get('exists')
              else ' (does not compile)' if not auto.get('parses') else '')
     return (f'{where}: gate {state}{extra}  lint {e}E {w}W  fonts {auto.get("font_fallbacks", 0)}  '
-            f'build {"ok" if auto.get("build_ok") else "no"}  figma {"ok" if auto.get("figma_ok") else "no"}  '
             f'requirements {ok}/{len(reqs)}')
 
 

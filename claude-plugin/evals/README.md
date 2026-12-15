@@ -143,7 +143,7 @@ their transcripts, so older runs count the way the script counts now.
 {"file": "design.kaku", "exists": true, "parses": true,
  "themes": ["Light", "Dark"],
  "lint": {"Light": {"errors": 0, "warnings": 0, "hints": 0}, "Dark": {}},
- "font_fallbacks": 0, "build_ok": true, "figma_ok": true,
+ "font_fallbacks": 0,
  "stats": { "...": "output of kaku stats --format json" },
  "requirements": [{"id": "frame-size", "pass": true, "detail": "390x844"}],
  "measured_with": {"path": "...", "version": "0.1.10", "sha": "...", "dirty": false},
@@ -158,7 +158,8 @@ tree never reach a measurement; `dirty` is false), else `kaku` on PATH. So
 versions compare fairly, `just eval-compare` re-measures a label whose
 `measured_with.sha` differs. `file` is the file actually checked; the lint
 key is `default` for a drawing without themes. `text-contains` searches the
-full texts (from `kaku figma`'s JSON), one at a time; when no single text
+texts `kaku describe` lists (one it shortens is completed from the
+source's quoted strings), one at a time; when no single text
 has it, it also passes if it is in a top-level board's visible texts joined
 in reading order: top to bottom, then left to right (texts form a line
 when a text's middle falls within the height of the line's first text),
@@ -174,15 +175,14 @@ shape takes in any theme, a palette or token value, or a literal.
 
 The canonical renders fit each board (or library page) in about 1600 px on
 its longest side, at scale 1 to 8; a library page keeps 48 px of its canvas
-round its boards, as it shows in Penpot. A board more than twice as tall as it is
+round its boards. A board more than twice as tall as it is
 wide whose whole render is scaled below 1 (longer than 1600 px, so its text
 is drawn smaller than real size) is also rendered in slices about 1400 px
 tall at scale 1 or more (`..__part<k>.png`); a phone screen just over 2:1,
 such as 412x915, is sharp whole and isn't sliced.
 
 `gate` is true when the file exists and parses, lint has no errors or
-warnings in any theme, there are no font fallbacks, build and figma succeed,
-and every scripted requirement passes.
+warnings in any theme, there are no font fallbacks, and every scripted requirement passes.
 
 ### rubric.json
 

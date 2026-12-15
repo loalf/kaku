@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 
 use ::kaku::diag::{self, Diag};
-use ::kaku::open::{self, Drawing, Input, Opened};
+use ::kaku::open::{self, Input, Opened};
 
 use super::args::StdinArgs;
 
@@ -76,22 +76,7 @@ pub(crate) fn failed(input: &Input, mut diags: Vec<Diag>) -> anyhow::Error {
 }
 
 /// Compile a .kaku drawing, with its errors printed and turned into an
-/// error, and its font warnings printed when `show_font_warnings`.
-pub(crate) fn build_kaku_or_fail(
-    input: &Input,
-    opts: &open::Options,
-    show_font_warnings: bool,
-) -> Result<Drawing> {
-    let mut sink = |w: &str| {
-        if show_font_warnings {
-            warn(w);
-        }
-    };
-    open::compile(input, opts, &mut sink)?.map_err(|diags| failed(input, diags))
-}
-
-/// Compile a .kaku drawing, or open a .penpot file, with a drawing's errors
-/// printed and turned into an error.
+/// error.
 pub(crate) fn open_input(input: &Input, opts: &open::Options) -> Result<Opened> {
     open::open(input, opts)?.map_err(|diags| failed(input, diags))
 }

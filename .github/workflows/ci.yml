@@ -1,7 +1,6 @@
 # Checks every push and pull request: the kaku CLI (format, lints, tests),
 # kaku-viewer (format, lints), the VS Code extension (unit and integration
-# tests), the Figma plugin (types, tests, build), and that they all state
-# the same version. The
+# tests), and that they all state the same version. The
 # Release workflow runs this first too, so nothing is released that fails it.
 name: CI
 
@@ -123,32 +122,3 @@ jobs:
         run: xvfb-run -a npm run test:integration
         env:
           KAKU_PATH: ${{ runner.temp }}/kaku/kaku
-
-  figma:
-    needs: rust
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: figma
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: ci-kaku-linux
-          path: ${{ runner.temp }}/kaku
-
-      - run: chmod +x "$RUNNER_TEMP/kaku/kaku"
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: figma/package-lock.json
-
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-        env:
-          KAKU: ${{ runner.temp }}/kaku/kaku
-      - run: npm run build

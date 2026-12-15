@@ -1,6 +1,6 @@
 //! Font resolution.
 //!
-//! Text in a `.penpot` file references fonts by family name. Files do not
+//! Text in a drawing references fonts by family name. Drawings do not
 //! embed the font binaries, so they are found, in order, in:
 //!
 //! 1. the font folders: directories given with `--fonts-dir`, and the
@@ -18,7 +18,7 @@
 //! is remembered for a week, so it costs no request on every run. The files
 //! a drawing needs are downloaded in parallel.
 //!
-//! When none of those has the family, Source Sans Pro (Penpot's default) is
+//! When none of those has the family, Source Sans Pro (kaku's default) is
 //! used and a warning is printed.
 //!
 //! Scanning every installed font takes 100 ms or more, so the system fonts
@@ -735,7 +735,7 @@ impl Fonts {
         for (family, why) in failed {
             if family.eq_ignore_ascii_case(BUILTIN_FAMILY_ID) {
                 fonts.warnings.push(format!(
-                    "could not get Penpot's default font Source Sans Pro ({why}); using a system sans-serif font"
+                    "could not get the default font Source Sans Pro ({why}); using a system sans-serif font"
                 ));
             } else if why == "not on Google Fonts" {
                 fonts.warnings.push(format!(

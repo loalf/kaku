@@ -28,7 +28,7 @@ const SOURCES: &[&str] = &[
     "docs/examples",
     "docs/examples/habits",
     "docs/logo",
-    "figma/test/fixtures",
+    "tests/fixtures",
     "vscode/test/fixtures",
 ];
 
@@ -275,45 +275,6 @@ fn help_for_a_command() {
     assert!(help.starts_with(&flag), "{help}");
     assert!(help[flag.len()..].contains("kaku help checks"), "{help}");
     assert_eq!(run(&["help", "serve"]), run(&["serve", "--help"]));
-}
-
-/// Each drawing, built into a .penpot file, renders as the drawing does: what
-/// `kaku build` writes and what kaku reads from .penpot files agree.
-#[test]
-fn penpot_round_trip() {
-    if updating() {
-        return;
-    }
-    let mut failures = Vec::new();
-    for drawing in drawings() {
-        let penpot = scratch().join(format!("{}.penpot", name(&drawing)));
-        let output = kaku(&[
-            "build",
-            drawing.to_str().unwrap(),
-            "-o",
-            penpot.to_str().unwrap(),
-        ]);
-        assert!(
-            output.status.success(),
-            "building {} failed",
-            drawing.display()
-        );
-        let out = scratch().join(format!("{}.penpot.png", name(&drawing)));
-        let output = kaku(&[
-            penpot.to_str().unwrap(),
-            "-s",
-            SCALE,
-            "-e",
-            out.to_str().unwrap(),
-        ]);
-        assert!(
-            output.status.success(),
-            "rendering {} failed",
-            penpot.display()
-        );
-        failures.extend(compare_image(&snapshot_path(&drawing, "png"), &out));
-    }
-    report("round-trip image", failures);
 }
 
 /// Compares an image with its snapshot. Returns a description of the

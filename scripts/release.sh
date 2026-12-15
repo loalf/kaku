@@ -35,7 +35,7 @@ done
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag already exists"
 
 # Only the files a release changes may have changes in them.
-release_files='^(CHANGELOG\.md|Cargo\.(toml|lock)|\.claude-plugin/marketplace\.json|claude-plugin/\.claude-plugin/plugin\.json|(vscode|figma)/package(-lock)?\.json|viewer/(Cargo\.(toml|lock)|tauri\.conf\.json))$'
+release_files='^(CHANGELOG\.md|Cargo\.(toml|lock)|\.claude-plugin/marketplace\.json|claude-plugin/\.claude-plugin/plugin\.json|vscode/package(-lock)?\.json|viewer/(Cargo\.(toml|lock)|tauri\.conf\.json))$'
 other=$(git diff --name-only HEAD | grep -Ev "$release_files" || true)
 [ -z "$other" ] || die "commit or stash these first:
 $other"

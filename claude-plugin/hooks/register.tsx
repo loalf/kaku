@@ -70,7 +70,7 @@ const VALUED = new Set([
   '-e', '--export', '--out', '-o', '-t', '--export-type', '-s', '--export-scale',
   '--layers', '-i', '--in', '--stdin-filename',
 ])
-const NOT_RENDERS = new Set(['lint', 'describe', 'build', 'figma', 'help'])
+const NOT_RENDERS = new Set(['lint', 'describe', 'help'])
 
 export type Found = { file: string; args: string[]; cwd?: string }
 

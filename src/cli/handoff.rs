@@ -1,7 +1,7 @@
 //! `kaku handoff`: what a drawing's note, on and when lines say, screen by
 //! screen.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 use ::kaku::handoff;
 use ::kaku::open::Input;
@@ -15,9 +15,6 @@ pub(crate) fn handoff_cmd(
     format: HandoffFormat,
     fonts: &FontArgs,
 ) -> Result<()> {
-    if !input.is_kaku() {
-        bail!("handoff reads a .kaku drawing's note, on and when lines; a .penpot file has none");
-    }
     fonts.check()?;
     let opened = open_input(input, &fonts.open_options())?;
     let pages = opened.doc.load_pages()?;

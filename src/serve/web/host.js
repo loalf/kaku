@@ -90,8 +90,8 @@
           type: 'init',
           state: state(),
           capabilities: fixed
-            ? { goToLine: false, revealFile: false, penpot: false, detail: false, exports: false }
-            : { goToLine: false, revealFile: config.saves, penpot: config.kaku, detail: true, editTokens: config.kaku, fonts: config.kaku },
+            ? { goToLine: false, revealFile: false, detail: false, exports: false }
+            : { goToLine: false, revealFile: config.saves, detail: true, editTokens: true, fonts: true },
         });
         refresh();
         break;
@@ -184,7 +184,7 @@
     return response.json();
   }
 
-  const EXTENSIONS = { png: 'png', jpeg: 'jpg', svg: 'svg', penpot: 'penpot', figma: 'figma.json' };
+  const EXTENSIONS = { png: 'png', jpeg: 'jpg', svg: 'svg' };
 
   async function exportAs(format, node, name) {
     const file = `${name}.${EXTENSIONS[format] ?? format}`;
@@ -300,13 +300,10 @@
   }
 
   /**
-   * The drawing's tokens, for the Tokens drawer: none for a .penpot file;
-   * on the website, those the site was built with, to read only.
+   * The drawing's tokens, for the Tokens drawer; on the website, those the
+   * site was built with, to read only.
    */
   async function tokens() {
-    if (!config.kaku) {
-      return;
-    }
     let r;
     try {
       r = await ask('/api/tokens', { theme });

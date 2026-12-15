@@ -43,10 +43,8 @@ drawings in VS Code. You get:
 - **Right-click menu.** Right-click a layer to copy a
   reference to it for an agent (its path, kind, file, line and id in one
   line), its path or its id; to export it, or the whole page or board
-  shown, as PNG, JPEG or SVG; to export the whole drawing for Penpot
-  (`.penpot`) or Figma (`.figma.json`, for the kaku Figma plugin); or to go
-  to its line. Right-click the empty canvas for the page and project
-  exports alone. Exports are at 1×, in the theme shown, saved where
+  shown, as PNG, JPEG or SVG; or to go to its line. Right-click the empty
+  canvas for the page export alone. Exports are at 1×, in the theme shown, saved where
   you choose (next to the drawing by default), from the text in the editor
   even before you save.
 - **Notes, flows and Play.** When the drawing has `note`, `on` and `when`

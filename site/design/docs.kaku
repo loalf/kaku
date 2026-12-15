@@ -47,10 +47,10 @@ component DocsMain 0,0 w=1440 h=hug {color.bg.canvas} layout=row align-items=sta
     board Header w=fill h=hug none layout=column gap={space.lg}
       text Crumb "The format  /  Components" style=small
       text Title w=fill "Components" style=h1
-      text Lead w=fill "Anything that appears twice is a component: define it once, place copies with use, and change their texts and colours by name. Copies stay linked in Penpot." style=lead
+      text Lead w=fill "Anything that appears twice is a component: define it once, place copies with use, and change their texts and colours by name. Change the component, and every copy follows." style=lead
     board Define w=fill h=hug none layout=column gap=20
       text H1 w=fill "Define and use" style=h2m
-      text P1 w=fill "A component is defined at the top level, like a board. It can hold any shapes, a layout, and copies of other components. Path/Name groups it in Penpot's assets panel." style=body
+      text P1 w=fill "A component is defined at the top level, like a board. It can hold any shapes, a layout, and copies of other components. Path/Name groups it." style=body
       # Inline code: a text between texts, in a chip.
       board P2 w=fill h=hug none layout=row wrap align-items=center gap=6
         text A "Place a copy with" style=body
@@ -104,7 +104,6 @@ component Sidebar 2100,0 w=240 h=hug none layout=column gap={space.xxl}
     board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
       text Head "Tools" style=eyebrowMuted
     use SideItem w=fill Label="VS Code and kaku serve"
-    use SideItem w=fill Label="Penpot and Figma"
     use SideItem w=fill Label="Claude Code"
   board Reference w=fill h=hug none layout=column gap=2
     board HeadBox w=fill h=hug none layout=row padding=0,{space.md},{space.sm},{space.md}
@@ -126,7 +125,7 @@ component Toc 2400,200 w=192 h=hug none layout=column gap={space.md}
     use TocItem w=fill State=Active
     use TocItem w=fill Label="Override by name"
     use TocItem w=fill Label="Nested copies"
-    use TocItem w=fill Label="In Penpot and Figma"
+    use TocItem w=fill Label="Variants"
   board Rule w=fill h=1 {color.border.default}
   text Md "View as Markdown" typo={type.uiSm} {color.accent.text}
 

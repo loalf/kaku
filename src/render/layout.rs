@@ -1,10 +1,9 @@
-//! Text layout for text shapes without stored `positionData`.
+//! Text layout: a text shape's paragraph tree, laid out into the runs of
+//! its `positionData`.
 //!
-//! Files imported from other tools (notably Figma) contain only the
-//! paragraph tree. Penpot lays those out with the browser; this module
-//! approximates the same CSS rules: greedy line breaking at spaces, the
-//! CSS inline box model for line heights, `text-align` per paragraph and
-//! the root's `vertical-align` within the shape box.
+//! It follows the CSS rules a browser would: greedy line breaking at
+//! spaces, the CSS inline box model for line heights, `text-align` per
+//! paragraph and the root's `vertical-align` within the shape box.
 
 use serde_json::Value;
 
@@ -393,7 +392,6 @@ fn run(shape: &Shape, res: &dyn Resources) -> (Vec<PositionData>, Measure) {
                 direction: None,
                 text,
                 fills: st.fills.clone(),
-                self_laid_out: true,
             });
             x += width;
         }

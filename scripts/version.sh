@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # kaku's version, kept the same in every place that states it: the CLI
-# (Cargo.toml), the VS Code extension and the Figma plugin (package.json and
-# their lockfiles), the Claude Code plugin (plugin.json and the
-# marketplace entry) and kaku-viewer (viewer/Cargo.toml, its lockfile and
-# tauri.conf.json).
+# (Cargo.toml), the VS Code extension (package.json and its lockfile), the
+# Claude Code plugin (plugin.json and the marketplace entry) and kaku-viewer
+# (viewer/Cargo.toml, its lockfile and tauri.conf.json).
 #
 #   scripts/version.sh              print the version, fail if the places differ
 #   scripts/version.sh check [TAG]  the same, and fail if TAG (v1.2.3) differs
@@ -14,7 +13,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-PACKAGES=(vscode/package.json vscode/package-lock.json figma/package.json figma/package-lock.json)
+PACKAGES=(vscode/package.json vscode/package-lock.json)
 PLUGIN=claude-plugin/.claude-plugin/plugin.json
 MARKETPLACE=.claude-plugin/marketplace.json
 VIEWER_CONF=viewer/tauri.conf.json
@@ -36,9 +35,7 @@ versions() {
     echo "$f $(jq -r .version "$f")"
   done
   # A lockfile states its own package's version a second time.
-  for f in vscode/package-lock.json figma/package-lock.json; do
-    echo "$f(packages) $(jq -r '.packages[""].version' "$f")"
-  done
+  echo "vscode/package-lock.json(packages) $(jq -r '.packages[""].version' vscode/package-lock.json)"
   echo "$PLUGIN $(jq -r .version "$PLUGIN")"
   echo "$MARKETPLACE $(jq -r '.plugins[] | select(.name == "kaku") | .version' "$MARKETPLACE")"
   echo "viewer/Cargo.toml $(crate_version viewer/Cargo.toml)"

@@ -456,7 +456,7 @@ export class Tokens {
     return out;
   }
 
-  /** The tokens as `tokens.json` (the Tokens Studio / Penpot layout: sets, `$themes`, `$metadata`). */
+  /** The tokens as `tokens.json` (the Tokens Studio layout: sets, `$themes`, `$metadata`). */
   toJson(): object {
     const TYPES: Record<TokenType, string> = {
       color: "color",

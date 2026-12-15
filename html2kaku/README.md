@@ -2,8 +2,7 @@
 
 Captures a live web page as a `.kaku` drawing: the layers the browser drew,
 components for the parts that repeat, and design tokens from the page's CSS
-variables, with Light and Dark themes when the page has a dark mode. From
-there, `kaku figma` and `kaku build` take it into Figma and Penpot.
+variables, with Light and Dark themes when the page has a dark mode.
 
 It exists to keep designs and the shipped site in step. Capture the site,
 put the capture next to the design, and compare. Run it again later and
@@ -13,8 +12,6 @@ diff the captures to see what changed on the site.
 cd html2kaku && npm install
 node src/cli.ts https://example.com -o captures/home.kaku
 kaku captures/home.kaku -e home.png        # render it
-kaku figma captures/home.kaku              # for Figma, through the kaku import plugin
-kaku build captures/home.kaku -o home.penpot
 ```
 
 It needs Node 23.6 or later, which runs the TypeScript sources directly,
@@ -26,7 +23,7 @@ and Google Chrome (or `--chrome PATH` to a Chromium binary).
 |---|---|
 | `NAME.kaku` | The drawing: tokens, a `Site` page with the page as one board, and a `Components` page with the components' mains |
 | `NAME-assets/` | The images it uses, named by their content (an unchanged page gives the same names) |
-| `NAME.tokens.json` | The tokens in the Tokens Studio / Penpot layout (sets, `$themes`, `$metadata`), each with the CSS variable it came from |
+| `NAME.tokens.json` | The tokens in the Tokens Studio layout (sets, `$themes`, `$metadata`), each with the CSS variable it came from |
 | `NAME.report.json` | The components (copies, size, layout), how many tokens are used, the colours with no CSS variable, and warnings |
 | `NAME.site.png`, `NAME.site-dark.png` | Screenshots of the page, to compare with a render of the drawing |
 | `NAME.curation.json` | Read, not written, unless you pass `--curate`: names and decisions to apply (see Curation) |
@@ -272,9 +269,8 @@ A set that can't be made is reported, and its components stay separate.
    - a component gaining a shape;
    - a colour that lost its variable (it moves to the inferred tokens).
 3. Compare with the design in one of these ways:
-   - **Side by side:** bring the capture into the design file with
-     `kaku figma` (or `kaku build` for Penpot) and the kaku import plugin,
-     and place it next to the design.
+   - **Side by side:** render the capture and place it next to the
+     design.
    - **Tokens:** compare `NAME.tokens.json` with the design's variables.
      Both are in the Tokens Studio layout.
    - **Pictures:** compare `NAME.site.png` with an export of the design.
@@ -293,7 +289,7 @@ A set that can't be made is reported, and its components stay separate.
   running text get the paragraph's colour, and underlines on part of a line
   are lost.
 - **Layout.** Only components get layouts; the rest of the page keeps fixed
-  positions, which is what `kaku figma` produces anyway.
+  positions.
 - **Breakpoints.** Each viewport is a separate capture.
 - **Variants.** They come only from curation: on its own the capture
   writes `Btn/Primary` and `Btn/Ghost` as separate components.

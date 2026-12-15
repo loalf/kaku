@@ -5,8 +5,8 @@
 default:
     @just --list
 
-# Everything CI checks: versions, copies, the CLI, the extension and the Figma plugin.
-check: versions copies rust vscode figma
+# Everything CI checks: versions, copies, the CLI and the extension.
+check: versions copies rust vscode
 
 # The CLI: formatting, lints and tests (snapshots included).
 rust:
@@ -18,12 +18,6 @@ rust:
 vscode: build
     cd vscode && npm ci && npm run test:unit
     cd vscode && KAKU_PATH="$PWD/../target/debug/kaku" npm run test:integration
-
-# The Figma plugin: types, tests against this build of kaku, and its bundle.
-figma: build
-    cd figma && npm ci && npm run typecheck
-    cd figma && KAKU="$PWD/../target/debug/kaku" npm test
-    cd figma && npm run build
 
 # The Claude Code plugin's hooks module, with the claude command (not in CI).
 claude-plugin:

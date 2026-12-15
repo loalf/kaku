@@ -56,7 +56,7 @@ impl Compiler<'_> {
         if let Some(name) = tokens::reference(base) {
             self.note(
                 line,
-                format!("'{spec}' isn't linked to token {{{name}}}: Penpot applies a token colour with its own opacity (define a token with alpha, e.g. #RRGGBB80)"),
+                format!("'{spec}' isn't linked to token {{{name}}}: a token colour keeps its own opacity (define a token with alpha, e.g. #RRGGBB80)"),
             );
         } else if base.starts_with('#')
             && let Ok(c) = self.color(spec, line)

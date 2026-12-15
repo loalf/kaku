@@ -63,7 +63,7 @@ type FromView =
   | { type: 'openFonts' };
 
 /** What the preview's host can do, for its menu to offer. */
-const CAPABILITIES = { goToLine: true, revealFile: true, penpot: true, detail: true, editTokens: true, fonts: true };
+const CAPABILITIES = { goToLine: true, revealFile: true, detail: true, editTokens: true, fonts: true };
 
 /** The outcome of an export from the preview's menu, as tests see it. */
 export interface ExportResult {
@@ -232,22 +232,21 @@ class Preview implements vscode.Disposable {
   }
 
   /**
-   * Ask where to save, then export layer `node` as an image, or the whole
-   * drawing for Penpot or Figma, from the text in the editor and in the
-   * theme shown. `name` is the file's name without its extension.
+   * Ask where to save, then export layer `node`, or the page or board
+   * shown, as an image, from the text in the editor and in the theme shown.
+   * `name` is the file's name without its extension.
    */
   async exportAs(format: ExportFormat, node: string | undefined, name: string, output?: vscode.Uri): Promise<void> {
     const { ext, label } = EXPORTS[format];
-    const image = format === 'png' || format === 'jpeg' || format === 'svg';
     // An image of no layer is of what the preview shows: its page or board.
-    node ??= image ? this.target : undefined;
+    node ??= this.target;
     const doc = await this.document();
     if (!output) {
       output = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(this.folder(), exportName(name, ext)),
-        filters: { [label]: [ext.split('.').pop() ?? ext] },
+        filters: { [label]: [ext] },
         saveLabel: 'Export',
-        title: image ? `Export ${name} as ${format.toUpperCase()}` : `Export ${basename(this.uri)} for ${format === 'penpot' ? 'Penpot' : 'Figma'}`,
+        title: `Export ${name} as ${format.toUpperCase()}`,
       });
     }
     if (!output) {

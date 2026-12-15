@@ -19,8 +19,8 @@
       "app"
     ],
     "category": "public.app-category.graphics-design",
-    "shortDescription": "See .kaku drawings and .penpot files",
-    "longDescription": "kaku-viewer shows .kaku drawings and .penpot files and redraws them whenever they are saved, whatever they are written in.",
+    "shortDescription": "See .kaku drawings",
+    "longDescription": "kaku-viewer shows .kaku drawings and redraws them whenever they are saved, whatever they are written in.",
     "copyright": "MIT License",
     "icon": [
       "icons/32x32.png",
@@ -45,15 +45,6 @@
             "public.plain-text"
           ]
         }
-      },
-      {
-        "ext": [
-          "penpot"
-        ],
-        "name": "Penpot file",
-        "description": "Penpot file",
-        "role": "Viewer",
-        "rank": "Alternate"
       }
     ],
     "macOS": {

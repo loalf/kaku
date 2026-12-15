@@ -222,7 +222,7 @@ component Features 0,6800 w=1440 h=hug {color.bg.canvas} layout=column gap={spac
     use Feature w=fill Title="Tokens and themes" Body="Colours, sizes and type as design tokens in sets, with Light and Dark themes. Render, lint or export any theme." Code="kaku home.kaku --theme Dark"
     use Feature w=fill Title="A linter for pictures" Body="Contrast below WCAG, text that overflows its box, a badge poking out of a rounded corner: found and named, in every theme." Code="low contrast 3.9:1 against 'Card'"
     use Feature w=fill Title="Text a model can read" Body="describe turns a drawing into words and numbers, so a language model checks its own work without guessing from an image." Code="kaku describe d.kaku -n Card"
-    use Feature w=fill Title="Into Penpot and Figma" Body="build makes a .penpot file with components, library colours, typographies and tokens; a plugin opens drawings in Figma." Code="kaku build d.kaku -o d.penpot"
+    use Feature w=fill Title="Notes and flows" Body="note, on and when lines say what each screen is for and where its buttons lead; handoff prints them, and the preview plays them." Code="kaku handoff d.kaku"
 
 component Feature 2100,2400 w=384 h=hug style=card layout=column gap={space.md} padding={space.xxl},{space.xl},{space.xl},{space.xl}
   text Title w=fill "Components and variants" style=h3
@@ -256,7 +256,7 @@ component Tools 0,9550 w=1440 h=hug {color.bg.subtle} layout=column gap={space.x
   board Grid w=fill h=hug none layout=grid cols=4 gap={space.xl}
     use Feature w=fill Title="VS Code" Body="A live preview that follows unsaved edits; a click on a layer selects its line." Code="ext install loalf.kaku-lang"
     use Feature w=fill Title="kaku serve" Body="The same preview in a browser, for any editor, or for Claude Code in a terminal." Code="kaku serve d.kaku"
-    use Feature w=fill Title="kaku-viewer" Body="A Mac app with a window for each drawing or .penpot file. No kaku command needed." Code="brew install --cask kaku-viewer"
+    use Feature w=fill Title="kaku-viewer" Body="A Mac app with a window for each drawing. No kaku command needed." Code="brew install --cask kaku-viewer"
     use Feature w=fill Title="Claude Code" Body="The kaku skill and plugin: Claude designs with kaku and shows you the pictures." Code="/plugin install kaku@kaku"
 
 # ---- 8. Gallery ---------------------------------------------------------
@@ -284,7 +284,7 @@ component Get 0,12600 w=1440 h=hug {color.bg.canvas} layout=column padding=0,{sp
   board Panel w=fill h=hug {color.code.bg} r={radius.xl} stroke={color.border.default}/1 layout=row align-items=center gap={space.huge} padding={space.huge}
     board Pitch w=440 h=hug none layout=column gap={space.lg}
       text Head w=fill "Install it in seconds" style=onCode
-      text Body w=fill "One binary for macOS, Linux and Windows. No Penpot, browser or account: fonts are its only download." style=onCodeBody
+      text Body w=fill "One binary for macOS, Linux and Windows. No browser or account: fonts are its only download." style=onCodeBody
     board Ways w=fill h=hug none layout=column gap={space.lg}
       board Tabs w=hug h=hug none layout=row gap={space.xl}
         board Brew w=hug h=hug none layout=column gap=6

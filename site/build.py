@@ -91,7 +91,6 @@ PAGES = [
         ("editors", "Editors and previews", [
             ("README.md", "VS Code"), ("README.md", "Any editor: `kaku serve`"),
             ("README.md", "kaku-viewer (macOS)")]),
-        ("penpot-and-figma", "Penpot and Figma", [("README.md", "Penpot and Figma")]),
         ("claude-code", "Claude Code", [("README.md", "Claude Code")]),
     ]),
     ("Reference", [
@@ -765,7 +764,7 @@ class Site:
 <div class="foot-brand">{self.logo(root)}<p>A text format for drawings, and the tool that draws them.</p></div>
 <div class="foot-cols">
 {col("Docs", [("Getting started", root + "docs/introduction/"), ("The .kaku format", root + "docs/lines-and-shapes/"), ("Specification", root + "docs/specification/"), ("Command line", root + "docs/command-line/")])}
-{col("Tools", [("VS Code", root + "docs/editors/#vs-code"), ("Penpot and Figma", root + "docs/penpot-and-figma/"), ("Claude Code", root + "docs/claude-code/"), ("kaku-viewer", root + "docs/editors/#kaku-viewer-macos")])}
+{col("Tools", [("VS Code", root + "docs/editors/#vs-code"), ("kaku serve", root + "docs/editors/#any-editor-kaku-serve"), ("Claude Code", root + "docs/claude-code/"), ("kaku-viewer", root + "docs/editors/#kaku-viewer-macos")])}
 {col("Project", [("GitHub", REPO), ("All releases", REPO + "/releases"), ("Changelog", root + "docs/changelog/"), ("Contributing", REPO + "/blob/master/CONTRIBUTING.md")])}
 </div>
 </div>
@@ -904,7 +903,7 @@ class Site:
             data.mkdir(parents=True)
             index, size = self.snapshot(ex, data)
             config = {"file": Path(ex["src"]).name, "path": f"site:{ex['slug']}", "data": "data/",
-                      "source": f"{REPO}/blob/master/{ex['src']}", "kaku": True, "saves": False}
+                      "source": f"{REPO}/blob/master/{ex['src']}", "saves": False}
             start = self.start_target(ex, index.pop("targets"))
             if start:
                 config["target"] = start

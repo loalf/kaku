@@ -6,7 +6,7 @@
 # It installs the release's binary, built for each platform, so installing
 # doesn't compile anything; `--HEAD` builds master with Rust.
 class Kaku < Formula
-  desc "Render Penpot files and write, check and render .kaku drawings"
+  desc "Write, check and render .kaku drawings"
   homepage "https://github.com/loalf/kaku"
   license "MIT"
 

@@ -22,7 +22,7 @@ components for what repeats, and design tokens from its CSS variables
 Writes, next to the output file (default: ./<page>.kaku):
   <name>.kaku          the drawing
   <name>-assets/       the images it uses
-  <name>.tokens.json   the tokens (Tokens Studio / Penpot format)
+  <name>.tokens.json   the tokens (Tokens Studio format)
   <name>.report.json   components, token use and warnings
   <name>.site.png      a screenshot of the page, to compare with a render
 

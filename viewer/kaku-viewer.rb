@@ -8,7 +8,7 @@ cask "kaku-viewer" do
 
   url "https://github.com/loalf/kaku/releases/download/v#{version}/kaku-viewer-macos.zip"
   name "kaku-viewer"
-  desc "Live viewer for .kaku drawings and Penpot files"
+  desc "Live viewer for .kaku drawings"
   homepage "https://github.com/loalf/kaku/tree/master/viewer"
 
   depends_on :macos

@@ -2,7 +2,7 @@
 #
 # - a GitHub Release with kaku built for Linux, macOS and Windows,
 #   kaku-viewer (the Mac app) as a .zip, the VS Code extension as a .vsix,
-#   the Figma plugin as a .zip, and SHA256SUMS;
+#   and SHA256SUMS;
 # - the extension on the VS Code Marketplace;
 # - the Homebrew formula (which installs the binaries above, rather than
 #   building kaku) and cask in loalf/homebrew-tap pointed at the tag, so
@@ -10,8 +10,7 @@
 # - the website, built again with the new kaku.
 #
 # The tag must match the version that every part states (Cargo.toml,
-# kaku-viewer, the VS Code extension, the Figma plugin and the Claude Code
-# plugin): set it with `scripts/version.sh set 1.2.3` and commit before
+# kaku-viewer, the VS Code extension and the Claude Code plugin): set it with `scripts/version.sh set 1.2.3` and commit before
 # tagging.
 #
 # Running the workflow by hand (Actions › Release › Run workflow) builds
@@ -179,42 +178,9 @@ jobs:
           path: vscode/kaku-vscode.vsix
           if-no-files-found: error
 
-  # The Figma plugin, ready to import as a development plugin: unzip it and
-  # pick its manifest.json in Figma (see figma/README.md).
-  figma:
-    needs: check
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: figma
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: figma/package-lock.json
-
-      - run: npm ci
-      - run: npm run build
-
-      - name: Package
-        run: |
-          mkdir -p kaku-figma/dist
-          cp manifest.json ui.html README.md ../LICENSE kaku-figma/
-          cp dist/code.js kaku-figma/dist/
-          zip -r kaku-figma.zip kaku-figma
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: kaku-figma
-          path: figma/kaku-figma.zip
-          if-no-files-found: error
-
   release:
     if: github.ref_type == 'tag'
-    needs: [binaries, viewer, vscode, figma]
+    needs: [binaries, viewer, vscode]
     runs-on: ubuntu-latest
     permissions:
       contents: write

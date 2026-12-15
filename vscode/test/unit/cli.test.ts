@@ -221,13 +221,9 @@ test('export writes a layer as an image at 1x, of the type asked for', () => {
   ]);
 });
 
-test('export builds the drawing for Penpot or Figma', () => {
-  const common = { fileName: 'pot.kaku', themes: [], fontDownload: false };
-  assert.deepEqual(exportArgs({ ...common, format: 'penpot', output: '/d/pot.penpot' }), [
-    'build', '-', '--stdin-filename', 'pot.kaku', '--no-font-download', '-o', '/d/pot.penpot',
-  ]);
-  assert.deepEqual(exportArgs({ ...common, format: 'figma', output: '/d/pot.figma.json' }).slice(0, 2), ['figma', '-']);
+test('only images are export formats', () => {
   assert.ok(isExportFormat('svg'));
+  assert.ok(!isExportFormat('penpot'));
   assert.ok(!isExportFormat('pdf'));
   assert.ok(!isExportFormat('toString'));
 });
@@ -236,7 +232,6 @@ test('exportName keeps a layer name a file can have', () => {
   assert.equal(exportName('Headline', 'png'), 'Headline.png');
   assert.equal(exportName('Button/Primary: big?', 'svg'), 'Button-Primary- big-.svg');
   assert.equal(exportName(' .. ', 'jpg'), 'layer.jpg');
-  assert.equal(exportName('pot', 'figma.json'), 'pot.figma.json');
 });
 
 test('a reference names the layer by path, kind, place and id', () => {
@@ -245,12 +240,12 @@ test('a reference names the layer by path, kind, place and id', () => {
     reference(l, 'landing.kaku'),
     'Landing/Hero/Headline (text) in landing.kaku:214, id 6f3a9b1e-2d4c-4b8a-9e1f-0c7d5a3bc2e1',
   );
-  assert.equal(reference({ ...l, line: null }, 'landing.penpot'), 'Landing/Hero/Headline (text) in landing.penpot, id 6f3a9b1e-2d4c-4b8a-9e1f-0c7d5a3bc2e1');
+  assert.equal(reference({ ...l, line: null }, 'landing.kaku'), 'Landing/Hero/Headline (text) in landing.kaku, id 6f3a9b1e-2d4c-4b8a-9e1f-0c7d5a3bc2e1');
   assert.equal(shortId(l.id), '6f3a…c2e1');
   assert.equal(layerName(l.path), 'Headline');
 });
 
-test('layerAt can count layers without a line, for a .penpot file', () => {
+test('layerAt can count layers without a line', () => {
   assert.equal(layerAt(map, 320, 120)?.id, 'b');
   assert.equal(layerAt(map, 320, 120, 0, true)?.id, 'x');
 });

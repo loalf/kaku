@@ -21,10 +21,9 @@ about known problems. Be strict about this.
 
 Scripted checks on the delivered file: whether it exists and parses, its
 themes, lint counts per theme (errors, warnings, hints), font fallbacks
-(texts drawn in a fallback font because their font is missing), whether
-the Penpot build and Figma export succeed, and the brief's scripted
-requirements with pass or fail. `gate` is true only when all of them are
-clean.
+(texts drawn in a fallback font because their font is missing), and the
+brief's scripted requirements with pass or fail. `gate` is true only when
+all of them are clean.
 
 ```json
 {{AUTO}}

@@ -20,12 +20,6 @@ pub(crate) fn token_cmd(
     format: TokensFormat,
     fonts: &FontArgs,
 ) -> Result<()> {
-    if !input.is_kaku() {
-        bail!(
-            "token reads .kaku drawings, and {} is not one",
-            input.label()
-        );
-    }
     let mut doc = input.load()?.map_err(|d| failed(input, d))?;
     let out = match set {
         None => {

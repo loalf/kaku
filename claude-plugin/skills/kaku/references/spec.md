@@ -24,9 +24,8 @@ of the format.
 10. [Components](#10-components)
 11. [Design tokens](#11-design-tokens)
 12. [Validity and diagnostics](#12-validity-and-diagnostics)
-13. [Exporting to Penpot and Figma (informative)](#13-exporting-to-penpot-and-figma-informative)
-14. [Grammar summary](#14-grammar-summary)
-15. [Known limitations and open questions](#15-known-limitations-and-open-questions)
+13. [Grammar summary](#13-grammar-summary)
+14. [Known limitations and open questions](#14-known-limitations-and-open-questions)
 
 ## 1. Overview
 
@@ -136,8 +135,7 @@ non-empty string or a bare word (not a number, point or size). A name that
 contains spaces, or that looks like a number (`"2026"`), MUST be quoted.
 
 Names of shapes, components, palette colours and styles MAY contain `/`. In
-component and palette names it separates groups in Penpot's assets panel
-(`Button/Primary`); in `use` overrides it is a path (section 10.3).
+component and palette names it separates groups (`Button/Primary`); in `use` overrides it is a path (section 10.3).
 
 ## 4. Statements and nesting
 
@@ -275,7 +273,7 @@ inscribed in the box); outside it, the last colour continues.
 file NAME
 ```
 
-The document's name, which a Penpot export gives the file. Default: the `.kaku` file's name without its
+The document's name. Default: the `.kaku` file's name without its
 extension. If several `file` statements are given, the last one wins.
 
 ### 6.2 `page`
@@ -539,8 +537,7 @@ the output.
 `fit=cover` (default) keeps the image's aspect ratio and fills the box.
 `fit=contain` keeps the aspect ratio and shows the whole image: the shape is
 the largest box with the image's proportions that fits in the given one,
-centred in it. In a layout the given box is the image's place, and the
-difference is written to Penpot as layout margins.
+centred in it. In a layout the given box is the image's place.
 `fit=stretch` stretches it to the box. `r=` rounds the corners.
 
 ### 7.7 Layouts
@@ -681,9 +678,6 @@ A copy (`use`) in a layout takes `w=`, `h=` and the options above (section
 of a card that hugs its height grows when an override makes its text wrap
 to more lines, and shrinks when `hide=` hides a shape.
 
-The compiled file records the layout too (section 13), so Penpot keeps
-laying out the board when the design is edited there.
-
 ### 7.8 Notes and interactions
 
 A drawing can say what its screens do, not only how they look: what a part
@@ -766,7 +760,7 @@ the same name.
 
 `kaku describe` lists a shape's lines under it, and `kaku handoff` gathers
 them screen by screen: which lines lead to each screen, what its parts do,
-and the components' own lines. Penpot and Figma exports leave them out.
+and the components' own lines.
 
 ## 8. Options
 
@@ -999,7 +993,7 @@ component Nav w=1440 h=72 layout=row justify-content=space-between
 
 **Drawing.** The component's line draws its **set**: a board named like the
 component, at X,Y or at the next free position, that holds the main of each
-variant in a row, in the order of the variant lines (Penpot's look: 30
+variant in a row, in the order of the variant lines (30
 padding, 20 apart, sized to fit, a 2-wide lilac border). Each main is named
 like the component.
 
@@ -1010,7 +1004,7 @@ has is an error, and the message lists the variants.
 
 ## 11. Design tokens
 
-Tokens follow the W3C design tokens draft, as Penpot's do: named values in
+Tokens follow the W3C design tokens draft: named values in
 **sets**, which **themes** switch on and off.
 
 ### 11.1 Token sets
@@ -1118,9 +1112,9 @@ Every theme MUST resolve without errors, not only the active ones.
 A token of any other type is an error. A bare name without braces is not a
 token reference.
 
-**Linking.** The shape gets the token's value, and the compiled file records
-the shape as using the token, so it updates when the theme changes. Penpot
-puts limits on this. In these cases the value is used but the link is not
+**Linking.** The shape gets the token's value, and the compiled drawing records
+the shape as using the token, so it updates when the theme changes. In
+these cases the value is used but the link is not
 kept, and the compiler says so:
 
 - A colour with `@opacity` (`{color.red}@0.5`).
@@ -1159,51 +1153,7 @@ low contrast, edges behind text, alignment that does nothing, a headline's
 last word alone on its line, uneven spacing and near-misses in alignment. These are not part of validity: a document with warnings is
 still valid. The list of checks is in [kaku.md](kaku.md#what-lint-checks).
 
-## 13. Exporting to Penpot and Figma (informative)
-
-The format does not depend on any design tool, and a document is complete
-without one. `kaku` exports it to two of them.
-
-`kaku build` turns a document into a Penpot file (binfile v3: a zip of JSON
-and media).
-
-| `.kaku` | Penpot |
-|---|---|
-| file | the file, named by `file` or the source's name |
-| `page` | a page, with `bg=` as its background |
-| `board` | a frame (`clip=no`: content shown outside it) |
-| `group`, `rect`, `ellipse` | group, rect, circle |
-| `circle` | circle (an ellipse in its box) |
-| `path`, `line`, `poly` | path (all segments made absolute and cubic) |
-| `text` | text, with its grow type (auto-width, auto-height, fixed) |
-| `image` | rect with an image fill |
-| `component` | a main component on its page |
-| `variant` | a component per variant, in a variant container (Penpot's component set); the properties become the variants' properties |
-| `use` | a copy, with Penpot overrides on the touched attributes |
-| `layout=` and its options | a flex or grid layout; `w=`/`h=` become the layout item sizing (`fix`, `fill`, `auto` for `hug`), grid placement becomes grid cells, `absolute` an absolutely positioned item |
-| `palette` | library colours |
-| styles with font options | library typographies |
-| `tokens`, `theme` | `tokens.json` (sets, `$themes`, `$metadata`) |
-| `import` | the imported definitions become the file's own: its library colours, typographies, tokens and components; the mains of the imported components used are on a page per imported file (section 6.6) |
-| `note`, `on`, `when`, `start=` | left out |
-
-The children of a board with a layout are listed from the top layer down,
-which is the order Penpot lays them out in. The compiler stores the position
-and size it worked out for every shape (section 7.7), so other tools see the
-same drawing.
-
-Ids are derived deterministically from the file name, page, parent, sibling
-index and layer name. Rebuilding an unchanged document gives the same ids,
-so the result can be compared across builds.
-
-`kaku figma` writes the same drawing as JSON for the kaku import plugin for
-Figma, which builds it with Figma's plugin API: components and their copies
-become components and instances, tokens become variables (a mode per theme)
-and typography tokens text styles. A component's variants become separate
-components in a frame, not a Figma component set. The mapping is in the plugin's README
-(`figma/README.md` in the kaku repository).
-
-## 14. Grammar summary
+## 13. Grammar summary
 
 The grammar after lexing (section 3) and nesting (section 4), in EBNF.
 `WORD`, `STRING`, `POINT`, `SIZE`, `NUMBER` and `OPTION` are the token forms
@@ -1252,7 +1202,7 @@ opacity     = NUMBER [ "%" ] ;
 angle       = NUMBER [ "deg" ] ;
 ```
 
-## 15. Known limitations and open questions
+## 14. Known limitations and open questions
 
 These are candidates for a later version of the format:
 
@@ -1268,17 +1218,14 @@ These are candidates for a later version of the format:
   (except a filling board's content height), no margins, no z-index, no reversed or wrapping columns, no `stretch`
   alignment (use `fill`), no `align-content` (wrapped lines start at the
   top), no grid areas or column-first grids, and `fr` tracks that span
-  several tracks don't widen. `kaku figma` writes layouts as fixed
-  positions, not Figma auto layout.
+  several tracks don't widen.
 - **Variants.** Property values are text (no true/false switches, no
   instance swaps); a variant can't add or move shapes, only change, hide
-  and show them. `kaku figma` doesn't combine them into a Figma component set.
+  and show them.
 - **Literal `**`** cannot be written in a text.
 - **Imports.** An import takes all of a file's definitions under their own
   names: there is no importing some of them, and no prefix to tell apart
-  two files that use the same names. The exports copy what a drawing
-  imports into its file; they don't link it to a shared Penpot or Figma
-  library.
+  two files that use the same names.
 - **Statements that don't close shapes.** `palette`, `style`, `theme` and
   `file` at indentation 0 leave open shapes open (section 4.1). A later
   version SHOULD make every statement at indentation 0 close them.

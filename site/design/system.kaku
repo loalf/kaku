@@ -201,7 +201,7 @@ component Footer 0,800 w=1440 h=hug {color.bg.canvas} layout=column gap={space.x
       board Tools w=hug h=hug none layout=column gap={space.md}
         text Head "Tools" style=eyebrowMuted
         text L1 "VS Code" style=nav
-        text L2 "Penpot and Figma" style=nav
+        text L2 "kaku serve" style=nav
         text L3 "Claude Code" style=nav
         text L4 "kaku-viewer" style=nav
       board Project w=hug h=hug none layout=column gap={space.md}
