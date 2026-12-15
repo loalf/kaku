@@ -6,6 +6,14 @@ version number.
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-15
+
+- Drawings render about a third faster on a Mac with Apple silicon, and
+  pages with many small shadows more than twice as fast, with the same
+  pixels: exports, `kaku check`, the PNG preview and kaku-viewer. The
+  rasteriser (tiny-skia) now blends and loads pixels with the processor's
+  vector instructions, and the small blurs go through memory in order.
+
 ## 0.4.0 — 2026-12-09
 
 - The preview (VS Code, `kaku serve` and kaku-viewer) gets the drawing as
