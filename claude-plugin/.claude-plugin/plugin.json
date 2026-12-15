@@ -1,6 +1,6 @@
 {
   "name": "kaku",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Design with kaku: brand identities, design token systems, web and app screens, icons and graphics, written as .kaku drawings and rendered to PNG, SVG and PDF.",
   "author": {
     "name": "Javier Lopez"

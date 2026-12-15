@@ -6,6 +6,8 @@ VS Code extension and the Claude Code plugin, which share a version number
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-15
+
 - Penpot and Figma support is removed. The `kaku build` (a `.penpot` file)
   and `kaku figma` commands are gone, and so is the Figma plugin. kaku no
   longer reads `.penpot` files: rendering, `lint`, `describe` and the other
