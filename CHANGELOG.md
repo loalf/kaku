@@ -13,6 +13,8 @@ VS Code extension and the Claude Code plugin, which share a version number
   several times faster. Shadows and blurs are drawn by a new filter
   library (resvg 0.51, with filtra), so their pixels can differ very
   slightly from before.
+- Fixed: a crop (`--crop`, `--around`) that cut off the top or left of a
+  photo could leave part of the photo blank, since 0.1.15.
 
 ## 0.5.0 — 2026-12-15
 
