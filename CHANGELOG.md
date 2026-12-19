@@ -6,6 +6,8 @@ VS Code extension and the Claude Code plugin, which share a version number
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-19
+
 - Drawings with shadows and blurs render faster again, up to three times
   for a page of many shadows, and large shadows in exports at 2x or more
   several times faster. Shadows and blurs are drawn by a new filter
