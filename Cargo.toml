@@ -23,25 +23,21 @@ dirs = "7.0.0"
 i_overlay = "9.2.1"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 png = "0.18.1"
-resvg = "0.50.0"
+resvg = "0.51.0"
 rustybuzz = "0.20.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 svg2pdf = "0.13.0"
 ureq = "3.5.2"
 
-# resvg 0.50 from loalf/resvg (branch fast-morphology), with four fixes:
+# resvg 0.51 from loalf/resvg (branch fast-0.51), with two fixes:
 # - an image is decoded once per render, not every time it is drawn
-#   (https://github.com/linebender/resvg/pull/1159, rebased on 0.50, with a
-#   fix for groups drawn on layers of their own): pages with many photos
-#   render up to 40% faster;
-# - feMorphology (a shadow's spread) in time independent of its radius;
-# - layers only as large as what can be seen of them, and a filter's only
-#   as large as what it reads for that: drawing part of a large page
-#   (zoomed-in previews, --crop) is several times faster;
-# - the small blurs (shadows) along the columns a row at a time and along
-#   the rows eight at once: pages with many shadows twice as fast.
-# The same pixels, give or take a level of anti-aliasing.
+#   (https://github.com/linebender/resvg/pull/1159, with a fix for groups
+#   drawn on layers of their own);
+# - a filter's layer only as large as what can be seen of it and what the
+#   filter reads for that: zoomed in on part of a large page (--crop, the
+#   PNG preview's close-up), shadows render several times faster.
+# The same pixels, give or take a few levels in a blur.
 #
 # tiny-skia 0.12 (and tiny-skia-path, from the same commit, or there would
 # be two of it) from loalf/tiny-skia (branch neon-0.12), with two fixes for
@@ -53,7 +49,7 @@ ureq = "3.5.2"
 # viewer/Cargo.toml repeats these patches; remove both once resvg and
 # tiny-skia have the fixes.
 [patch.crates-io]
-resvg = { git = "https://github.com/loalf/resvg", rev = "e654ca07da65ca084a1f028e79e808cae52835c1" }
+resvg = { git = "https://github.com/loalf/resvg", rev = "11150c1f4f229a1135fa0c5671577badc43eeb18" }
 tiny-skia = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
 tiny-skia-path = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
 

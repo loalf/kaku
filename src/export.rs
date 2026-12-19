@@ -79,6 +79,32 @@ pub fn outline_text(svg: &str, fonts: Fonts) -> Result<String> {
     Ok(parse(svg, fonts)?.to_string(&opts))
 }
 
+/// Parse `svg` with `fonts` (and the system's, when it names a font they lack).
+fn parse(svg: &str, mut fonts: Fonts) -> Result<usvg::Tree> {
+    let own = fonts.own_families();
+    if fonts.needs_system_fonts(svg) {
+        fonts.load_system_fonts();
+    }
+    let db = Arc::new(fonts.db);
+    let font = Resolver {
+        fonts: usvg::FontdbResolver::new({
+            let db = db.clone();
+            move || db
+        }),
+        db,
+        own,
+    };
+    let opts = usvg::Options {
+        font_family: "Source Sans Pro".into(),
+        ..Default::default()
+    };
+    let resolvers = usvg::Resolvers {
+        font: &font,
+        ..Default::default()
+    };
+    usvg::Tree::from_str(svg, &opts, &resolvers).context("internal error: generated SVG is invalid")
+}
+
 /// A usvg font resolver that leaves kaku's own texts alone. kaku already
 /// put each of their characters in a tspan in a font that has it
 /// (`render::text`), and usvg shapes each tspan with the whole line's text:
@@ -87,37 +113,41 @@ pub fn outline_text(svg: &str, fonts: Fonts) -> Result<String> {
 /// tspan. A character no font has stays a box of its text's font, the same
 /// on every computer, and lint says so. Texts in fonts kaku didn't load
 /// (imported SVG) fall back as usual.
-macro_rules! font_resolver {
-    ($usvg:ident, $own:expr) => {{
-        let own: std::collections::HashSet<String> = $own;
-        let fallback = $usvg::FontResolver::default_fallback_selector();
-        $usvg::FontResolver {
-            select_font: $usvg::FontResolver::default_font_selector(),
-            select_fallback: Box::new(move |c, used, db| {
-                let kakus = used.first().is_some_and(|&base| {
-                    db.face(base)
-                        .and_then(|f| f.families.first())
-                        .is_some_and(|(name, _)| own.contains(name))
-                });
-                if kakus { None } else { fallback(c, used, db) }
-            }),
-        }
-    }};
+struct Resolver {
+    fonts: usvg::FontdbResolver,
+    db: Arc<usvg::fontdb::Database>,
+    own: std::collections::HashSet<String>,
 }
 
-/// Parse `svg` with `fonts` (and the system's, when it names a font they lack).
-fn parse(svg: &str, mut fonts: Fonts) -> Result<usvg::Tree> {
-    let own = fonts.own_families();
-    if fonts.needs_system_fonts(svg) {
-        fonts.load_system_fonts();
+impl usvg::FontResolver for Resolver {
+    fn select_font(&self, font: &usvg::Font) -> Option<usvg::FontKey> {
+        self.fonts.select_font(font)
     }
-    let opts = usvg::Options {
-        fontdb: Arc::new(fonts.db),
-        font_family: "Source Sans Pro".into(),
-        font_resolver: font_resolver!(usvg, own),
-        ..Default::default()
-    };
-    usvg::Tree::from_str(svg, &opts).context("internal error: generated SVG is invalid")
+
+    fn select_fallback(
+        &self,
+        c: char,
+        font: &usvg::Font,
+        used: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
+        // FontdbResolver's keys count the database's faces.
+        let kakus = used.first().is_some_and(|base| {
+            self.db
+                .faces()
+                .nth(base.0 as usize)
+                .and_then(|f| f.families.first())
+                .is_some_and(|(name, _)| self.own.contains(name))
+        });
+        if kakus {
+            None
+        } else {
+            self.fonts.select_fallback(c, font, used)
+        }
+    }
+
+    fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        self.fonts.load(key)
+    }
 }
 
 fn rasterize(svg: &str, scale: f64, fonts: Fonts) -> Result<tiny_skia::Pixmap> {
@@ -204,6 +234,25 @@ fn encode_raster(pixmap: &tiny_skia::Pixmap, format: Format) -> Result<Vec<u8>> 
     Ok(out.into_inner())
 }
 
+/// `Resolver` for the older usvg that svg2pdf draws from.
+fn pdf_font_resolver(
+    own: std::collections::HashSet<String>,
+) -> svg2pdf::usvg::FontResolver<'static> {
+    use svg2pdf::usvg::FontResolver;
+    let fallback = FontResolver::default_fallback_selector();
+    FontResolver {
+        select_font: FontResolver::default_font_selector(),
+        select_fallback: Box::new(move |c, used, db| {
+            let kakus = used.first().is_some_and(|&base| {
+                db.face(base)
+                    .and_then(|f| f.families.first())
+                    .is_some_and(|(name, _)| own.contains(name))
+            });
+            if kakus { None } else { fallback(c, used, db) }
+        }),
+    }
+}
+
 fn to_pdf(svg: &str, scale: f64, fonts: &Fonts) -> Result<Vec<u8>> {
     use svg2pdf::usvg as usvg45;
     let mut db = usvg45::fontdb::Database::new();
@@ -224,7 +273,7 @@ fn to_pdf(svg: &str, scale: f64, fonts: &Fonts) -> Result<Vec<u8>> {
     let opts = usvg45::Options {
         fontdb: Arc::new(db),
         font_family: "Source Sans Pro".into(),
-        font_resolver: font_resolver!(usvg45, fonts.own_families()),
+        font_resolver: pdf_font_resolver(fonts.own_families()),
         ..Default::default()
     };
     let tree =

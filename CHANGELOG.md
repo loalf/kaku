@@ -6,6 +6,12 @@ VS Code extension and the Claude Code plugin, which share a version number
 
 ## Unreleased
 
+- Drawings with shadows and blurs render faster again, up to three times
+  for a page of many shadows, and large shadows in exports at 2x or more
+  several times faster. Shadows and blurs are drawn by a new filter
+  library (resvg 0.51, with filtra), so their pixels can differ very
+  slightly from before.
+
 ## 0.5.0 — 2026-12-15
 
 - Penpot and Figma support is removed. The `kaku build` (a `.penpot` file)

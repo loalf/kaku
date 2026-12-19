@@ -17,10 +17,10 @@ tauri-plugin-dialog = "2.7"
 [build-dependencies]
 tauri-build = { version = "2.6", features = [] }
 
-# As the CLI's (see ../Cargo.toml): resvg with its four fixes, tiny-skia
+# As the CLI's (see ../Cargo.toml): resvg with its two fixes, tiny-skia
 # with its two.
 [patch.crates-io]
-resvg = { git = "https://github.com/loalf/resvg", rev = "e654ca07da65ca084a1f028e79e808cae52835c1" }
+resvg = { git = "https://github.com/loalf/resvg", rev = "11150c1f4f229a1135fa0c5671577badc43eeb18" }
 tiny-skia = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
 tiny-skia-path = { git = "https://github.com/loalf/tiny-skia", rev = "7f04f2faa091d9cc9f1328f7b60c9fefe8079c6f" }
 
